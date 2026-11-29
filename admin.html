@@ -2161,7 +2161,12 @@ async function saveTeam(btn){
   try{
     const r = await apiCall('/api/admin/event-team/'+CURRENT_LEAD_ID, {method:'POST', body: JSON.stringify({rows, changed_by:who})});
     TEAM = r.rows||[]; drawTeamBlock();
-    showToast('✓ Partners & expenses saved');
+    // Calendar invites to newly added hosts / volunteers (2026-11-29)
+    const iv = r.invites || {}, bits = [];
+    if((iv.sent||[]).length) bits.push('📅 invite sent to '+iv.sent.join(', '));
+    if((iv.no_email||[]).length) bits.push('no email on the partner list for '+iv.no_email.join(', ')+' — add it under Partners to send invites');
+    if((iv.failed||[]).length) bits.push('invite failed for '+iv.failed.join(', '));
+    showToast('✓ Partners & expenses saved'+(bits.length?' · '+bits.join(' · '):''));
   }catch(e){ btn.disabled = false; if(e.message!=='unauthorized') showToast('Could not save: '+e.message); }
 }
 

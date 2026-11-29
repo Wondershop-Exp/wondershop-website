@@ -144,6 +144,10 @@ async def save_team(lead_id: int, body: TeamSave, x_admin_password: Optional[str
             raise HTTPException(status_code=400, detail=f"Amount can't be negative ({name}).")
         clean.append(r)
     now = datetime.utcnow()
+    # Who was already on the team (Host / Volunteer), so only people newly
+    # added get a calendar invite (2026-11-29, per Shruti).
+    _old_people = {((r["person_name"] or "").strip().lower(), (r["role"] or "").strip().lower())
+                   for r in await database.fetch_all("SELECT person_name, role FROM event_team WHERE lead_id = :id", values={"id": lead_id})}
     async with database.transaction():
         await database.execute("DELETE FROM event_team WHERE lead_id = :id", values={"id": lead_id})
         for i, r in enumerate(clean):
@@ -160,7 +164,99 @@ async def save_team(lead_id: int, body: TeamSave, x_admin_password: Optional[str
                 values={"lid": lead_id, "i": i, "n": name, "cat": cat, "det": det, "bd": _date(r.bill_date),
                         "a": _num(r.amount), "via": via, "p": paid, "pa": paid_at, "by": who[:80], "now": now})
     logger.info(f"Lead #{lead_id}: partners & expenses saved ({len(clean)} rows) by {who}")
-    return await get_team(lead_id, x_admin_password)
+    new_people = []
+    for r in clean:
+        nm, cat = (r.partner or "").strip(), (r.category or "").strip()
+        if cat.lower() in INVITE_ROLES and (nm.lower(), cat.lower()) not in _old_people and \
+                (nm, cat) not in [(a, b) for a, b, _ in new_people]:
+            new_people.append((nm, cat, (r.details or "").strip()))
+    out = await get_team(lead_id, x_admin_password)
+    out["invites"] = await send_invites(lead_id, new_people) if new_people else {"sent": [], "no_email": [], "failed": []}
+    return out
+
+
+# ─── calendar invites (2026-11-29, per Shruti) ─────────────────────────────
+# "whenever we update a host or a volunteer against a party, send a calendar
+# invite to that person to block their date and time". Email comes from the
+# partner list (vendor_master: name or contact name). Time: venue handover →
+# pack-up when known, else the event time + 4 hours (IST).
+INVITE_ROLES = {"host", "volunteer", "lead volunteer"}
+
+
+def _hm(v):
+    try:
+        h, m = str(v or "").strip()[:5].split(":")
+        return int(h), int(m)
+    except Exception:
+        return None
+
+
+async def send_invites(lead_id: int, people: list) -> dict:
+    import uuid
+    from datetime import timedelta
+    from routers.leads import _gmail_send
+    res = {"sent": [], "no_email": [], "failed": []}
+    lead = await database.fetch_one("SELECT * FROM leads WHERE lead_id = :id", values={"id": lead_id})
+    if not lead or not lead["event_date"]:
+        res["failed"] = [f"{n} (no event date on the booking)" for n, _c, _d in people]
+        return res
+    lead = dict(lead)
+    pb = None
+    try:
+        pb = await database.fetch_one("SELECT venue_handover_time, packup_time FROM lead_sales_playbook WHERE lead_id = :id",
+                                      values={"id": lead_id})
+    except Exception:
+        pass
+    start = _hm(pb and pb["venue_handover_time"]) or _hm(lead.get("event_time")) or (10, 0)
+    d0 = lead["event_date"]
+    st = datetime(d0.year, d0.month, d0.day, *start)
+    endhm = _hm(pb and pb["packup_time"])
+    en = datetime(d0.year, d0.month, d0.day, *endhm) if endhm else st + timedelta(hours=4)
+    if en <= st:
+        en = st + timedelta(hours=4)
+    child = (str(lead.get("child_names") or "").split(",")[0] or "").strip()
+    title = f"Wondershop party #{lead_id}" + (f" — {child}'s birthday" if child else "")
+    venue = (lead.get("venue") or "").strip()
+    maps = (lead.get("venue_maps_link") or "").strip()
+    fmt = lambda x: x.strftime("%Y%m%dT%H%M%S")
+    def esc_ics(t):
+        return str(t or "").replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\n", "\\n")
+    for name, cat, det in people:
+        v = await database.fetch_one(
+            "SELECT email FROM vendor_master WHERE (LOWER(TRIM(name)) = LOWER(:n) OR LOWER(TRIM(primary_contact_name)) = LOWER(:n)) "
+            "AND COALESCE(TRIM(email), '') <> '' ORDER BY is_active DESC LIMIT 1", values={"n": name})
+        email = (v and v["email"] or "").strip()
+        if not email:
+            res["no_email"].append(name)
+            continue
+        desc = (f"You're on the team as {cat}" + (f" ({det})" if det else "") + f" for booking #{lead_id}.\n"
+                + (f"Venue: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
+                + "Please keep this time free. Questions? +91 90044 35362")
+        ics = "\r\n".join([
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wondershop Experiences//Party team//EN", "METHOD:REQUEST",
+            "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000",
+            "TZOFFSETFROM:+0530", "TZOFFSETTO:+0530", "TZNAME:IST", "END:STANDARD", "END:VTIMEZONE",
+            "BEGIN:VEVENT", f"UID:wse-{lead_id}-{uuid.uuid4().hex[:10]}@wondershopexperiences.com",
+            f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
+            f"DTSTART;TZID=Asia/Kolkata:{fmt(st)}", f"DTEND;TZID=Asia/Kolkata:{fmt(en)}",
+            f"SUMMARY:{esc_ics(title + ' (' + cat + ')')}", f"LOCATION:{esc_ics(venue)}", f"DESCRIPTION:{esc_ics(desc)}",
+            "ORGANIZER;CN=Wondershop Experiences:mailto:contact@wondershopexperiences.com",
+            f"ATTENDEE;CN={esc_ics(name)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{email}",
+            "STATUS:CONFIRMED", "END:VEVENT", "END:VCALENDAR", ""])
+        when = st.strftime("%a %d %b %Y, %I:%M %p").replace(" 0", " ") + " – " + en.strftime("%I:%M %p").lstrip("0")
+        text = (f"Hi {name.split()[0]},\n\nPlease block your calendar — you're on the team as {cat}"
+                + (f" ({det})" if det else "") + f" for Wondershop party #{lead_id}.\n\nWhen: {when}\n"
+                + (f"Where: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
+                + "\nThe calendar invite is attached — tap it to add it to your calendar.\n\nTeam Wondershop Experiences\n+91 90044 35362")
+        try:
+            await _gmail_send(email, f"📅 {title} — {when}", text, None,
+                              [("invite.ics", ics.encode("utf-8"), "text", "calendar")])
+            res["sent"].append(f"{name} ({email})")
+        except Exception as e:
+            logger.exception(f"Lead #{lead_id}: calendar invite to {name} failed")
+            res["failed"].append(name)
+    logger.info(f"Lead #{lead_id}: calendar invites {res}")
+    return res
 
 
 # ─── one-time carry-over of the old "Assigned Value" partners ──────────────
