@@ -444,9 +444,15 @@ def build_quotation_pdf(data: dict, images: Dict[str, bytes]) -> bytes:
         # 2026-11-07, per Shruti — corporate invoice: one plain list of line
         # items (Spy Treasure Hunt, Host, E-Invite...), no photos/icons/details.
         s_li = _style("li", size=9.8, color=INK, leading=13)
-        rows = [[Paragraph("<b>Item</b>", s_li), Paragraph("<b>Amount</b>", _style("lih", size=9.8, align=TA_RIGHT))]]
+        s_r = _style("lir", size=9.8, align=TA_RIGHT)
+        s_rb = _style("lia", size=9.8, font=BODY_BOLD, align=TA_RIGHT)
+        s_rg = _style("lig", size=9.8, align=TA_RIGHT, color=colors.HexColor("#1E8A4C"))
+        # 2026-11-29, per Shruti — Rate (list price) | Discount | Amount per
+        # line, with a totals row, so the columns add up to the totals below.
+        rows = [[Paragraph("<b>Item</b>", s_li), Paragraph("<b>Rate</b>", s_r), Paragraph("<b>Discount</b>", s_r), Paragraph("<b>Amount</b>", s_r)]]
+        t_rate = t_disc = t_amt = 0.0
         for sec in data.get("sections") or []:
-            if sec.get("not_selected") or not sec.get("lines"):
+            if sec.get("not_selected") or not sec.get("lines") or sec.get("billed_separately"):
                 continue
             label = sec["label"]
             for ln in sec["lines"]:
@@ -454,17 +460,25 @@ def build_quotation_pdf(data: dict, images: Dict[str, bytes]) -> bytes:
                 if label.lower() != "activities" and nm.lower() != label.lower() and label.lower() not in nm.lower():
                     nm = f"{label} – {nm}" if nm else label
                 if ln.get("price") is not None:
-                    amt = inr(ln["price"])
+                    amt = float(ln["price"]); rate = float(ln.get("strike") or amt); disc = max(0.0, rate - amt)
+                    t_rate += rate; t_disc += disc; t_amt += amt
+                    rows.append([Paragraph(_x(nm), s_li), Paragraph(inr(rate), s_r),
+                                 Paragraph(("− " + inr(disc)) if disc > 0.5 else "—", s_rg if disc > 0.5 else s_r), Paragraph(inr(amt), s_rb)])
                 else:
-                    amt = _x(ln.get("price_text") or "")
-                rows.append([Paragraph(_x(nm), s_li), Paragraph(amt, _style("lia", size=9.8, font=BODY_BOLD, align=TA_RIGHT))])
-        t = Table(rows, colWidths=[W - PRICE_W, PRICE_W], repeatRows=1)
+                    txt = _x(ln.get("price_text") or "")
+                    rows.append([Paragraph(_x(nm), s_li), Paragraph("", s_r), Paragraph("", s_r), Paragraph(txt, s_rb)])
+        rows.append([Paragraph("<b>Total</b>", s_li), Paragraph("<b>" + inr(t_rate) + "</b>", s_r),
+                     Paragraph(("<b>− " + inr(t_disc) + "</b>") if t_disc > 0.5 else "—", s_rg if t_disc > 0.5 else s_r), Paragraph("<b>" + inr(t_amt) + "</b>", s_r)])
+        CW = 26 * mm
+        t = Table(rows, colWidths=[W - 3 * CW, CW, CW, CW], repeatRows=1)
         st = [("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
               ("LEFTPADDING", (0, 0), (-1, -1), 1.5 * mm), ("RIGHTPADDING", (0, 0), (-1, -1), 1.5 * mm),
               ("TOPPADDING", (0, 0), (-1, -1), 2 * mm), ("BOTTOMPADDING", (0, 0), (-1, -1), 2 * mm),
-              ("LINEBELOW", (0, 0), (-1, 0), 0.8, LAV_RULE)]
-        for i in range(1, len(rows)):
+              ("LINEBELOW", (0, 0), (-1, 0), 0.8, LAV_RULE),
+              ("LINEABOVE", (0, -1), (-1, -1), 0.8, LAV_RULE), ("BACKGROUND", (0, -1), (-1, -1), LAV_BAND)]
+        for i in range(1, len(rows) - 1):
             st.append(("LINEBELOW", (0, i), (-1, i), 0.4, colors.HexColor("#F1ECF8")))
+        INV["_line_total"] = round(t_amt, 2)
         t.setStyle(TableStyle(st))
         story.append(t)
         story.append(Spacer(1, 4.5 * mm))
@@ -546,6 +560,12 @@ def build_quotation_pdf(data: dict, images: Dict[str, bytes]) -> bytes:
     s_tr = _style("tr", size=9.6, font=BODY_BOLD, align=TA_RIGHT)
     sub_label = ("Total" if booked else "Total at list price") if T.get("discount") else "Total (all selected services)"
     trows = [[Paragraph(sub_label, s_tl), Paragraph(inr(T.get("subtotal") or 0), s_tr)]]
+    if INV and INV.get("_line_total") is not None:
+        # Invoice: the item table already shows rate, discount and amount, so
+        # the totals start from the amount column (2026-11-29).
+        _lt = float(INV["_line_total"]); _sp = round(_lt - float(T.get("estimate") or 0), 2)
+        T = dict(T, subtotal=_lt, discount_items=0, discount_extra=max(0.0, _sp), discount=max(0.0, _sp))
+        trows = [[Paragraph("Total", s_tl), Paragraph(inr(_lt), s_tr)]] if _sp > 0.5 else []
     if (T.get("discount_extra") and float(T["discount_extra"]) > 0.004) or float(T.get("discount_items") or 0) > 0.004:
         # Total (list prices) → Discount (item-wise sales quotes) → Special
         # discount (anything more on the total) → Grand Total (2026-11-20, per Shruti).
