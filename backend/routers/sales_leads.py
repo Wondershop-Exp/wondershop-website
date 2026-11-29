@@ -1609,6 +1609,12 @@ async def patch_sheet(lead_id: int, body: PatchIn, x_admin_password: Optional[st
     # booking re-syncs the booking's discount by itself.
     # (2026-11-03, per Shruti) no sync to the booking after conversion — see above.
 
+    try:
+        from routers.event_team import INVITE_SYNC_KEYS, schedule_refresh
+        if lead_row["is_booking"] and INVITE_SYNC_KEYS & set((body.fields or {}).keys()):
+            schedule_refresh(lead_id)   # team calendar invites follow the change (2026-11-29)
+    except Exception:
+        logger.exception(f"Lead #{lead_id}: invite refresh hook failed")
     updated_lead = await database.fetch_one("SELECT * FROM leads WHERE lead_id = :id", values={"id": lead_id})
     return await _full_detail(updated_lead)
 

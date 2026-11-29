@@ -336,6 +336,11 @@ async def _link(vid: int, lead_id: int, status: str, who: str):
             sets.append("venue_maps_link = :ml"); vals["ml"] = ml
         if sets:
             await database.execute(f"UPDATE leads SET {', '.join(sets)}, updated_on = NOW() WHERE lead_id = :id", values=vals)
+            try:
+                from routers.event_team import schedule_refresh
+                schedule_refresh(lead_id)   # new venue / Maps link on the team's invites
+            except Exception:
+                pass
         # Fill the venue's blanks from what the party's form already knows.
         row = await database.fetch_one("SELECT answers FROM venue_info WHERE lead_id = :id", values={"id": lead_id})
         if row:

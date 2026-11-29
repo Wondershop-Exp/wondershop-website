@@ -1749,6 +1749,13 @@ async def _update_direct_field(lead_id: int, key: str, body: FieldUpdateRequest,
     # field_label + the actual old/new values ride along on the response so
     # the admin page can pop up a specific "Parent Name: Aditya → Janani"
     # confirmation instead of a bare "Saved." (2026-08-18, per Shruti).
+    if log_entries:
+        try:
+            from routers.event_team import INVITE_SYNC_KEYS, schedule_refresh
+            if key in INVITE_SYNC_KEYS:
+                schedule_refresh(lead_id)   # update the team's calendar invites (2026-11-29)
+        except Exception:
+            logger.exception(f"Lead #{lead_id}: invite refresh hook failed")
     return {
         "success": True, "field_key": key, "field_label": label, "changes_logged": len(log_entries),
         "log_entries": [{"change_type": ct, "old_value": ov_, "new_value": nv} for ct, ov_, nv, ts in log_entries],
@@ -1957,6 +1964,13 @@ async def update_booking_field(lead_id: int, body: FieldUpdateRequest, x_admin_p
         except Exception:
             logger.exception(f"Lead #{lead_id}: couldn't copy {key} back to the sales panel")
 
+    if log_entries:
+        try:
+            from routers.event_team import INVITE_SYNC_KEYS, schedule_refresh
+            if key in INVITE_SYNC_KEYS:
+                schedule_refresh(lead_id)   # update the team's calendar invites (2026-11-29)
+        except Exception:
+            logger.exception(f"Lead #{lead_id}: invite refresh hook failed")
     return {
         "success": True, "field_key": key, "field_label": label, "changes_logged": len(log_entries),
         "log_entries": [{"change_type": ct, "old_value": ov_, "new_value": nv} for ct, ov_, nv, ts in log_entries],
