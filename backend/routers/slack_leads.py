@@ -1415,6 +1415,25 @@ async def slack_events(request: Request):
         return {"ok": True}
     if settings.SLACK_LEADS_CHANNEL and ev.get("channel") != settings.SLACK_LEADS_CHANNEL:
         return {"ok": True}
+    # Meetings (2026-11-29): "meeting 1388 tomorrow 4pm ..." -> Google Calendar
+    # invite; replies in the bot's meeting thread move / cancel it.
+    from routers import slack_meetings
+    if ev.get("thread_ts") and ev.get("thread_ts") != ev.get("ts"):
+        mpost = await database.fetch_one("SELECT * FROM slack_meeting_posts WHERE channel = :c AND ts = :t",
+                                         values={"c": ev.get("channel"), "t": ev.get("thread_ts")})
+        if mpost:
+            asyncio.get_running_loop().create_task(_safe(slack_meetings.handle_thread(ev, dict(mpost))))
+            return {"ok": True}
+        if slack_meetings.is_meeting_request(ev.get("text") or ""):
+            lp = await database.fetch_one("SELECT items FROM slack_lead_posts WHERE channel = :c AND ts = :t",
+                                          values={"c": ev.get("channel"), "t": ev.get("thread_ts")})
+            items = (json.loads(lp["items"]) if isinstance(lp["items"], str) else lp["items"]) if lp else []
+            lid = items[0]["lead_id"] if len(items or []) == 1 else None
+            asyncio.get_running_loop().create_task(_safe(slack_meetings.handle_message(ev, lid)))
+            return {"ok": True}
+    elif slack_meetings.is_meeting_request(ev.get("text") or ""):
+        asyncio.get_running_loop().create_task(_safe(slack_meetings.handle_message(ev)))
+        return {"ok": True}
     if ev.get("thread_ts") and ev.get("thread_ts") != ev.get("ts"):
         # A reply in a thread: only the answer to "Lead source?" on one of
         # our lead posts means anything; other thread chat is left alone.

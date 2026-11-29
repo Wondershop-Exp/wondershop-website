@@ -69,6 +69,13 @@ class Settings(BaseSettings):
     # + items posted here are added to that booking's packing list. Channel
     # ID (C0...). Default: the private #packing channel. Blank = off.
     SLACK_PACKING_CHANNEL: str = "C0CHVURV3TP"
+    # Meeting bot (2026-11-29, routers/slack_meetings.py): "meeting 1388 tomorrow
+    # 4pm with sid" in #leads -> a Google Calendar invite. Team names -> email,
+    # and Slack user -> email (who posted it is invited when no one else is named).
+    TEAM_EMAILS: str = ("sid=sharma.sidhant10@gmail.com, sidhant=sharma.sidhant10@gmail.com, "
+                        "shruti=contact@wondershopexperiences.com, mitika=mitikasangoi@gmail.com")
+    TEAM_SLACK_EMAILS: str = ("U0CAGK7LUCW=contact@wondershopexperiences.com, U0CAJCM0482=sharma.sidhant10@gmail.com, "
+                              "U0CBPNFELEL=mitikasangoi@gmail.com")
     # Daily business update (routers/daily_report.py, 2026-10-20): channel ID to post
     # to (name or ID), and the IST time (HH:MM) to post at. Blank channel = off.
     SLACK_REPORT_CHANNEL: str = "#business-performance"
