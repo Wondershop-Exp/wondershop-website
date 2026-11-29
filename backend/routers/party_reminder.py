@@ -131,13 +131,43 @@ async def build_and_send(lead_id: int) -> dict:
             + "Confirm with:\n" + "\n".join(f"- {x['role']}{(' (' + x['what'] + ')') if x['what'] else ''}: {x['name']} {x['phone']}{(' — ' + x['notes']) if x['notes'] else ''}" for x in rows)
             + ("\n\nNotes:\n" + "\n".join(notes) if notes else ""))
     sheet = await ops_sheet(lead_id, pw)
-    att = [(f"Ops sheet #{lead_id}.html", sheet.body, "text", "html")]
+    pdf = ops_pdf(sheet.body.decode("utf-8") if isinstance(sheet.body, bytes) else str(sheet.body))
+    att = [(f"Ops sheet #{lead_id}.pdf", pdf, "application", "pdf")] if pdf else \
+          [(f"Ops sheet #{lead_id}.html", sheet.body, "text", "html")]
     sent = []
     for to in _recipients():
         await _gmail_send(to, f"✅ Confirm the team — {title}", text, body_html, att)
         sent.append(to)
     logger.info(f"Lead #{lead_id}: day-before team email sent to {sent} ({len(rows)} people, {len(gaps)} gaps)")
     return {"sent_to": sent, "people": len(rows), "unassigned": gaps}
+
+
+def ops_pdf(page_html: str) -> Optional[bytes]:
+    """The Ops sheet page as a PDF (2026-11-29, per Shruti — "it should be pdf
+    of what I download from the bookings panel"). xhtml2pdf draws the same
+    HTML; the core PDF fonts have no ₹ or emoji, so those are swapped for
+    text. Returns None (caller attaches the HTML) if conversion fails."""
+    import io
+    import re as _re
+    try:
+        from xhtml2pdf import pisa
+    except Exception:
+        logger.warning("xhtml2pdf not installed — attaching the Ops sheet as HTML")
+        return None
+    h = page_html.replace("₹", "Rs. ").replace("☑", "[x]").replace("☐", "[ ]").replace("✓", "OK")
+    h = _re.sub(r"<div class='bar'>.*?</div>", "", h, flags=_re.S)
+    h = _re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]", "", h)
+    h = h.replace("</style>", "body{font-family:Helvetica;font-size:9.5pt;padding:0}.kvi span{padding-right:6px}"
+                              "table{width:100%}td,th{vertical-align:top}</style>", 1)
+    out = io.BytesIO()
+    try:
+        res = pisa.CreatePDF(h, dest=out, encoding="utf-8")
+        if res.err:
+            raise RuntimeError(f"{res.err} errors")
+    except Exception:
+        logger.exception("Ops sheet PDF conversion failed — attaching HTML")
+        return None
+    return out.getvalue()
 
 
 @router.post("/admin/bookings/{lead_id}/team-reminder")
