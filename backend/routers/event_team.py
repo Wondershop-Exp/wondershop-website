@@ -276,8 +276,9 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
     org = settings.EMAIL_FROM or TEAM_INBOX
     location = venue + (f" — {maps}" if maps and venue else maps)
     roster = "\n".join(f"- {c}{(' (' + d + ')') if d else ''}: {n}" for n, c, d, _e in team)
-    desc = (f"Wondershop party #{lead_id}.\n" + (f"Venue: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
-            + (f"\nTeam:\n{roster}\n" if roster else "") + "\nPlease keep this time free. Questions? +91 90044 35362")
+    def desc_for(with_roster):
+        return (f"Wondershop party #{lead_id}.\n" + (f"Venue: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
+                + (f"\nTeam:\n{roster}\n" if (roster and with_roster) else "") + "\nPlease keep this time free. Questions? +91 90044 35362")
     method = "CANCEL" if info.get("cancelled") else "REQUEST"
     attendees = [(n, e) for n, _c, _d, e in team if e] + [("Wondershop Experiences", TEAM_INBOX)]
     seq = int(time.time()) - 1790000000
@@ -291,7 +292,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
             out.append(f"ATTENDEE;CN={_ics_esc(n)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{e}")
         return out
 
-    def ics_for(att_lines):
+    def ics_for(att_lines, desc):
         return "\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wondershop Experiences//Party team//EN", f"METHOD:{method}", "CALSCALE:GREGORIAN",
         "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000",
@@ -316,7 +317,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         text = (f"{hi}\n\n" + ("This party has been cancelled — the calendar event is removed.\n" if method == "CANCEL" else
                 ("The details have changed — your calendar is updated.\n\n" if update else "") + role
                 + f"When: {when}\n" + (f"Where: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
-                + (f"\nTeam:\n{roster}\n" if roster else "") + "\nPlease tap Yes on the invite to confirm.")
+                + (f"\nTeam:\n{roster}\n" if (roster and not me) else "") + "\nPlease tap Yes on the invite to confirm.")
                 + "\n\nTeam Wondershop Experiences\n+91 90044 35362")
         msg = EmailMessage()
         msg["From"] = f"Wondershop Experiences <{org}>"
@@ -327,9 +328,9 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         # person's copy lists only them + the team inbox; the team inbox's
         # copy lists everyone. Same event id, so it's still one event.
         if email.lower() == TEAM_INBOX.lower():
-            ics = ics_for(att_lines_for(attendees))
-        else:
-            ics = ics_for(att_lines_for([(me[0] if me else email, email), ("Wondershop Experiences", TEAM_INBOX)]))
+            ics = ics_for(att_lines_for(attendees), desc_for(True))
+        else:   # names hidden too (2026-11-29, per Shruti)
+            ics = ics_for(att_lines_for([(me[0] if me else email, email), ("Wondershop Experiences", TEAM_INBOX)]), desc_for(False))
         msg.add_alternative(ics, subtype="calendar")
         msg.get_payload()[-1].set_param("method", method)
         msg.add_attachment(ics.encode("utf-8"), maintype="application", subtype="ics", filename="invite.ics")
