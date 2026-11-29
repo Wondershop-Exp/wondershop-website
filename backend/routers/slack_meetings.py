@@ -53,12 +53,22 @@ from routers.aisensy_webhook import _playbook_id, _playbook_log
 logger = logging.getLogger(__name__)
 
 CAL_API = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
-TRIGGER = re.compile(r"^\s*(?:book\s+(?:a\s+)?)?(?:meeting|appointment|appt|schedule\s+(?:a\s+)?(?:meeting|call))\b\s*[:\-–]?\s*", re.I)
+TRIGGER = re.compile(r"^\s*(?:book\s+(?:a\s+)?)?(?:meeting|meet|appointment|appt|schedule\s+(?:a\s+)?(?:meeting|call))\b\s*[:\-–]?\s*", re.I)
+DAY_OR_TIME = re.compile(r"\b(?:today|tonight|tomorrow|tmrw|mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|rsday|urday)?\b"
+                         r"|\b\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm)\b|\b\d{1,2}(?:st|nd|rd|th)?\s*(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)", re.I)
 WEEKDAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
 
 
 def is_meeting_request(text: str) -> bool:
-    return bool(TRIGGER.match(clean_slack_text(text or "")))
+    """"meeting / appointment ..." always. "meet ..." (2026-11-29: "meet marisha
+    on Tuesday around 8.30-9 pm at her house") only when it gives a day or time
+    and no phone number, so a lead posted as "Meet Shah (+91 98...)" stays a lead."""
+    t = clean_slack_text(text or "")
+    if not TRIGGER.match(t):
+        return False
+    if re.match(r"^\s*meet\b", t, re.I):
+        return bool(DAY_OR_TIME.search(t)) and not re.search(r"\d[\d\s-]{8,}\d", t)
+    return True
 
 
 def _team() -> Dict[str, str]:
@@ -288,6 +298,10 @@ async def create_meeting(lead, req: Dict[str, Any], who: str, poster_email: Opti
     name, desc = await _lead_text(lead)
     st, en = _when(req["date"], req["start"], req.get("end"), req.get("minutes"))
     location = req.get("location") or (f"Phone call — {lead['phone']}" if req.get("phone_call") and lead["phone"] else None)
+    # "at her house B3-1403" -> the client's home, with the lead's venue / area (2026-11-29)
+    if location and re.search(r"\b(?:her|his|their|client'?s?|parent'?s?)\s+(?:house|home|place|residence|flat)\b", location, re.I):
+        rest = re.sub(r"\b(?:her|his|their|client'?s?|parent'?s?)\s+(?:house|home|place|residence|flat)\b", "", location, flags=re.I).strip(" ,-")
+        location = ", ".join(x for x in [f"{lead['parent_name'] or 'Client'}'s home", rest, lead["venue"], lead["city"]] if x)
     if req.get("agenda"):
         desc = f"Agenda: {req['agenda']}\n\n" + desc
     desc += f"\n\nBooked by {who} on Slack."

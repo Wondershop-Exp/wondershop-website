@@ -88,8 +88,9 @@ def find_date(text: str, today: date, future: bool = True) -> Tuple[Optional[dat
     return None, "", text
 
 
-_TIME = re.compile(r"\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:-|–|to)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b"
-                   r"|\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b", re.I)
+# "8:30", and "8.30" too (2026-11-29: "around 8.30-9 pm")
+_TIME = re.compile(r"\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)?\s*(?:-|–|to)\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b"
+                   r"|\b(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm)\b", re.I)
 
 
 def _hm(h: str, m: Optional[str], ap: Optional[str]) -> Optional[str]:
