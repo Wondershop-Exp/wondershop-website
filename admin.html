@@ -5903,6 +5903,9 @@ async function saveDiscountRow(){
   if(isNaN(n) || n < 0){ showToast('Enter a special discount of 0 or more.'); return; }
   const special = Math.round((type==='value' ? n : qt*n/100)*100)/100;
   const total = Math.round((special + gap)*100)/100;
+  // Guard (2026-11-29, #99 — a ₹41,650 special discount took the Grand Total to ₹10,000).
+  if(special > 0 && qt > 0 && special >= qt*0.2 &&
+     !confirm('Special discount of '+_inr(special)+' is '+Math.round(special/qt*100)+'% of the sales quote total ('+_inr(qt)+').\n\nGrand Total becomes '+_inr(Math.max(0, qt-special))+'. Save it?')) return;
   try{
     await post({field_key:'bill_discount_type', customer_choice_override:'value', remarks:''});
     await post({field_key:'bill_discount_value', customer_choice_override: total ? String(total) : '', remarks:rm});
