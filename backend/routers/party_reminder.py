@@ -34,7 +34,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 IST = timezone(timedelta(hours=5, minutes=30))
 
-DEFAULT_TO = "sharma.sidhant10@gmail.com, contact@wondershopexperiences.com"
+DEFAULT_TO = "sharma.sidhant10@gmail.com, garg.shruti177@gmail.com, contact@wondershopexperiences.com"
 # Booked service → the Partners & expenses role(s) that cover it.
 SERVICE_ROLES = [
     ("svc_host", "Host", {"host"}),

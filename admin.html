@@ -1713,7 +1713,7 @@ function renderBookingHead(d){
   const quoteBtns = '<button type="button" class="mini-btn save" id="bdQuoteBtn" onclick="getBookingQuote(false)" title="Party plan PDF with pictures, prices and every detail — to send to the client">📄 '+(d.is_booking?'Party plan PDF':'Quotation PDF')+'</button>'
     + (bookingCanShareFiles() ? ' <button type="button" class="mini-btn" id="bdQuoteShareBtn" onclick="getBookingQuote(true)" title="Share the PDF straight to WhatsApp">📤 Share</button>' : '')
     + (d.is_booking ? ' <button type="button" class="mini-btn" onclick="openOpsSheet('+d.lead_id+')" title="Everything ops needs on one printable page: services, partners, remarks, sales notes, venue details, requests and T&amp;C">📋 Ops sheet</button>' : '')
-    + (d.is_booking ? ' <button type="button" class="mini-btn admin-only" onclick="sendTeamReminder('+d.lead_id+', this)" title="Email Sid &amp; Shruti the team to confirm with + Ops sheet (also sent automatically the day before)">📧 Team check email</button>' : '')
+    + (d.is_booking ? ' <button type="button" class="mini-btn admin-only" onclick="sendTeamReminder('+d.lead_id+', this)" title="Email Sid, Shruti &amp; contact the team to confirm with + Ops sheet (also sent automatically the day before)">📧 Team check email</button>' : '')
     + (d.is_booking ? ' <span id="bdPackBox" class="admin-only" style="display:inline-flex;gap:6px;align-items:center"></span>' : '')
     + (d.is_spy_booking ? ' <span id="bdSpyBox" class="admin-only" style="display:inline-flex;gap:6px;align-items:center"></span>' : '');
   document.getElementById('bdTopRight').innerHTML = quoteBtns + (CURRENT_ORIGIN === 'Sales'
@@ -2155,7 +2155,7 @@ function teamAddStations(v){
   showToast('Added '+n+' station rows — fill in the names (empty rows are skipped when saving).');
 }
 async function sendTeamReminder(id, btn){
-  if(!confirm('Email the team check-list and Ops sheet to Sid & Shruti now? (It also goes automatically at 10 AM the day before the party.)')) return;
+  if(!confirm('Email the team check-list and Ops sheet to Sid, Shruti & contact now? (It also goes automatically at 10 AM the day before the party.)')) return;
   btn.disabled = true;
   try{
     const r = await apiCall('/api/admin/bookings/'+id+'/team-reminder', {method:'POST', body:'{}'});
