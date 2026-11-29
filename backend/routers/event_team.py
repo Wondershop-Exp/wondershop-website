@@ -280,18 +280,24 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
             + (f"\nTeam:\n{roster}\n" if roster else "") + "\nPlease keep this time free. Questions? +91 90044 35362")
     method = "CANCEL" if info.get("cancelled") else "REQUEST"
     attendees = [(n, e) for n, _c, _d, e in team if e] + [("Wondershop Experiences", TEAM_INBOX)]
-    seen, att_lines = set(), []
-    for n, e in attendees:
-        if e.lower() in seen:
-            continue
-        seen.add(e.lower())
-        att_lines.append(f"ATTENDEE;CN={_ics_esc(n)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{e}")
-    ics = "\r\n".join([
+    seq = int(time.time()) - 1790000000
+
+    def att_lines_for(people):
+        seen, out = set(), []
+        for n, e in people:
+            if e.lower() in seen:
+                continue
+            seen.add(e.lower())
+            out.append(f"ATTENDEE;CN={_ics_esc(n)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{e}")
+        return out
+
+    def ics_for(att_lines):
+        return "\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wondershop Experiences//Party team//EN", f"METHOD:{method}", "CALSCALE:GREGORIAN",
         "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000",
         "TZOFFSETFROM:+0530", "TZOFFSETTO:+0530", "TZNAME:IST", "END:STANDARD", "END:VTIMEZONE",
         "BEGIN:VEVENT", f"UID:wse-party-{lead_id}@wondershopexperiences.com",
-        f"SEQUENCE:{int(time.time()) - 1790000000}",
+        f"SEQUENCE:{seq}",
         f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
         f"DTSTART;TZID=Asia/Kolkata:{fmt(st)}", f"DTEND;TZID=Asia/Kolkata:{fmt(en)}",
         f"SUMMARY:{_ics_esc(info['title'])}", f"LOCATION:{_ics_esc(location)}", f"DESCRIPTION:{_ics_esc(desc)}",
@@ -299,6 +305,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         "STATUS:" + ("CANCELLED" if method == "CANCEL" else "CONFIRMED"),
         "BEGIN:VALARM", "TRIGGER:-PT12H", "ACTION:DISPLAY", "DESCRIPTION:Party tomorrow", "END:VALARM",
         "END:VEVENT", "END:VCALENDAR", ""])
+
     when = st.strftime("%a %d %b %Y, %I:%M %p").replace(" 0", " ") + " – " + en.strftime("%I:%M %p").lstrip("0")
     word = "Cancelled" if method == "CANCEL" else ("Updated" if update else "Invitation")
     token = await _get_gmail_access_token()
@@ -316,6 +323,13 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         msg["To"] = email
         msg["Subject"] = f"{word}: {info['title']} @ {when}"
         msg.set_content(text)
+        # Guests can't see each other's emails (2026-11-29, per Shruti): each
+        # person's copy lists only them + the team inbox; the team inbox's
+        # copy lists everyone. Same event id, so it's still one event.
+        if email.lower() == TEAM_INBOX.lower():
+            ics = ics_for(att_lines_for(attendees))
+        else:
+            ics = ics_for(att_lines_for([(me[0] if me else email, email), ("Wondershop Experiences", TEAM_INBOX)]))
         msg.add_alternative(ics, subtype="calendar")
         msg.get_payload()[-1].set_param("method", method)
         msg.add_attachment(ics.encode("utf-8"), maintype="application", subtype="ics", filename="invite.ics")
