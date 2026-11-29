@@ -342,3 +342,30 @@ def schedule_refresh(lead_id: int):
         asyncio.get_running_loop().create_task(refresh_invites(lead_id))
     except Exception:
         logger.exception("couldn't schedule invite refresh")
+
+
+async def invite_partner_upcoming(*names) -> dict:
+    """A partner's email was added or changed: send their invite for every
+    upcoming, not-cancelled party they're on as Host / Volunteer / Decor."""
+    names = [n.strip().lower() for n in names if n and n.strip()]
+    if not names:
+        return {}
+    rows = await database.fetch_all(
+        """SELECT t.lead_id, t.person_name, t.role, t.assigned_to FROM event_team t JOIN leads l ON l.lead_id = t.lead_id
+            WHERE LOWER(TRIM(t.person_name)) = ANY(:n) AND l.is_booking AND l.status <> 'Cancelled'
+              AND l.event_date >= (NOW() AT TIME ZONE 'Asia/Kolkata')::date""", values={"n": names})
+    out = {}
+    for r in rows:
+        if (r["role"] or "").strip().lower() not in INVITE_ROLES:
+            continue
+        out[r["lead_id"]] = await send_invites(r["lead_id"], [(r["person_name"].strip(), (r["role"] or "").strip(), (r["assigned_to"] or "").strip())])
+    logger.info(f"Partner email updated — invites for upcoming parties: {out}")
+    return out
+
+
+def schedule_partner_invites(*names):
+    import asyncio
+    try:
+        asyncio.get_running_loop().create_task(invite_partner_upcoming(*names))
+    except Exception:
+        logger.exception("couldn't schedule partner invites")

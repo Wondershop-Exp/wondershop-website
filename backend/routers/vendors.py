@@ -589,7 +589,7 @@ async def update_vendor(vendor_id: int, body: VendorRequest, x_admin_password: O
         raise HTTPException(status_code=400, detail="Vendor name is required.")
     if not (body.primary_mobile or "").strip():
         raise HTTPException(status_code=400, detail="Primary mobile is required.")
-    existing = await database.fetch_one("SELECT vendor_id FROM vendor_master WHERE vendor_id = :id", {"id": vendor_id})
+    existing = await database.fetch_one("SELECT vendor_id, email FROM vendor_master WHERE vendor_id = :id", {"id": vendor_id})
     if not existing:
         raise HTTPException(status_code=404, detail="Vendor not found.")
     values = _values_for_write(body)
@@ -606,6 +606,15 @@ async def update_vendor(vendor_id: int, body: VendorRequest, x_admin_password: O
         f"UPDATE vendor_master SET {set_clause} WHERE vendor_id = :id RETURNING {read_cols}",
         values,
     )
+    # Email added / changed (2026-11-29, per Shruti — "what if the email is
+    # updated later?"): invite them to their upcoming parties now.
+    new_email = (row["email"] or "").strip().lower() if row else ""
+    if new_email and new_email != (existing["email"] or "").strip().lower():
+        try:
+            from routers.event_team import schedule_partner_invites
+            schedule_partner_invites(row["name"], row["primary_contact_name"])
+        except Exception:
+            logger.exception(f"Vendor {vendor_id}: couldn't queue calendar invites")
     return _row_out(row)
 
 
