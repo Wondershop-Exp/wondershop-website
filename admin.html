@@ -4965,7 +4965,8 @@ function renderDetail(d){
   renderVenueBlock(d);
   { const ss = document.getElementById('shareSection'), sb = document.getElementById('shareBlock');
     if(ss && sb && window.WSShare){ const fv = k => { for(const x of d.sections||[]) for(const f of x.fields||[]) if(f.field_key===k) return f.assigned_value||f.customer_choice||''; return ''; };
-      sb.innerHTML = WSShare.html({phone: fv('phone'), name: fv('parent_name')}); ss.style.display = d.locked ? 'none' : 'block'; } }
+      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(String(fv('svc_activities')).split(',').map(x=>x.trim())), phone: fv('phone'), name: fv('parent_name')});
+      ss.style.display = d.locked ? 'none' : 'block'; } }
   // Return Gift Order sits inside Billing & Rewards (2026-10-25, per Shruti).
   document.getElementById('giftOrderBlock').innerHTML = '';
   const giftOrderBox = giftOrderHtml(d.gift_order, d.lead_id, loadDetail);
@@ -6024,6 +6025,17 @@ async function loadDecorDesigns(){
     DECOR_DESIGNS = c.decor_options || [];
   }catch(e){ DECOR_DESIGNS = null; }
 }
+async function toggleBookingHostProfile(id, on){
+  const f = _decorAddonField('host_profiles'); if(!f) return;
+  const who = getName();
+  if(!who){ showToast('⚠ Set "Editing as" name at the top first — nothing was saved.'); highlightWhoName(); return; }
+  const list = String((!f.removed && f.customer_choice) || '').split(',').filter(x=>x && x!==id); if(on) list.push(id);
+  try{
+    await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/field', {method:'POST', body: JSON.stringify({
+      field_key:'host_profiles', customer_choice_override: list.join(','), assigned_value: f.assigned_value||'', remarks: f.remarks||'', removed:false, changed_by: who})});
+    showToast('✓ Host profile '+(on?'added to':'removed from')+' the client page'); await loadDetail();
+  }catch(e){ showToast('Could not save: '+e.message); }
+}
 async function saveDecorDesign(clear){
   const f = _decorAddonField('addon_decor_design'); if(!f) return;
   const who = getName();
@@ -6750,7 +6762,12 @@ function fieldRowHtml(f, isCustEvent, locked){
   if(f.field_key==='bill_line_quotes') return '';
   if(f.field_key==='svc_cake_price') return '';   // shown on the Cake row (2026-10-25)
   if(f.field_key==='addon_gift_pack_qty') return '';   // shown on the Gift Packaging row (2026-10-25)
-  if(f.field_key==='ops_tshirt_checklist' || f.field_key==='addon_tshirt_setup') return '';
+  if(f.field_key==='ops_tshirt_checklist' || f.field_key==='addon_tshirt_setup' || f.field_key==='host_profiles') return '';
+  if(f.field_key==='svc_host' && !f._withHp && window.WSShare && _decorAddonField('host_profiles')){   // host profile chips (2026-11-30)
+    const hp = _decorAddonField('host_profiles'), sel = String((!hp.removed && hp.customer_choice) || '').split(',').filter(Boolean);
+    return fieldRowHtml(Object.assign({}, f, {_withHp:true}), isCustEvent, locked)
+      + '<tr class="sugg-tr"><td colspan="6"><div class="sugg-box">'+WSShare.hostChips(sel, 'toggleBookingHostProfile', locked)+'</div></td></tr>';
+  }
   if(f.field_key==='venue_maps_link' && !f._withVen){   // venue list under Venue / Maps link (2026-11-20)
     return fieldRowHtml(Object.assign({}, f, {_withVen:true}), isCustEvent, locked)
       + '<tr class="sugg-tr"><td colspan="6"><div class="sugg-box"><div class="sugg-head" style="font-weight:700">📍 Venue list</div><div id="venMaster"></div></div></td></tr>';
@@ -6764,7 +6781,9 @@ function fieldRowHtml(f, isCustEvent, locked){
   if(f.field_key==='svc_activities' && !f._withReq){
     const base = fieldRowHtml(Object.assign({}, f, {_withReq:true}), isCustEvent, locked);
     const cards = '';   // 2026-10-12: quotes now sit on each activity row (mpRowsHtml)
-    return (cards ? base.replace(/<\/tr>\s*$/, '<td class="lq-wide">'+cards+'</td></tr>') : base) + salesActivityRequestsRow() + tshirtChecklistRow('svc_activities', locked);
+    const _sl = window.WSShare ? WSShare.actLinks(String(f.removed?'':(f.customer_choice||'')).split(',').map(x=>x.trim())) : '';
+    return (cards ? base.replace(/<\/tr>\s*$/, '<td class="lq-wide">'+cards+'</td></tr>') : base) + salesActivityRequestsRow()
+      + (_sl ? '<tr class="sugg-tr"><td colspan="6"><div class="sugg-box">'+_sl+'</div></td></tr>' : '') + tshirtChecklistRow('svc_activities', locked);
   }
   if(f.field_key==='svc_gifts' && !f._withTs){
     return fieldRowHtml(Object.assign({}, f, {_withTs:true}), isCustEvent, locked) + tshirtChecklistRow('svc_gifts', locked);
@@ -7291,7 +7310,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
-<script src="js/profiles.js?v=20261130"></script>
+<script src="js/profiles.js?v=20261130b"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 <script src="js/decor-job-admin.js?v=20261121b"></script>

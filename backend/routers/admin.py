@@ -241,6 +241,7 @@ FIELD_CATALOG = [
     {"key": "addon_decor_welcome_arch",  "label": "Decor: Welcome Arch",  "section": "Add-ons"},   # 2026-11-13, Rs 1,750
     {"key": "addon_decor_custom",        "label": "Decor: Custom items",  "section": "Add-ons", "admin_only": True},
     {"key": "addon_tshirt_setup",        "label": "Live T-shirt printing: setup cost", "section": "Add-ons", "admin_only": True},   # 2026-11-20, ₹
+    {"key": "host_profiles",             "label": "Host profile (client page)", "section": "Add-ons", "admin_only": True},   # 2026-11-30, comma ids from js/profiles.js
     {"key": "ops_tshirt_checklist",      "label": "Live T-shirt printing checklist", "section": "Add-ons", "admin_only": True},   # 2026-11-19, JSON {card,designs,names,count}
     {"key": "addon_decor_design",        "label": "Decor: Finalized design", "section": "Add-ons", "admin_only": True},   # 2026-11-15, "<option id>|<name>"   # 2026-11-13, JSON [{"name","price"}]
     # Tables & chairs on rent (2026-10-25, per Shruti) — quantities + cover from
@@ -2232,6 +2233,10 @@ async def _copy_sales_data_to_admin_overrides(lead_id: int, who: str) -> None:
                 if isinstance(a, dict) and a.get("custom") and str(a.get("name") or "").strip()]
     if "addon_decor_custom" not in already and _cust_da:
         to_write.append(("addon_decor_custom", json.dumps(_cust_da), None))
+    # Host profile picked on the sales page (2026-11-30) — for the digital party page.
+    _hp = [str(x) for x in (_req("host").get("profiles") or []) if x]
+    if "host_profiles" not in already and _hp:
+        to_write.append(("host_profiles", ",".join(_hp), None))
 
     # ── Activities (multi-select — comma-joined names, same as this page's
     # own multi-select Save). 2026-09-25, per Shruti — no more generic
