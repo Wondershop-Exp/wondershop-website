@@ -170,12 +170,16 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
         _cd = []
     for c in _cd if isinstance(_cd, list) else []:
         nm = str((c or {}).get("name") or "").strip() if isinstance(c, dict) else ""
+        _raw = (c or {}).get("price") if isinstance(c, dict) else None
         try:
-            pr = float((c or {}).get("price") or 0)
+            pr = float(_raw or 0)
         except (TypeError, ValueError):
             pr = 0.0
         if nm and pr <= 0:
-            lines.append({"name": f"Add-on: {nm}", "details": [], "image": _dcp.get(nm), "price": None, "price_text": "Included"})
+            # no price yet = "To be confirmed"; ₹0 = Included (2026-11-30)
+            tbc = _raw in (None, "")
+            lines.append({"name": f"Add-on: {nm}", "details": [], "image": _dcp.get(nm), "price": None,
+                          "price_text": "To be confirmed" if tbc else "Included"})
     # Finalized design picked on the booking (2026-11-15, per Shruti): its
     # name under the decor line, and its photo when it's a catalogue design.
     _dz = cust_val("addon_decor_design")

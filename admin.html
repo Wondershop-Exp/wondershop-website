@@ -6125,7 +6125,7 @@ async function saveDecorCustom(){
   if(!who){ showToast('⚠ Set "Editing as" name at the top first — nothing was saved.'); highlightWhoName(); return; }
   caSync('fld_decor_custom');
   const bad = [...document.querySelectorAll('#fld_decor_custom_carows .ca-row')].some(r=>r.querySelector('.ca-n').value.trim() && r.querySelector('.ca-p').value==='');
-  if(bad){ showToast('Add a price for each custom decor item (0 if free).'); return; }
+  // blank price = to be confirmed (2026-11-30)
   const val = document.getElementById('fld_decor_custom_cc').value;
   try{
     const res = await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/field', {method:'POST', body: JSON.stringify({
@@ -6512,7 +6512,7 @@ function customAddonRowsHtml(rid, val, locked, btnLabel){
   const ph = c => !photo ? '' : (c.photo
       ? '<img src="'+API+'/api/activity-photos/public/'+esc(c.photo)+'" style="width:42px;height:42px;object-fit:cover;border-radius:8px;cursor:pointer;flex:none" onclick="window.open(this.src,\'_blank\')" title="Open"><button type="button" class="mini-btn" title="Remove photo" onclick="caPhotoClear(this,\''+rid+'\')">✕📷</button>'
       : '<label class="mini-btn" style="cursor:pointer;white-space:nowrap" title="Optional picture">📷 Photo<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="caPhotoUpload(this,\''+rid+'\')"></label>');
-  const row = c => '<div class="ca-row" data-photo="'+esc(c.photo||'')+'" style="display:flex;gap:6px;margin-bottom:6px;align-items:center"><input type="text" class="ca-n" placeholder="Add-on name" value="'+esc(c.name||'')+'" style="flex:1" oninput="caSync(\''+rid+'\')"><input type="number" class="ca-p" min="0" step="1" placeholder="₹ Price" value="'+(c.price==null?'':c.price)+'" style="width:110px" oninput="caSync(\''+rid+'\')">'+ph(c)+'<button type="button" class="mini-btn remove" onclick="this.parentNode.remove();caSync(\''+rid+'\')">✕</button></div>';
+  const row = c => '<div class="ca-row" data-photo="'+esc(c.photo||'')+'" style="display:flex;gap:6px;margin-bottom:6px;align-items:center"><input type="text" class="ca-n" placeholder="Add-on name" value="'+esc(c.name||'')+'" style="flex:1" oninput="caSync(\''+rid+'\')"><input type="number" class="ca-p" min="0" step="1" placeholder="₹ Price (optional)" value="'+(c.price==null?'':c.price)+'" style="width:110px" oninput="caSync(\''+rid+'\')">'+ph(c)+'<button type="button" class="mini-btn remove" onclick="this.parentNode.remove();caSync(\''+rid+'\')">✕</button></div>';
   return '<div id="'+rid+'_carows">'+list.map(row).join('')+'</div>'
     + '<button type="button" class="mini-btn" onclick="caAdd(\''+rid+'\')">'+(btnLabel||'+ Add custom add-on')+'</button>'
     + '<input type="hidden" id="'+rid+'_cc" value="'+esc(val||'')+'">';

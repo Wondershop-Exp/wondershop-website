@@ -2368,19 +2368,19 @@ function decorCustomItemsHtml(r){
       + '<div class="an">'+esc(x.a.name)+'</div>'
       + (x.a.photo_url ? '<button type="button" class="act-photo-btn" onclick="decorCustomPhoto('+x.i+', null)">Remove photo</button>'
           : '<label class="act-photo-btn">📷 Photo<input type="file" accept="image/jpeg,image/png,image/webp" style="display:none" onchange="decorCustomPhoto('+x.i+', this)"></label>')
-      + '<div class="ap">'+money(Number(x.a.price)||0)+'</div>'
+      + '<div class="ap">'+(x.a.price==null || x.a.price==='' ? '<span style="color:#8A6A1E;font-size:12.5px">Price TBC</span>' : money(Number(x.a.price)||0))+'</div>'
       + '<button type="button" class="icon-btn" onclick="removeDecorCustom('+x.i+')" title="Remove">✕</button></div></div>').join('')
     + '<div class="pick-row" style="margin-top:4px"><input type="text" id="dcName" placeholder="e.g. Extra sunboard, buntings" style="flex:1;padding:9px 11px;border:1px solid var(--li2);border-radius:8px;font-size:13.5px">'
-    + '<input type="number" id="dcPrice" min="0" placeholder="Price (₹)" style="width:120px;padding:9px 11px;border:1px solid var(--li2);border-radius:8px;font-size:13.5px">'
+    + '<input type="number" id="dcPrice" min="0" placeholder="Price (₹) — optional" style="width:150px;padding:9px 11px;border:1px solid var(--li2);border-radius:8px;font-size:13.5px">'
     + '<button type="button" class="btn sm gh" onclick="addDecorCustom()">+ Add</button></div>';
 }
 async function addDecorCustom(){
   const n = (document.getElementById('dcName').value||'').trim();
   const pv = document.getElementById('dcPrice').value;
   if(!n){ showToast('Type what the decor item is.'); return; }
-  if(pv===''){ showToast('Add a price (0 if it\'s free).'); return; }
+  // Price optional (2026-11-30, per Shruti): blank = "Price to be confirmed".
   const r = Object.assign({selected:null,cost:null,addons:[]}, req('decor'));
-  r.addons = (r.addons||[]).concat([{name:n, price:Math.max(0, Number(pv)), custom:true}]);
+  r.addons = (r.addons||[]).concat([{name:n, price: pv==='' ? null : Math.max(0, Number(pv)), custom:true}]);
   await saveRequirement('decor', r);
   if(typeof recalcDerivedCosts==='function') await recalcDerivedCosts();
   renderDetail();
