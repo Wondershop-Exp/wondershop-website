@@ -366,6 +366,12 @@ def build_quotation_pdf(data: dict, images: Dict[str, bytes]) -> bytes:
     )
     mascot = None if INV else _img(images.get(MASCOT_PATH), 34)
     title_cell = [Paragraph(_x(title), s_h1), Spacer(1, 1.6 * mm), Paragraph(intro, _style("intro", size=9.4, color=MUTED, leading=13.4))]
+    if data.get("party_page_url") and not INV:
+        # Digital party page link (2026-11-30, per Shruti) — photos & videos of
+        # the decor options, host, shows and return gifts.
+        title_cell += [Spacer(1, 2.2 * mm), Paragraph(
+            f'<a href="{_x(data["party_page_url"])}" color="#C2427A"><u><b>See your party plan online — photos &amp; videos of your decor, host, shows and return gifts ↗</b></u></a>',
+            _style("ppl", size=9.6, color=colors.HexColor("#C2427A"), leading=13))]
     t = Table([[title_cell, mascot or ""]], colWidths=[W - 40 * mm, 40 * mm])
     t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "MIDDLE"), ("ALIGN", (1, 0), (1, 0), "RIGHT"),
                            ("LEFTPADDING", (0, 0), (-1, -1), 0), ("RIGHTPADDING", (0, 0), (-1, -1), 0),

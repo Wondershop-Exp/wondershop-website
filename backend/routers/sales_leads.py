@@ -2260,6 +2260,23 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
         },
         "extra_terms": d.get("terms_conditions"),
     }
+    # Digital party page link (2026-11-30, per Shruti).
+    try:
+        from catalogue_data import party_page_url
+        _oq = r("decor_options").get("quotes") or {}
+        def _dt(i):
+            try:
+                v = _oq.get(i)
+                return f"{i}:{int(round(float(v)))}" if v not in (None, "") else i
+            except (TypeError, ValueError):
+                return i
+        data["party_page_url"] = party_page_url(
+            [_dt(x) for x in (r("decor_options").get("ids") or []) if isinstance(x, str)],
+            r("host").get("profiles") or [],
+            [a.get("name") for a in (d.get("activities") or [])],
+            [(g.get("name"), g.get("quantity"), g.get("price")) for g in (r("return_gifts").get("selected_gifts") or []) if isinstance(g, dict)])
+    except Exception:
+        logger.exception("party page link failed")
     paths = [MASCOT_PATH] + list(SECTION_ICONS.values())
     for s in sections:
         paths += [ln.get("image") for ln in s["lines"] if ln.get("image")]

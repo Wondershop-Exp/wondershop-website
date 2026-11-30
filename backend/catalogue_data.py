@@ -1114,15 +1114,16 @@ HOST_PROFILES = {
     "sunny": ("Sunny Rangparia", "host-sunny.html"),
     "ventriloquist-sunny": ("Ventriloquist Sunny", "host-ventriloquist-sunny.html"),
 }
-SHOW_PAGES = [   # (name to match in the activity, page)
-    ("Magic Show", "magic-show.html"), ("Science Show", "science-show.html"), ("Bubble Show", "bubble-show.html"),
-    ("Chitrakathi", "chitrakathi-show.html"), ("Ventriloquist", "host-ventriloquist-sunny.html"),
+SHOW_PAGES = [   # (name to match in the activity, page, id on the digital party page)
+    ("Magic Show", "magic-show.html", "magic-show"), ("Science Show", "science-show.html", "science-show"),
+    ("Bubble Show", "bubble-show.html", "bubble-show"), ("Chitrakathi", "chitrakathi-show.html", "chitrakathi-show"),
+    ("Ventriloquist", "host-ventriloquist-sunny.html", "ventriloquist-show"),
 ]
 
 
 def show_page_link(activity_name):
     n = str(activity_name or "").lower()
-    for key, page in SHOW_PAGES:
+    for key, page, _id in SHOW_PAGES:
         if key.lower() in n:
             return {"url": f"{SITE_BASE_URL}/{page}", "text": "Watch the show — videos & photos ↗"}
     return None
@@ -1138,3 +1139,27 @@ def host_profile_lines(ids) -> list:
                         "image": None, "price": None, "price_text": "",
                         "link": {"url": f"{SITE_BASE_URL}/{hp[1]}", "text": "View host profile ↗"}})
     return out
+
+
+def party_page_url(decor_tokens=None, host_ids=None, activity_names=None, gifts=None):
+    """The digital party page link (decor-options.html — same format as
+    js/profiles.js WSShare.partyLink), for the quote PDF / party plan
+    (2026-11-30, per Shruti). gifts = [(name, qty, unit price or None)]."""
+    from urllib.parse import quote
+    q = []
+    if decor_tokens:
+        q.append("o=" + quote(",".join(decor_tokens), safe=",:"))
+    hosts = [h for h in (host_ids or []) if h in HOST_PROFILES]
+    if hosts:
+        q.append("h=" + ",".join(hosts))
+    acts = []
+    for n in activity_names or []:
+        for key, _page, sid in SHOW_PAGES:
+            if key.lower() in str(n or "").lower() and sid not in acts:
+                acts.append(sid)
+    if acts:
+        q.append("a=" + ",".join(acts))
+    g = ["~".join([str(n), str(int(qt or 0) or ""), "" if p is None else str(int(round(float(p))))]) for n, qt, p in (gifts or []) if n]
+    if g:
+        q.append("g=" + quote("|".join(g), safe=""))
+    return f"{SITE_BASE_URL}/decor-options.html?" + "&".join(q) if q else None

@@ -493,6 +493,23 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
     for s in sections:
         paths += [ln.get("image") for ln in s["lines"] if ln.get("image")]
     data["decor_design_id"] = decor_design_id   # finalized design (booking_pdf uses it for the photo)
+    # Digital party page link (2026-11-30, per Shruti).
+    try:
+        _gq = {g.get("name"): g.get("quote_unit") for g in (P.get("gift_items") or []) if g.get("name")}
+        for _i in (P.get("items") or []):
+            _m = re.match(r"^Gift: (.+) × (\d+)$", _i.get("label") or "")
+            if _m and _m.group(1) not in _gq and int(_m.group(2)):
+                _gq[_m.group(1)] = float(_i.get("quote") or 0) / int(_m.group(2))
+        _gifts = []
+        for _x in [x.strip() for x in (cust_val("svc_gifts") or "").split(",") if x.strip()]:
+            _m = re.match(r"^(.*?)\s*x(\d+)$", _x, re.I)
+            _n = _m.group(1).strip() if _m else _x
+            _gifts.append((_n, int(_m.group(2)) if _m else 0, _gq.get(_n)))
+        data["party_page_url"] = cat.party_page_url(
+            None, [h for h in (cust_val("host_profiles") or "").split(",") if h],
+            [a.strip() for a in (cust_val("svc_activities") or "").split(",")], _gifts)
+    except Exception:
+        logger.exception("party page link failed")
     return data, paths
 
 
