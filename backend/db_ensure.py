@@ -69,6 +69,7 @@ SAFE_MIGRATIONS = [
     "091_clue_rooms_and_themes.sql",   # 2026-11-19 standard room names per theme (Spy, Harry Potter)
     "092_bank_branch.sql",   # 2026-11-27 bank branch name on partners
     "093_slack_meeting_posts.sql",   # 2026-11-29 Slack meeting bot (Google Calendar invites)
+    "094_sample_cost_to_other.sql",   # 2026-11-30 Sample costs -> Other
 ]
 
 
