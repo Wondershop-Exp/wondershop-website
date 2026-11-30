@@ -346,6 +346,20 @@ async def public_decor_options(o: Optional[str] = None):
     return {"items": items}
 
 
+# ─── Return gifts on the digital party page (2026-11-30, per Shruti) ─────
+@router.get("/gift-info/public")
+async def public_gift_info(n: Optional[str] = None):
+    """Photo + list price for gift names (decor-options.html Return gifts tab)."""
+    import catalogue_data as cat
+    site = cat.SITE_BASE_URL.rstrip("/")
+    by = {g[1].lower(): g for g in cat.GIFTS}
+    out = []
+    for name in [x.strip() for x in (n or "").split("|") if x.strip()][:30]:
+        g = by.get(name.lower())
+        out.append({"name": name, "image": f"{site}/img/{g[2]}" if g and g[2] else None, "price": g[3] if g else None})
+    return {"items": out}
+
+
 # ─── Custom-activity reference photos (2026-10-08, per Shruti) ───────────
 # "for the custom activities, give an option to upload a reference photo
 # which will come up in the pdf as well". Table: activity_ref_images

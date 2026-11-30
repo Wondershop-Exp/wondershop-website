@@ -18,6 +18,7 @@ window.WS_PROFILES = {
     {id:'magic-show',      name:'Magic Show',              tag:'30-minute live magic performance',         page:'magic-show.html',      img:'img/MagicShow/magic-show-main.png'},
     {id:'science-show',    name:'Science Show',            tag:'30-minute interactive science performance', page:'science-show.html',    img:'img/ScienceShow/science-show-main.png'},
     {id:'bubble-show',     name:'Bubble Show',             tag:'30-minute giant bubble performance',        page:'bubble-show.html',     img:'img/BubbleShow/bubble-show-main.png'},
+    {id:'ventriloquist-show', name:'Ventriloquist Show', tag:'30-minute ventriloquist & puppet show by Ventriloquist Sunny', page:'host-ventriloquist-sunny.html', img:'img/Host/ventriloquist-sunny-carousel-1.jpg'},
     {id:'chitrakathi-show', name:'Chitrakathi Shadow Puppet Show', tag:'Traditional shadow-puppet stories from the Panchatantra', page:'chitrakathi-show.html', img:'img/Chitrakathi/chitrakathi-show-main.jpg'}
   ]
 };
@@ -59,6 +60,9 @@ window.WSShare = (function(){
     if(o.decor) q.push('o=' + encodeURIComponent(o.decor));
     if((o.hosts || []).length) q.push('h=' + o.hosts.join(','));
     if((o.acts || []).length) q.push('a=' + o.acts.join(','));
+    // return gifts: "name~qty~unit price" joined by | (2026-11-30)
+    var g = (o.gifts || []).filter(function(x){ return x && x.n; }).map(function(x){ return [x.n, x.q || '', x.p == null ? '' : Math.round(x.p)].join('~'); });
+    if(g.length) q.push('g=' + encodeURIComponent(g.join('|')));
     return q.length ? SITE + 'decor-options.html?' + q.join('&') : '';
   }
   // The share bar: Preview / Copy / WhatsApp for the digital party page.
@@ -66,15 +70,16 @@ window.WSShare = (function(){
     var url = partyLink(o);
     var head = '<div style="font-weight:700;color:#6C4AB6;font-size:13px;letter-spacing:.03em;text-transform:uppercase">📱 Digital party page for the client</div>';
     if(!url) return '<div style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">' + head
-      + '<div style="font-size:12.5px;color:#6B6280;margin-top:4px">Pick decor options, a host profile (in the Host section) or a show (Magic, Science, Bubble, Chitrakathi) and the client page builds itself.</div></div>';
+      + '<div style="font-size:12.5px;color:#6B6280;margin-top:4px">Pick decor options, a host profile (in the Host section), a show (Magic, Science, Bubble, Chitrakathi, Ventriloquist) or return gifts and the client page builds itself.</div></div>';
     var first = String(o.name || '').trim().split(/\s+/)[0];
-    var msg = 'Hi' + (first ? ' ' + first : '') + '! Here’s your party plan — decor options, your host and shows, with photos and videos 🎉\n' + url;
+    var msg = 'Hi' + (first ? ' ' + first : '') + '! Here’s your party plan — decor, host, shows and return gifts, with photos and videos 🎉\n' + url;
     var ph = String(o.phone || '').replace(/\D/g, ''); if(ph.length === 10) ph = '91' + ph;
     var btn = 'border:none;border-radius:99px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block';
     var bits = [];
     if(o.decor) bits.push(o.decor.split(',').length + ' decor option' + (o.decor.split(',').length > 1 ? 's' : ''));
     if((o.hosts || []).length) bits.push(o.hosts.length + ' host');
     if((o.acts || []).length) bits.push(o.acts.length + ' show' + (o.acts.length > 1 ? 's' : ''));
+    if((o.gifts || []).length) bits.push(o.gifts.length + ' return gift' + (o.gifts.length > 1 ? 's' : ''));
     return '<div style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">' + head
       + '<div style="font-size:12.5px;color:#6B6280;margin:4px 0 8px">Includes ' + bits.join(' · ') + '.</div>'
       + '<div style="display:flex;gap:8px;flex-wrap:wrap"><a href="' + esc(url) + '" target="_blank" rel="noopener" style="' + btn + ';background:#F3EDFD;color:#6C4AB6">Preview ↗</a>'

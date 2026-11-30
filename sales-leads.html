@@ -2580,7 +2580,8 @@ function toggleHostProfile(id, on){
 function digitalPartyBar(){
   if(!window.WSShare) return '';
   const decor = decorOptIds().map(id=>{ const q = decorOptQuote(id); return q!=null ? id+':'+Math.round(q) : id; }).join(',');
-  return WSShare.bar({decor, hosts: req('host').profiles||[], acts: WSShare.actIds((DATA.activities||[]).map(a=>a.name)), phone: DATA.phone, name: DATA.parent_name});
+  const gifts = (req('return_gifts').selected_gifts||[]).filter(g=>g && g.name).map(g=>({n:g.name, q:Number(g.quantity)||0, p: g.price==null||g.price==='' ? null : Number(g.price)}));
+  return WSShare.bar({decor, hosts: req('host').profiles||[], acts: WSShare.actIds((DATA.activities||[]).map(a=>a.name)), gifts, phone: DATA.phone, name: DATA.parent_name});
 }
 function reqHostRow(){
   const r = req('host');
@@ -4018,7 +4019,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
-<script src="js/profiles.js?v=20261130d"></script>
+<script src="js/profiles.js?v=20261130e"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 </body>

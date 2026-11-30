@@ -78,10 +78,11 @@ li{font-size:14.5px;padding-left:24px;position:relative}
   </div>
   <!-- Hosts / Activities tabs (2026-11-30, per Shruti): ?h=<host ids>&a=<show ids>, from js/profiles.js -->
   <div class="pane" id="pane-hosts"><p class="sub">Meet the hosts we recommend for your party — tap a card to see their videos and photos.</p><div class="pgrid" id="hostList"></div></div>
+  <div class="pane" id="pane-gifts"><p class="sub">The return gifts for your guests — tap a photo to see it bigger.</p><div class="pgrid" id="giftList"><div class="msg">Loading…</div></div><div class="note" id="giftTotal" style="display:none"></div></div>
   <div class="pane" id="pane-acts"><p class="sub">The shows and activities we recommend — tap one to see videos, photos and what's included.</p><div class="pgrid" id="actList"></div></div>
   <div style="text-align:center"><a class="cta" href="https://wa.me/919004435362" target="_blank" rel="noopener">💬 Chat with us on WhatsApp</a></div>
 </div>
-<script src="js/profiles.js?v=20261130d"></script>
+<script src="js/profiles.js?v=20261130e"></script>
 <script>
 const API = 'https://wondershop-website-production.up.railway.app';
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -119,9 +120,28 @@ function showTab(k){
   if(q.get('o')) tabs.push(['decor','🎈 Decor']);
   if(hosts.length){ tabs.push(['hosts','🎤 Hosts']); document.getElementById('hostList').innerHTML = hosts.map(pcard).join(''); }
   if(acts.length){ tabs.push(['acts','✨ Activities']); document.getElementById('actList').innerHTML = acts.map(pcard).join(''); }
+  // Return gifts (2026-11-30): g = "name~qty~unit price|…"
+  const gifts = (q.get('g')||'').split('|').map(x=>{ const [n,qt,p] = x.split('~'); return n ? {n, q: Number(qt)||0, p: p===''||p==null ? null : Number(p)} : null; }).filter(Boolean);
+  if(gifts.length){
+    tabs.push(['gifts','🎁 Return gifts']);
+    fetch(API + '/api/gift-info/public?n=' + encodeURIComponent(gifts.map(g=>g.n).join('|'))).then(r=>r.json()).catch(()=>({items:[]})).then(d=>{
+      const info = {}; (d.items||[]).forEach(x=>info[x.name.toLowerCase()] = x);
+      let tot = 0, hasP = false;
+      document.getElementById('giftList').innerHTML = gifts.map(g=>{
+        const x = info[g.n.toLowerCase()] || {}, unit = g.p!=null ? g.p : x.price;
+        if(unit!=null && g.q){ tot += unit*g.q; hasP = true; }
+        return '<div class="pc"><div class="pi" style="align-items:center;background:#fff">'+(x.image?'<img src="'+esc(x.image)+'" alt="'+esc(g.n)+'" loading="lazy" style="cursor:zoom-in" onclick="window.open(this.src,\'_blank\')">':'<div style="font-size:54px">🎁</div>')+'</div>'
+          + '<div class="pb"><div class="pn" style="font-size:18px">'+esc(g.n)+'</div>'
+          + '<div class="pt">'+(g.q?g.q+' pieces':'')+(unit!=null?(g.q?' × ':'')+inr(unit)+' each':'')+'</div>'
+          + (unit!=null && g.q ? '<div style="font-family:var(--fd);font-size:20px;font-weight:700">'+inr(unit*g.q)+'</div>' : '')
+          + (x.price!=null && g.p!=null && g.p < x.price ? '<div class="pq" style="font-style:normal">List price <s>'+inr(x.price)+'</s> each</div>' : '') + '</div></div>';
+      }).join('');
+      if(hasP){ const t = document.getElementById('giftTotal'); t.style.display = ''; t.innerHTML = '<b>Return gifts total: '+inr(tot)+'</b> · quantities and prices are as quoted; personalisation and packaging details are confirmed with you before we order.'; }
+    });
+  }
   if(!tabs.length) tabs.push(['decor','🎈 Decor']);
   document.getElementById('tabs').innerHTML = tabs.length > 1 ? tabs.map(t=>'<button class="tab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>').join('') : '';
-  document.getElementById('h1').textContent = tabs.length === 1 ? ({decor:'Your decor options', hosts:'Your hosts', acts:'Your activities & shows'})[tabs[0][0]] : 'Your party picks';
+  document.getElementById('h1').textContent = tabs.length === 1 ? ({decor:'Your decor options', hosts:'Your hosts', acts:'Your activities & shows', gifts:'Your return gifts'})[tabs[0][0]] : 'Your party picks';
   showTab(tabs[0][0]);
 })();
 (async ()=>{

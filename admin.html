@@ -4965,7 +4965,11 @@ function renderDetail(d){
   renderVenueBlock(d);
   { const ss = document.getElementById('shareSection'), sb = document.getElementById('shareBlock');
     if(ss && sb && window.WSShare){ const fv = k => { for(const x of d.sections||[]) for(const f of x.fields||[]) if(f.field_key===k) return f.assigned_value||f.customer_choice||''; return ''; };
-      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(String(fv('svc_activities')).split(',').map(x=>x.trim())), phone: fv('phone'), name: fv('parent_name')});
+      const P_ = d.pricing || {}, gq = {};
+      (P_.gift_items||[]).forEach(g=>{ if(g.name) gq[g.name] = g.quote_unit; });
+      (P_.items||[]).forEach(i=>{ const m = /^Gift: (.+) × (\d+)$/.exec(i.label||''); if(m && gq[m[1]]==null) gq[m[1]] = Number(i.quote)/Number(m[2]); });
+      const gifts = String(fv('svc_gifts')).split(',').map(x=>x.trim()).filter(Boolean).map(x=>{ const m = /^(.*?)\s*x(\d+)$/i.exec(x); const n = m?m[1].trim():x; return {n, q: m?Number(m[2]):0, p: gq[n]!=null ? gq[n] : null}; });
+      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(String(fv('svc_activities')).split(',').map(x=>x.trim())), gifts, phone: fv('phone'), name: fv('parent_name')});
       ss.style.display = d.locked ? 'none' : 'block'; } }
   // Return Gift Order sits inside Billing & Rewards (2026-10-25, per Shruti).
   document.getElementById('giftOrderBlock').innerHTML = '';
@@ -7310,7 +7314,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
-<script src="js/profiles.js?v=20261130d"></script>
+<script src="js/profiles.js?v=20261130e"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 <script src="js/decor-job-admin.js?v=20261121b"></script>
