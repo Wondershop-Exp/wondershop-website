@@ -1424,6 +1424,8 @@ function renderDetail(){
     // Shruti): Decor, Activities, Host, Music, Pinata, Invite, Photo, Gifts.
     + sectionDecor()
     + sectionActivities()
+    // Share host / show profiles with the client (2026-11-30, per Shruti)
+    + (window.WSShare ? '<div class="card">'+WSShare.html({decor: decorOptIds().map(id=>{ const q = decorOptQuote(id); return q!=null ? id+':'+Math.round(q) : id; }).join(','), phone: DATA.phone, name: DATA.parent_name})+'</div>' : '')
     + sectionRequirements()   // now one card per service, like Build-a-Birthday (2026-10-25)
     + sectionSchedule()
     + sectionNotes()
@@ -3998,6 +4000,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
+<script src="js/profiles.js?v=20261130"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 </body>

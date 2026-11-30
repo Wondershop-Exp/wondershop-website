@@ -51,18 +51,37 @@ li{font-size:14.5px;padding-left:24px;position:relative}
 .note{margin-top:26px;font-size:13px;color:var(--gy);background:#fff;border:1px solid var(--li2);border-radius:12px;padding:14px 16px}
 .msg{margin-top:30px;text-align:center;color:var(--gy)}
 .cta{display:inline-block;margin-top:14px;background:#25D366;color:#fff;font-weight:700;text-decoration:none;padding:11px 20px;border-radius:999px}
+.tabs{display:flex;gap:8px;margin:18px 0 4px;flex-wrap:wrap}
+.tab{border:1.5px solid var(--li2);background:#fff;color:var(--bk);border-radius:999px;padding:8px 16px;font:inherit;font-weight:700;font-size:14px;cursor:pointer}
+.tab.on{background:var(--pk);border-color:var(--pk);color:#fff}
+.pane{display:none}.pane.on{display:block}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:20px}
+.pc{background:#fff;border:1px solid var(--li2);border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(108,74,182,.07);display:flex;flex-direction:column}
+.pc .pi{background:linear-gradient(135deg,#F5F0FF,#FDEBF3);height:230px;display:flex;align-items:flex-end;justify-content:center}
+.pc .pi img{max-width:100%;max-height:230px;object-fit:contain}
+.pc .pb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
+.pc .pn{font-family:var(--fd);font-size:20px}.pc .pt{font-size:13px;color:var(--pu);font-weight:700}
+.pc .pq{font-size:14px;color:var(--gy);font-style:italic}
+.pc a.go{margin-top:auto;align-self:flex-start;background:var(--pk);color:#fff;text-decoration:none;font-weight:700;border-radius:999px;padding:9px 16px;font-size:14px}
 @media(max-width:640px){h1{font-size:23px}.cols{grid-template-columns:1fr}.name{font-size:19px}.price{font-size:20px}}
 </style>
 </head>
 <body>
 <div class="top"><a href="index.html"><img src="logo-horizontal.png" alt="Wondershop Experiences"></a></div>
 <div class="wrap">
-  <h1>Your decor options</h1>
+  <h1 id="h1">Your party picks</h1>
+  <div class="tabs" id="tabs"></div>
+  <div class="pane" id="pane-decor">
   <p class="sub">Here are the decor designs we picked for your party, with everything that's included in each. Tell your Party Experience Lead which one you'd like.</p>
   <div id="list"><div class="msg">Loading your decor options…</div></div>
-  <div class="note">Photos show a design we've set up before. Balloon colours, names on flex/sunboard and other details are personalised for your party and confirmed with you by your party manager before we finalise. Prices are estimates for the party details in your quotation.</div>
+  <div class="note" id="decorNote">Photos show a design we've set up before. Balloon colours, names on flex/sunboard and other details are personalised for your party and confirmed with you by your party manager before we finalise. Prices are estimates for the party details in your quotation.</div>
+  </div>
+  <!-- Hosts / Activities tabs (2026-11-30, per Shruti): ?h=<host ids>&a=<show ids>, from js/profiles.js -->
+  <div class="pane" id="pane-hosts"><p class="sub">Meet the hosts we recommend for your party — tap a card to see their videos and photos.</p><div class="pgrid" id="hostList"></div></div>
+  <div class="pane" id="pane-acts"><p class="sub">The shows and activities we recommend — tap one to see videos, photos and what's included.</p><div class="pgrid" id="actList"></div></div>
   <div style="text-align:center"><a class="cta" href="https://wa.me/919004435362" target="_blank" rel="noopener">💬 Chat with us on WhatsApp</a></div>
 </div>
+<script src="js/profiles.js?v=20261130"></script>
 <script>
 const API = 'https://wondershop-website-production.up.railway.app';
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -84,6 +103,27 @@ function pick(t){
   opt.querySelector('.photo img').src = t.src;
   opt.querySelectorAll('.thumbs img').forEach(x=>x.classList.toggle('on', x===t));
 }
+function pcard(x){
+  return '<div class="pc"><div class="pi"><img src="'+esc(x.img)+'" alt="'+esc(x.name)+'" loading="lazy"></div><div class="pb"><div class="pn">'+esc(x.name)+'</div><div class="pt">'+esc(x.tag)+'</div>'
+    + (x.quote ? '<div class="pq">“'+esc(x.quote)+'”</div>' : '') + '<a class="go" href="'+esc(x.page)+'" target="_blank" rel="noopener">See full profile →</a></div></div>';
+}
+function showTab(k){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on', t.dataset.t===k));
+  document.querySelectorAll('.pane').forEach(p=>p.classList.toggle('on', p.id==='pane-'+k));
+}
+(function(){
+  const q = new URLSearchParams(location.search), P = window.WS_PROFILES || {hosts:[],activities:[]};
+  const pickL = (list, ids) => (ids||'').split(',').map(i=>list.find(x=>x.id===i.trim())).filter(Boolean);
+  const hosts = pickL(P.hosts, q.get('h')), acts = pickL(P.activities, q.get('a'));
+  const tabs = [];
+  if(q.get('o')) tabs.push(['decor','🎈 Decor']);
+  if(hosts.length){ tabs.push(['hosts','🎤 Hosts']); document.getElementById('hostList').innerHTML = hosts.map(pcard).join(''); }
+  if(acts.length){ tabs.push(['acts','✨ Activities']); document.getElementById('actList').innerHTML = acts.map(pcard).join(''); }
+  if(!tabs.length) tabs.push(['decor','🎈 Decor']);
+  document.getElementById('tabs').innerHTML = tabs.length > 1 ? tabs.map(t=>'<button class="tab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>').join('') : '';
+  document.getElementById('h1').textContent = tabs.length === 1 ? ({decor:'Your decor options', hosts:'Your hosts', acts:'Your activities & shows'})[tabs[0][0]] : 'Your party picks';
+  showTab(tabs[0][0]);
+})();
 (async ()=>{
   const ids = new URLSearchParams(location.search).get('o') || '';
   const el = document.getElementById('list');

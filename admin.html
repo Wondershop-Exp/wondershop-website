@@ -1027,6 +1027,8 @@ body.role-sales .admin-only{display:none!important}
     <!-- Partners & Expenses (2026-10-12, per Shruti) — admin only, never
          rendered for the sales login (renderTeamBlock) and its API refuses
          the sales password. -->
+    <!-- Share host / show profiles with the client (2026-11-30, per Shruti) — js/profiles.js -->
+    <div class="log-section" id="shareSection" style="display:none"><div id="shareBlock"></div></div>
     <!-- Venue & society form (2026-10-31, per Shruti) — venue.html?t=<token> -->
     <div class="log-section" id="venSection" style="display:none">
       <h3>📍 Venue Details</h3>
@@ -4961,6 +4963,9 @@ function renderDetail(d){
   if(typeof renderDecorJob === 'function') renderDecorJob(d);   // 2026-11-16 decorator job card
   renderFeedbackBlock(d);
   renderVenueBlock(d);
+  { const ss = document.getElementById('shareSection'), sb = document.getElementById('shareBlock');
+    if(ss && sb && window.WSShare){ const fv = k => { for(const x of d.sections||[]) for(const f of x.fields||[]) if(f.field_key===k) return f.assigned_value||f.customer_choice||''; return ''; };
+      sb.innerHTML = WSShare.html({phone: fv('phone'), name: fv('parent_name')}); ss.style.display = d.locked ? 'none' : 'block'; } }
   // Return Gift Order sits inside Billing & Rewards (2026-10-25, per Shruti).
   document.getElementById('giftOrderBlock').innerHTML = '';
   const giftOrderBox = giftOrderHtml(d.gift_order, d.lead_id, loadDetail);
@@ -7286,6 +7291,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
+<script src="js/profiles.js?v=20261130"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 <script src="js/decor-job-admin.js?v=20261121b"></script>
