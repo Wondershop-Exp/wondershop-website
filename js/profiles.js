@@ -22,41 +22,64 @@ window.WS_PROFILES = {
   ]
 };
 
-/* Share box (sales + booking pages). WSShare.html(decorIds) → markup;
-   the link is decor-options.html?o=<decor>&h=<hosts>&a=<activities>. */
+/* Digital party page helpers (2026-11-30, per Shruti — "for host, this
+   option should come in the host section ... when we choose bubble show,
+   show the bubble show page to the customer directly ... so now we are
+   building a digital party quote"). The client page is
+   decor-options.html?o=<decor>&h=<hosts>&a=<shows>. */
 window.WSShare = (function(){
   var SITE = 'https://www.wondershopexperiences.com/';
+  var P = window.WS_PROFILES;
   function esc(s){ return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
-  function html(opts){
-    opts = opts || {};
-    var P = window.WS_PROFILES, id = 'wsh' + Math.random().toString(36).slice(2, 7);
-    var chk = function(kind, x){ return '<label style="display:inline-flex;align-items:center;gap:6px;margin:3px 12px 3px 0;font-size:13px;cursor:pointer"><input type="checkbox" data-k="' + kind + '" value="' + x.id + '" style="width:auto;min-height:0" onchange="WSShare.update(\'' + id + '\')"> ' + esc(x.name) + '</label>'; };
-    return '<div id="' + id + '" data-o="' + esc(opts.decor || '') + '" data-phone="' + esc(opts.phone || '') + '" data-name="' + esc(opts.name || '') + '" style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">'
-      + '<div style="font-weight:700;color:#6C4AB6;font-size:13px;letter-spacing:.03em;text-transform:uppercase;margin-bottom:4px">📤 Share profiles with the client</div>'
-      + '<div style="font-size:12.5px;color:#6B6280;margin-bottom:6px">Pick hosts and shows — the client gets one page with tabs' + (opts.decor ? ' (plus the decor options already picked)' : '') + '.</div>'
-      + '<div style="font-size:12px;font-weight:700;color:#6B6280;margin-top:4px">Hosts</div><div>' + P.hosts.map(function(x){ return chk('h', x); }).join('') + '</div>'
-      + '<div style="font-size:12px;font-weight:700;color:#6B6280;margin-top:6px">Activities &amp; shows</div><div>' + P.activities.map(function(x){ return chk('a', x); }).join('') + '</div>'
-      + '<div class="wsh-out" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px"></div></div>';
+  // An activity on the quote that has its own show page ("Magic Show", "Bubble Show (30 min)").
+  function actFor(name){
+    var n = String(name || '').toLowerCase();
+    return P.activities.find(function(x){ var k = x.name.toLowerCase().replace(/ show$/, ''); return n.indexOf(x.name.toLowerCase()) >= 0 || (k.length > 4 && n.indexOf(k) >= 0); }) || null;
   }
-  function link(box){
-    var h = [], a = [];
-    box.querySelectorAll('input[data-k]:checked').forEach(function(c){ (c.dataset.k === 'h' ? h : a).push(c.value); });
+  function actIds(names){ var out = []; (names || []).forEach(function(n){ var a = actFor(n); if(a && out.indexOf(a.id) < 0) out.push(a.id); }); return out; }
+  // Host profile chips for the Host section; onToggle is a global function name called with (id, checked).
+  function hostChips(selected, onToggle, locked){
+    selected = selected || [];
+    return '<div style="margin-top:8px;font-size:12px;color:#6B6280;font-weight:700">Host profile to show the client</div><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">'
+      + P.hosts.map(function(h){
+          var on = selected.indexOf(h.id) >= 0;
+          return '<span style="display:inline-flex;align-items:center;gap:6px;border:1.5px solid ' + (on ? '#E65A96;background:#FDEBF3' : '#EDE6FA;background:#fff') + ';border-radius:99px;padding:4px 10px;font-size:12.5px">'
+            + '<label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;margin:0;font-weight:600;text-transform:none;letter-spacing:0;color:#2D2140"><input type="checkbox" style="width:auto;min-height:0;margin:0"' + (on ? ' checked' : '') + (locked ? ' disabled' : '') + ' onchange="' + onToggle + '(\'' + h.id + '\', this.checked)"> ' + esc(h.name) + '</label>'
+            + '<a href="' + esc(h.page) + '" target="_blank" rel="noopener" style="color:#6C4AB6;font-weight:700;text-decoration:none" title="Open profile">↗</a></span>';
+        }).join('') + '</div>';
+  }
+  // "Show page" links under the activities that have one.
+  function actLinks(names){
+    var ids = actIds(names); if(!ids.length) return '';
+    return '<div style="margin-top:8px;font-size:12.5px;color:#6B6280">Show pages for the client: ' + ids.map(function(id){ var a = P.activities.find(function(x){ return x.id === id; });
+      return '<a href="' + esc(a.page) + '" target="_blank" rel="noopener" style="color:#6C4AB6;font-weight:700;margin-right:10px">' + esc(a.name) + ' ↗</a>'; }).join('') + '<span>— included on the digital party page automatically.</span></div>';
+  }
+  function partyLink(o){
     var q = [];
-    if(box.dataset.o) q.push('o=' + encodeURIComponent(box.dataset.o));
-    if(h.length) q.push('h=' + h.join(','));
-    if(a.length) q.push('a=' + a.join(','));
-    return (h.length || a.length) ? SITE + 'decor-options.html?' + q.join('&') : '';
+    if(o.decor) q.push('o=' + encodeURIComponent(o.decor));
+    if((o.hosts || []).length) q.push('h=' + o.hosts.join(','));
+    if((o.acts || []).length) q.push('a=' + o.acts.join(','));
+    return q.length ? SITE + 'decor-options.html?' + q.join('&') : '';
   }
-  function update(id){
-    var box = document.getElementById(id), out = box.querySelector('.wsh-out'), url = link(box);
-    if(!url){ out.innerHTML = ''; return; }
-    var first = (box.dataset.name || '').trim().split(/\s+/)[0];
-    var msg = 'Hi' + (first ? ' ' + first : '') + '! Here are the profiles of the hosts and shows we recommend for your party 🎉\n' + url;
-    var ph = (box.dataset.phone || '').replace(/\D/g, ''); if(ph.length === 10) ph = '91' + ph;
+  // The share bar: Preview / Copy / WhatsApp for the digital party page.
+  function bar(o){
+    var url = partyLink(o);
+    var head = '<div style="font-weight:700;color:#6C4AB6;font-size:13px;letter-spacing:.03em;text-transform:uppercase">📱 Digital party page for the client</div>';
+    if(!url) return '<div style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">' + head
+      + '<div style="font-size:12.5px;color:#6B6280;margin-top:4px">Pick decor options, a host profile (in the Host section) or a show (Magic, Science, Bubble, Chitrakathi) and the client page builds itself.</div></div>';
+    var first = String(o.name || '').trim().split(/\s+/)[0];
+    var msg = 'Hi' + (first ? ' ' + first : '') + '! Here’s your party plan — decor options, your host and shows, with photos and videos 🎉\n' + url;
+    var ph = String(o.phone || '').replace(/\D/g, ''); if(ph.length === 10) ph = '91' + ph;
     var btn = 'border:none;border-radius:99px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block';
-    out.innerHTML = '<a href="' + esc(url) + '" target="_blank" rel="noopener" style="' + btn + ';background:#F3EDFD;color:#6C4AB6">Preview ↗</a>'
+    var bits = [];
+    if(o.decor) bits.push(o.decor.split(',').length + ' decor option' + (o.decor.split(',').length > 1 ? 's' : ''));
+    if((o.hosts || []).length) bits.push(o.hosts.length + ' host');
+    if((o.acts || []).length) bits.push(o.acts.length + ' show' + (o.acts.length > 1 ? 's' : ''));
+    return '<div style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">' + head
+      + '<div style="font-size:12.5px;color:#6B6280;margin:4px 0 8px">Includes ' + bits.join(' · ') + '.</div>'
+      + '<div style="display:flex;gap:8px;flex-wrap:wrap"><a href="' + esc(url) + '" target="_blank" rel="noopener" style="' + btn + ';background:#F3EDFD;color:#6C4AB6">Preview ↗</a>'
       + '<button type="button" style="' + btn + ';background:#EDE6FA;color:#2D2140" onclick="navigator.clipboard.writeText(' + esc(JSON.stringify(url)) + ');this.textContent=\'Copied ✓\'">Copy link</button>'
-      + '<a href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener" style="' + btn + ';background:#25D366;color:#fff">WhatsApp</a>';
+      + '<a href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener" style="' + btn + ';background:#25D366;color:#fff">WhatsApp</a></div></div>';
   }
-  return {html: html, update: update};
+  return {actFor: actFor, actIds: actIds, hostChips: hostChips, actLinks: actLinks, partyLink: partyLink, bar: bar};
 })();
