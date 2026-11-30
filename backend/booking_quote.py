@@ -254,7 +254,8 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
     lines = []
     for label, amt in take("Music:"):
         tier = after(label)
-        lines.append({"name": MUSIC_LABELS.get(tier, tier), "details": [], "image": cat.MUSIC_IMAGES.get(tier), "price": amt})
+        _mi = cat.music_inclusions(tier)   # inclusions (2026-11-30)
+        lines.append({"name": MUSIC_LABELS.get(tier, tier), "details": [("Includes: " + _mi)] if _mi else [], "image": cat.MUSIC_IMAGES.get(tier), "price": amt})
         _strike(lines, label, amt)
     for label, amt in take("Music lights") + take("Smoke machine"):
         lines.append({"name": f"Add-on: {label}", "details": [], "image": None, "price": amt})

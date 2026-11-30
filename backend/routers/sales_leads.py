@@ -204,7 +204,8 @@ def _build_catalogue() -> dict:
     # has no fixed price and is quoted per-lead, so it's not in this list;
     # the frontend renders it as a plain cost-entry add-on instead.
     einvite_type = [{"name": name, "price": price} for name, price in EINVITE_TIER_PRICES.items()]
-    music = [{"name": MUSIC_LABELS.get(tier, tier), "price": price} for tier, price in DJ_TIER_PRICES.items()]
+    from catalogue_data import music_inclusions as _mi
+    music = [{"name": MUSIC_LABELS.get(tier, tier), "price": price, "incl": _mi(tier)} for tier, price in DJ_TIER_PRICES.items()]
     photographer = [
         {"name": PHOTO_LABELS.get(tier, tier), "price": price, "features": PHOTO_TIER_FEATURES.get(tier, [])}
         for tier, price in PHOTO_TIER_PRICES.items()
@@ -2047,7 +2048,9 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
     it = first("music")
     if it:
         sel_name = r("music").get("selected") or "Music"
-        lines.append(priced(it, sel_name, [cust("music")], MUSIC_IMAGES.get(sel_name)))
+        from catalogue_data import music_inclusions
+        _mi = music_inclusions(sel_name)   # inclusions (2026-11-30)
+        lines.append(priced(it, sel_name, [("Includes: " + _mi) if _mi else None, cust("music")], MUSIC_IMAGES.get(sel_name)))
     for it in by_key.get("music_addon") or []:
         lines.append(priced(it, f"Add-on: {it['label']}"))
     add("Music", lines)

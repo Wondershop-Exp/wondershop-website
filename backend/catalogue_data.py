@@ -1163,3 +1163,17 @@ def party_page_url(decor_tokens=None, host_ids=None, activity_names=None, gifts=
     if g:
         q.append("g=" + quote("|".join(g), safe=""))
     return f"{SITE_BASE_URL}/decor-options.html?" + "&".join(q) if q else None
+
+
+# Music inclusions (2026-11-30, per Shruti — same as builder.html's tier cards).
+MUSIC_INCLUSIONS = {
+    "Classic": "1 speaker · 1 mixer · 2 mics · 1 operator · up to 50 guests · 4 hours",
+    "Premium": "2 big speakers · 1 mixer · 2 mics · 1 operator · 50–200 guests · 4 hours",
+}
+MUSIC_INCLUSIONS["Music Essential"] = MUSIC_INCLUSIONS["Classic"]
+MUSIC_INCLUSIONS["Music Plus"] = MUSIC_INCLUSIONS["Premium"]
+
+
+def music_inclusions(name):
+    n = str(name or "").strip()
+    return MUSIC_INCLUSIONS.get(n) or next((v for k, v in MUSIC_INCLUSIONS.items() if k.lower() in n.lower()), None)

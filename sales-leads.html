@@ -3158,7 +3158,8 @@ function reqMusicRow(){
   return '<div class="req-row"><div class="rlabel">Music</div><div class="req-grid">'
     + '<select id="req_music_sel" onchange="onReqSelectChange(\'music\')">' + optionsHtml(CATALOGUE.music, r.selected) + '</select>'
     + '<input type="number" id="req_music_cost" placeholder="Sales Quote (₹)" title="Sales Quote (₹)" value="'+(r.cost==null?'':r.cost)+'" onblur="onReqCostBlur(\'music\')">'
-    + '</div>' + custBox('music', 'Customizations (song requests, timing...)') + '<div class="req-note">Music lights / smoke machine: see Add-ons below.</div></div>';
+    + '</div>' + (()=>{ const m = (CATALOGUE.music||[]).find(x=>x.name===r.selected); return m && m.incl ? '<div class="ref-note">Includes: '+esc(m.incl)+'</div>' : ''; })()
+    + custBox('music', 'Customizations (song requests, timing...)') + '<div class="req-note">Music lights / smoke machine: see Add-ons below.</div></div>';
 }
 async function onMusicAddonChange(name, price, checked){
   const r = Object.assign({selected:null,cost:null,addons:[]}, req('music'));
