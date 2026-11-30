@@ -224,6 +224,11 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
     if cust_val("activities_notes"):   # remarks about the activities (2026-10-07)
         lines.append({"name": "Activity notes", "details": cust_val("activities_notes").splitlines(),
                       "image": None, "price": None})
+    for _ln in lines:   # show page links (2026-11-30)
+        if not _ln.get("link") and _ln.get("name") != "Activity notes":
+            _sl = cat.show_page_link(_ln.get("name"))
+            if _sl:
+                _ln["link"] = _sl
     add("Activities", lines)
 
     # 3. Host
@@ -242,6 +247,7 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
             _strike(lines, label, amt)
     for u in take_unpriced("Host"):
         lines.append({"name": after(u), "details": [], "image": None, "price": None, "price_text": "To be confirmed"})
+    lines += cat.host_profile_lines(cust_val("host_profiles") or "")   # host profile links (2026-11-30)
     add("Host", lines)
 
     # 4. Music (+ lights / smoke)

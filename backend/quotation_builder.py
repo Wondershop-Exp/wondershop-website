@@ -456,6 +456,8 @@ def build_quotation_pdf(data: dict, images: Dict[str, bytes]) -> bytes:
                 continue
             label = sec["label"]
             for ln in sec["lines"]:
+                if ln.get("link") and ln.get("price") is None:
+                    continue   # profile / options link lines aren't bill items
                 nm = str(ln.get("name") or "").strip()
                 if label.lower() != "activities" and nm.lower() != label.lower() and label.lower() not in nm.lower():
                     nm = f"{label} – {nm}" if nm else label

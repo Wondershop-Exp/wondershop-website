@@ -1102,3 +1102,39 @@ def rental_desc(r) -> str:
     if k:
         bits.append(f"{k} kids' crossback chair{'s' if k > 1 else ''}")
     return ", ".join(bits)
+
+
+# ─── Host & show profile pages (2026-11-30, per Shruti) ─────────────────────
+# Same list as js/profiles.js — the quote PDF / party plan link to these
+# ("the host profile links should come in the pdf, like in the decor. same
+# for activities"). Add a line to both when a new host or show page is made.
+HOST_PROFILES = {
+    "ritika": ("Ritika Karia", "host-ritika.html"),
+    "nimesh": ("Nimesh Shinde (MC Nimz)", "host-nimesh.html"),
+    "sunny": ("Sunny Rangparia", "host-sunny.html"),
+    "ventriloquist-sunny": ("Ventriloquist Sunny", "host-ventriloquist-sunny.html"),
+}
+SHOW_PAGES = [   # (name to match in the activity, page)
+    ("Magic Show", "magic-show.html"), ("Science Show", "science-show.html"), ("Bubble Show", "bubble-show.html"),
+    ("Chitrakathi", "chitrakathi-show.html"), ("Ventriloquist", "host-ventriloquist-sunny.html"),
+]
+
+
+def show_page_link(activity_name):
+    n = str(activity_name or "").lower()
+    for key, page in SHOW_PAGES:
+        if key.lower() in n:
+            return {"url": f"{SITE_BASE_URL}/{page}", "text": "Watch the show — videos & photos ↗"}
+    return None
+
+
+def host_profile_lines(ids) -> list:
+    """One PDF line per chosen host profile, with a link to their page."""
+    out = []
+    for i in [x.strip() for x in (ids if isinstance(ids, list) else str(ids or "").split(",")) if str(x).strip()]:
+        hp = HOST_PROFILES.get(i)
+        if hp:
+            out.append({"name": f"Your host: {hp[0]}", "details": ["Meet your host — videos, photos and their story."],
+                        "image": None, "price": None, "price_text": "",
+                        "link": {"url": f"{SITE_BASE_URL}/{hp[1]}", "text": "View host profile ↗"}})
+    return out

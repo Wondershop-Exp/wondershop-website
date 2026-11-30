@@ -1847,6 +1847,11 @@ def _ordinal_age(age: Optional[str]) -> Optional[str]:
     return f"{n}{suffix}"
 
 
+def _show_link(name):
+    from catalogue_data import show_page_link
+    return show_page_link(name)
+
+
 def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
     """d = _full_detail() output. Returns (data for build_quotation_pdf,
     list of image paths to fetch)."""
@@ -2007,6 +2012,9 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
         ln = {"name": a.get("name"), "details": det + [venue_note], "image": img, "price": it["quote"]}
         if it["quote"] < it["mrp"] - 0.5:
             ln["strike"] = it["mrp"]
+        _sl = _show_link(a.get("name"))   # show page link (2026-11-30)
+        if _sl:
+            ln["link"] = _sl
         lines.append(ln)
     act_notes = (r("activity_notes").get("customization") or "").strip()
     if act_notes:   # 2026-10-07 — the rep's remarks about the activities
@@ -2030,6 +2038,8 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
     it = first("host_gifts")
     if it or (hg.get("selected") or "").strip():
         lines.append(priced(it, "Add-on: Host gifts", [hg.get("selected")]))
+    from catalogue_data import host_profile_lines
+    lines += host_profile_lines(r("host").get("profiles") or [])   # host profile links (2026-11-30)
     add("Host", lines)
 
     # 4. Music (+ add-ons)
