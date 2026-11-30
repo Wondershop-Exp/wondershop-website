@@ -518,6 +518,7 @@ ACTIVITIES = [
     ("science-show", "Science Show", 20000, True),
     ("bubble-show", "Bubble Show", 8500, True),
     ("magic-show", "Magic Show", 8500, True),
+    ("ventriloquist-show", "Ventriloquist Show", 7500, True),   # 2026-11-30, per Shruti — 30-min show by Ventriloquist Sunny
     # 2026-10-25, per Shruti — on the website but missing from the sales /
     # bookings dropdown. Prices as builder.html (T-shirt: r1 band per child).
     ("tshirt-printing", "Live T-shirt Printing", 0, True),   # price on request (2026-11-12, per Shruti — setup cost + varies by size)
@@ -870,6 +871,7 @@ ACTIVITY_IMAGES = {
     "science-show": "img/activity/act-science-show-card.jpg",
     "bubble-show": "img/activity/act-bubble-show-card.jpg",
     "magic-show": "img/activity/act-magic-show-card.jpg",
+    "ventriloquist-show": "img/Host/ventriloquist-sunny-carousel-1.jpg",
     "chitrakathi-show": "img/activity/act-chitrakathi-puppets-card.jpg",
     "bhajan-jamming": "img/activity/act-bhajan-jamming-card.jpg",
     "a22": "img/activity/act-sunglasses-decor.jpg",
