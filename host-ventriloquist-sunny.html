@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ventriloquist Sunny — Wondershop Experiences</title>
+
+<!-- ══════════════════════════════════════════════════════════════════
+     HOST PROFILE PAGE — Ventriloquist Sunny (built from host-ritika.html)
+     ══════════════════════════════════════════════════════════════════
+     INTERNAL / SHARE-ONLY: not linked from nav/footer/sitemap, noindex
+     below. Share the direct file link with a client as needed.
+     (Not the same person as Sunny Rangparia — host-sunny.html.)
+
+     Media (2026-11-30): caricature img/Host/ventriloquist-sunny-caricature.png
+     (from "Ventriloquist Sunny/ventroloquist sunny caricature.png"), videos
+     img/Host/ventriloquist-sunny-video-1/2.mp4 (the two clips in that folder,
+     re-muxed for fast start), film-strip photos = frames from video 1.
+
+     STILL NEEDS: years of experience, languages, catchphrase, and parent
+     testimonials (block commented out near the end of the About section).
+     ══════════════════════════════════════════════════════════════════ -->
+
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logo-square.png">
+<link rel="apple-touch-icon" href="logo-square.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&family=Lora:ital,wght@0,400;0,600;0,700;0,900;1,400&family=DM+Sans:ital,wght@0,400;0,500;0,700;0,900;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --li:#B59DDE;--li2:#EDE6FA;--li3:#F5F0FF;
+  --pk:#E65A96;--spk:#F5C3D7;
+  --am:#C98A00;--am2:#FFF3D6;
+  --bk:#191919;--gy:#6B7280;--lgy:#F5F2FA;--wh:#FAFAFA;
+  --cream:#F7ECE0;
+  --cov-a:#24103A;--cov-b:#4A1A5C;
+  --fd:'Lora',serif;--fb:'DM Sans',sans-serif;--fs:'Pinyon Script',cursive;
+  --max:1160px;
+}
+html{scroll-behavior:smooth}
+body{font-family:var(--fb);color:var(--bk);background:var(--wh);overflow-x:hidden}
+h1,h2,h3{font-family:var(--fd);line-height:1.15}
+p{line-height:1.7;color:var(--gy)}
+img{display:block;max-width:100%}
+a{text-decoration:none}
+.container{max-width:var(--max);margin:0 auto;padding:0 24px}
+
+/* ═══════════════ SCROLL 1 — COVER ═══════════════ */
+.cover{min-height:100vh;background:linear-gradient(160deg,var(--cov-a) 0%,var(--cov-b) 100%);display:flex;flex-direction:column;position:relative}
+
+.cover-hdr{max-width:var(--max);margin:0 auto;width:100%;padding:12px 24px 0;display:flex;align-items:center;justify-content:space-between}
+.cover-hdr img{height:38px;width:auto}
+.cover-tag{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:#fff;background:rgba(255,255,255,.14);padding:5px 13px;border-radius:20px}
+
+.cover-title-wrap{display:flex;flex-direction:column;align-items:center;padding:4px 20px 0}
+.cover-script{font-family:var(--fs);font-size:clamp(30px,6vw,54px);color:var(--spk);transform:rotate(-6deg);margin-bottom:2px;text-shadow:0 4px 12px rgba(0,0,0,.35)}
+.cover-title{font-family:var(--fd);font-weight:900;font-size:clamp(30px,7.8vw,70px);letter-spacing:-.01em;color:var(--cream);text-transform:uppercase;line-height:1;white-space:nowrap;text-align:center}
+
+.cover-mid{position:relative;max-width:var(--max);margin:0 auto;width:100%;flex:1;display:flex;align-items:center;justify-content:center;padding:2px 24px;min-height:0}
+@media(max-width:880px){.cover-mid{flex-direction:column;gap:10px;padding:2px 24px}}
+
+.cover-photo-col{position:relative;z-index:1;width:380px;max-height:46vh;flex-shrink:0;display:flex;align-items:center;justify-content:center}
+@media(max-width:880px){.cover-photo-col{width:min(320px,58vw)}}
+.cover-photo-glow{position:absolute;width:135%;aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);background:radial-gradient(circle,rgba(229,150,190,.35),transparent 70%);filter:blur(44px);z-index:0}
+.cover-photo{position:relative;z-index:1;width:auto;max-width:100%;height:auto;max-height:46vh;object-fit:contain;filter:drop-shadow(0 18px 30px rgba(0,0,0,.5))}
+/* Fallback shown only if the caricature fails to load */
+.cover-photo-avatar{position:relative;z-index:1;width:100%;aspect-ratio:3/4;border-radius:20px;background:linear-gradient(160deg,var(--li) 0%,var(--pk) 100%);display:flex;align-items:center;justify-content:center;font-family:var(--fd);font-weight:700;font-size:64px;color:#fff;filter:drop-shadow(0 18px 30px rgba(0,0,0,.5))}
+
+.cover-facts-left{position:absolute;left:50%;top:50%;width:175px;transform:translate(calc(-100% - 130px),-50%);z-index:2;display:flex;flex-direction:column;gap:16px;align-items:flex-end;text-align:right}
+@media(max-width:880px){.cover-facts-left{position:static;transform:none;width:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;text-align:center;order:2;gap:8px 14px}}
+
+.cover-facts-right{position:absolute;left:50%;top:50%;width:175px;transform:translate(130px,-50%);z-index:2;display:flex;flex-direction:column;gap:16px;align-items:flex-start;text-align:left}
+@media(max-width:880px){.cover-facts-right{position:static;transform:none;width:auto;flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;text-align:center;order:3;gap:8px 14px}}
+
+.cf-num{font-family:var(--fd);font-weight:700;font-size:19px;color:var(--cream);line-height:1.25}
+.cf-lbl{font-size:11.5px;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.6);margin-top:3px}
+
+.cover-loves{max-width:640px;margin:4px auto 0;text-align:center;padding:0 20px}
+.cq-label{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;color:var(--spk)}
+.cq-text{font-family:var(--fd);font-style:italic;font-size:17px;color:rgba(255,255,255,.9);line-height:1.4;white-space:nowrap}
+@media(max-width:700px){.cq-text{white-space:normal}}
+
+.film-strip{margin-top:6px;flex-shrink:0}
+.film-band{height:7px;background:#000;background-image:radial-gradient(circle,rgba(255,255,255,.55) 1.8px,transparent 2.2px);background-size:18px 7px;background-position:center}
+.film-strip-outer{width:100%;overflow:hidden;background:#000}
+.film-strip-track{display:flex;width:max-content;animation:filmScroll 34s linear infinite}
+.film-strip-track:hover{animation-play-state:paused}
+.ps-item{width:100px;height:100px;flex-shrink:0;border-right:2px solid rgba(0,0,0,.6);overflow:hidden;cursor:pointer}
+.ps-item img{width:100%;height:100%;object-fit:cover;display:block;opacity:.94;transition:transform .3s ease}
+.ps-item:hover img{transform:scale(1.12)}
+@keyframes filmScroll{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@media(max-width:600px){.ps-item{width:74px;height:74px}}
+
+/* ── LIGHTBOX GALLERY (photo strip) ── */
+.lb-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.92);align-items:center;justify-content:center;padding:20px}
+.lb-overlay.open{display:flex}
+.lb-overlay img{max-width:90vw;max-height:85vh;object-fit:contain;border-radius:10px;user-select:none}
+.lb-close{position:absolute;top:18px;right:18px;background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:50%;width:38px;height:38px;font-size:18px;line-height:1;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.lb-close:hover{background:rgba(255,255,255,.26)}
+.lb-arrow{position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.14);border:none;color:#fff;font-size:24px;cursor:pointer;z-index:2;display:flex;align-items:center;justify-content:center;transition:background .15s}
+.lb-arrow:hover{background:rgba(255,255,255,.26)}
+.lb-prev{left:14px}
+.lb-next{right:14px}
+@media(max-width:600px){.lb-arrow{width:36px;height:36px;font-size:18px}.lb-close{width:32px;height:32px;font-size:15px}}
+
+/* ═══════════════ SCROLL 2 — ABOUT ═══════════════ */
+.about{padding:72px 0 8px;background:var(--wh)}
+.about-head{max-width:640px;margin:0 auto 44px;text-align:center}
+.about-kicker{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--li);margin-bottom:12px}
+.about-title{font-family:var(--fb);font-weight:900;font-size:clamp(42px,8.5vw,84px);letter-spacing:-.02em;line-height:.92;text-transform:uppercase;color:var(--bk)}
+.about-title em{font-style:normal;color:var(--pk)}
+.about-intro{font-size:15.5px;color:var(--gy);margin-top:18px;line-height:1.75}
+
+.about-body{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:40px;padding:0 24px 56px}
+
+.kicker{display:inline-block;font-size:11.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:var(--li);margin-bottom:10px}
+.blk-h{font-size:clamp(21px,2.6vw,27px);font-weight:700;color:var(--bk);margin-bottom:16px}
+.blk-h em{color:var(--pk);font-style:italic}
+
+.backstory{border-left:4px solid var(--pk);background:var(--li3);border-radius:0 16px 16px 0;padding:22px 24px;display:flex;flex-direction:column;gap:13px}
+.backstory p{font-size:14.5px;color:var(--bk);opacity:.78}
+.backstory p:first-of-type::first-letter{font-family:var(--fd);font-weight:700;font-size:44px;line-height:.7;float:left;padding:4px 6px 0 0;color:var(--pk)}
+
+.host-video{width:100%;border-radius:16px;overflow:hidden;background:var(--bk)}
+.host-video video{width:100%;max-height:460px;display:block;background:#000}
+.host-video-note{font-size:12.5px;color:var(--gy);margin-top:10px}
+
+.host-testi-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:600px){.host-testi-grid{grid-template-columns:1fr}}
+.host-testi{background:#fff;border:1.5px solid var(--li2);border-radius:16px;padding:18px}
+.host-testi-q{font-family:var(--fd);font-style:italic;font-size:14.5px;color:var(--bk);line-height:1.65;margin-bottom:10px}
+.host-testi-a{font-size:12px;font-weight:700;color:var(--li)}
+
+/* ── CTA ── */
+.host-cta{background:linear-gradient(135deg,var(--bk) 0%,#2d1a4e 100%);padding:48px 24px;text-align:center}
+.hcta-h{font-family:var(--fd);font-size:clamp(20px,3vw,26px);font-weight:700;color:#fff;margin-bottom:10px}
+.hcta-sub{font-size:14px;color:rgba(255,255,255,.65);margin-bottom:22px}
+.hcta-btn{background:#25D366;color:#fff;border-radius:24px;padding:12px 26px;font-size:14.5px;font-weight:700;display:inline-flex;align-items:center;gap:8px}
+
+/* ── MICRO FOOTER ── */
+.mf{padding:24px;text-align:center;font-size:12px;color:var(--gy)}
+.mf a{color:var(--li);font-weight:600}
+</style>
+<style id="ws-no-caret">/* hide stray text cursor on non-editable text (2026-10-03) */body{caret-color:transparent}input,textarea,select,[contenteditable],[contenteditable] *{caret-color:auto}</style>
+</head>
+<body>
+
+<!-- ═══════════════════════ SCROLL 1 — COVER ═══════════════════════ -->
+<section class="cover">
+
+  <header class="cover-hdr">
+    <a href="index.html"><img src="logo-horizontal-dark.png" alt="Wondershop Experiences"></a>
+    <span class="cover-tag">Host Profile</span>
+  </header>
+
+  <div class="cover-title-wrap">
+    <div class="cover-script">Meet</div>
+    <h1 class="cover-title">Ventriloquist Sunny</h1>
+  </div>
+
+  <div class="cover-mid">
+    <div class="cover-facts-left">
+      <div class="cf-item"><div class="cf-num">Ventriloquism &amp; Puppet Comedy</div><div class="cf-lbl">Specialty</div></div>
+      <div class="cf-item"><div class="cf-num">Voice Artist</div><div class="cf-lbl">Also</div></div>
+      <div class="cf-item"><div class="cf-num">Stand-up Comedian</div><div class="cf-lbl">Also</div></div>
+      <div class="cf-item"><div class="cf-num">Birthdays &amp; Family Days</div><div class="cf-lbl">Performs At</div></div>
+    </div>
+
+    <div class="cover-photo-col">
+      <div class="cover-photo-glow"></div>
+      <img class="cover-photo" src="img/Host/ventriloquist-sunny-caricature.png" alt="Ventriloquist Sunny with his puppet" onerror="this.style.display='none';this.insertAdjacentHTML('afterend','<div class=cover-photo-avatar>VS</div>')">
+    </div>
+
+    <div class="cover-facts-right">
+      <div class="cf-item"><div class="cf-num">A puppet with a mind of its own</div><div class="cf-lbl">Sidekick</div></div>
+      <div class="cf-item"><div class="cf-num">Kids &amp; grown-ups together</div><div class="cf-lbl">Audience</div></div>
+      <!-- [Add] Experience (years) and Languages when Sunny shares them -->
+      <div class="cf-item"><div class="cf-num">Interactive, live &amp; unscripted</div><div class="cf-lbl">Show Style</div></div>
+      <div class="cf-item"><div class="cf-num">Kids called up on stage</div><div class="cf-lbl">Interaction</div></div>
+    </div>
+  </div>
+
+  <div class="cover-loves">
+    <div class="cq-label">What To Expect</div>
+    <p class="cq-text">Two voices, one mic — and a room full of giggling kids.</p>
+  </div>
+
+  <!-- FILM STRIP — frames from Sunny's own show video (img/Host/ventriloquist-sunny-carousel-1..6.jpg).
+       Second half exactly mirrors the first for the seamless loop. -->
+  <div class="film-strip">
+    <div class="film-band"></div>
+    <div class="film-strip-outer">
+      <div class="film-strip-track">
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+        <!-- second half — must exactly mirror the first for the seamless loop -->
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,0)"><img src="img/Host/ventriloquist-sunny-carousel-1.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,1)"><img src="img/Host/ventriloquist-sunny-carousel-2.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,2)"><img src="img/Host/ventriloquist-sunny-carousel-3.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,3)"><img src="img/Host/ventriloquist-sunny-carousel-4.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,4)"><img src="img/Host/ventriloquist-sunny-carousel-5.jpg" alt=""></div>
+        <div class="ps-item" onclick="openLightbox(VSUNNY_STRIP_IMAGES,5)"><img src="img/Host/ventriloquist-sunny-carousel-6.jpg" alt=""></div>
+      </div>
+    </div>
+    <div class="film-band"></div>
+  </div>
+</section>
+
+<!-- ═══════════════════════ SCROLL 2 — ABOUT ═══════════════════════ -->
+<section class="about">
+  <div class="about-head">
+    <div class="about-kicker">Scroll On</div>
+    <h2 class="about-title">About <em>Sunny</em></h2>
+    <p class="about-intro">Ventriloquist, voice artist and stand-up comedian — Sunny and his puppet sidekick turn any party into a live comedy show the whole room is part of.</p>
+  </div>
+
+  <div class="about-body">
+
+    <!-- BACKSTORY -->
+    <div>
+      <div class="kicker">The Story</div>
+      <div class="backstory">
+        <p>Sunny is a ventriloquist, a voice artist and a stand-up comedian — three crafts that come together every time he steps on stage with his puppet.</p>
+        <p>The puppet talks back, cracks jokes, gets cheeky with the birthday child and argues with Sunny — and the kids can never quite work out where the voice is coming from.</p>
+        <p>His shows are built around the audience: kids get called up, parents get roasted (gently), and the jokes land for every age in the room.</p>
+      </div>
+    </div>
+
+    <!-- VIDEOS (self-hosted) -->
+    <div>
+      <h2 class="blk-h">Sunny in <em>action</em></h2>
+      <div class="host-video">
+        <video controls preload="metadata" poster="img/Host/ventriloquist-sunny-poster-1.jpg">
+          <source src="img/Host/ventriloquist-sunny-video-1.mp4" type="video/mp4">
+          Your browser doesn't support embedded video.
+        </video>
+      </div>
+      <div class="host-video" style="margin-top:14px">
+        <video controls preload="metadata" poster="img/Host/ventriloquist-sunny-poster-2.jpg">
+          <source src="img/Host/ventriloquist-sunny-video-2.mp4" type="video/mp4">
+          Your browser doesn't support embedded video.
+        </video>
+      </div>
+    </div>
+
+    <!-- TESTIMONIALS — add real parent quotes, then uncomment.
+    <div>
+      <h2 class="blk-h">What <em>Parents Say</em></h2>
+      <div class="host-testi-grid">
+        <div class="host-testi">
+          <div class="host-testi-q">"[Parent quote]"</div>
+          <div class="host-testi-a">— [Parent name / party details]</div>
+        </div>
+      </div>
+    </div>
+    -->
+
+  </div>
+</section>
+
+<!-- CTA -->
+<div class="host-cta">
+  <div class="hcta-h">Want Sunny at your party?</div>
+  <div class="hcta-sub">Message your Party Lead and we'll pencil him in for your date.</div>
+  <a href="https://wa.me/919742240477?text=Hi!%20I'd%20love%20to%20book%20Ventriloquist%20Sunny%20for%20my%20child's%20birthday." target="_blank" class="hcta-btn">💬 WhatsApp Your Party Lead</a>
+</div>
+
+<!-- MICRO FOOTER -->
+<div class="mf">
+  This is an internal profile page, shared privately — not indexed or listed publicly. &nbsp;·&nbsp;
+  <a href="mailto:contact@wondershopexperiences.com">contact@wondershopexperiences.com</a>
+</div>
+
+<!-- PHOTO LIGHTBOX (click-to-zoom gallery with left/right navigation) -->
+<div class="lb-overlay" id="lbOverlay" onclick="if(event.target===this)closeLightbox()">
+  <button class="lb-close" onclick="closeLightbox()" aria-label="Close">✕</button>
+  <button class="lb-arrow lb-prev" onclick="lbNav(-1)" aria-label="Previous image">‹</button>
+  <img id="lbImg" src="" alt="">
+  <button class="lb-arrow lb-next" onclick="lbNav(1)" aria-label="Next image">›</button>
+</div>
+
+<script>
+// ── PHOTO LIGHTBOX (click-to-zoom gallery, left/right navigation) ──
+const VSUNNY_STRIP_IMAGES = [
+  'img/Host/ventriloquist-sunny-carousel-1.jpg',
+  'img/Host/ventriloquist-sunny-carousel-2.jpg',
+  'img/Host/ventriloquist-sunny-carousel-3.jpg',
+  'img/Host/ventriloquist-sunny-carousel-4.jpg',
+  'img/Host/ventriloquist-sunny-carousel-5.jpg',
+  'img/Host/ventriloquist-sunny-carousel-6.jpg',
+];
+let LB_IMAGES = [], LB_IDX = 0;
+function openLightbox(images, idx) {
+  LB_IMAGES = images;
+  LB_IDX = idx;
+  document.getElementById('lbImg').src = LB_IMAGES[LB_IDX];
+  document.getElementById('lbOverlay').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+function lbNav(dir) {
+  LB_IDX = (LB_IDX + dir + LB_IMAGES.length) % LB_IMAGES.length;
+  document.getElementById('lbImg').src = LB_IMAGES[LB_IDX];
+}
+function closeLightbox() {
+  document.getElementById('lbOverlay').classList.remove('open');
+  document.body.style.overflow = '';
+}
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('lbOverlay').classList.contains('open')) return;
+  if (e.key === 'Escape') closeLightbox();
+  if (e.key === 'ArrowLeft') lbNav(-1);
+  if (e.key === 'ArrowRight') lbNav(1);
+});
+</script>
+
+</body>
+</html>
