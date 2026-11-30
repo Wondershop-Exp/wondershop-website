@@ -2422,7 +2422,24 @@ function decorCatalogAddonsHtml(r){
     const on = picked.includes(a.name);
     const extra = tierKnown && !(a.tiers||[]).includes(r.selected) ? ' (included in '+esc(r.selected)+')' : '';
     return '<button type="button" class="'+(on?'sel':'')+'" onclick="toggleDecorAddon(\''+esc(a.name)+'\','+a.price+')">'+(on?'✓ ':'+ ')+esc(a.name)+' — '+money(a.price)+extra+'</button>';
-  }).join('') + '</div>';
+  }).join('') + '</div>'
+  // Sales quote per picked add-on (2026-11-30, per Shruti — "I want to give cake table at a discount").
+  + (r.addons||[]).map((x,i)=>({x,i})).filter(o=>o.x && !o.x.custom && all.some(a=>a.name===o.x.name)).map(o=>{
+      const lp = (all.find(a=>a.name===o.x.name)||{}).price, q = o.x.price==null ? lp : Number(o.x.price);
+      return '<div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px"><span style="min-width:120px">'+esc(o.x.name)+'</span>'
+        + '<span style="color:var(--gy)">list '+money(lp)+'</span><span>Sales quote ₹</span>'
+        + '<input type="number" min="0" step="1" value="'+q+'" style="width:100px;padding:6px 8px;border:1px solid '+(q<lp?'#F4C7C3':'var(--li2)')+';border-radius:8px;font-size:13px;color:'+(q<lp?'#B42318':'inherit')+'" onchange="setDecorAddonPrice('+o.i+', this.value)">'
+        + (q<lp ? '<span style="color:#B42318;font-weight:700">−'+money(lp-q)+'</span>' : '') + '</div>';
+    }).join('');
+}
+async function setDecorAddonPrice(i, v){
+  const r = Object.assign({selected:null,cost:null,addons:[]}, req('decor'));
+  const a = (r.addons||[])[i]; if(!a) return;
+  a.price = v==='' ? null : Math.max(0, Number(v));
+  r.addons = r.addons.slice();
+  await saveRequirement('decor', r);
+  if(typeof recalcDerivedCosts==='function') await recalcDerivedCosts();
+  renderDetail();
 }
 async function toggleDecorAddon(name, price){
   const r = Object.assign({selected:null,cost:null,addons:[]}, req('decor'));
