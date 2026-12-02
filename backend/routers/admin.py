@@ -1477,7 +1477,10 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
         # Grand Total shown on the booking.
         try:
             _cb = lead.get("client_budget")
-            if lead.get("is_booking") and (_cb is None or abs(float(_cb) - float(grand_total_val)) > 0.5):
+            # A ₹0 total with priced items is a broken discount — never save
+            # that back as the agreed amount (it would keep the total at ₹0).
+            if (lead.get("is_booking") and not (float(grand_total_val) <= 0 < float(pricing["total_mrp"] or 0))
+                    and (_cb is None or abs(float(_cb) - float(grand_total_val)) > 0.5)):
                 await database.execute(
                     "UPDATE leads SET client_budget = :v WHERE lead_id = :id",
                     values={"v": round(float(grand_total_val), 2), "id": lead_id})
@@ -2910,6 +2913,14 @@ async def save_line_quotes(lead_id: int, body: LineQuotesRequest, x_admin_passwo
     old_gap = gap_of(pricing["items"], {k: v for k, v in stored.items() if k in lines})
     old_disc = float(pricing.get("discount_amt") or 0) - float(pricing.get("quote_adjustment") or 0)
     extra = round(old_disc - old_gap, 2)          # discount the user added on top of the items
+    # 2026-12-02 (booking #1393, Grand Total ₹0): a discount that already
+    # wiped out the whole total is a leftover mistake, not a special discount
+    # — don't carry it forward. A real extra discount is never more than
+    # what's left after the item quotes.
+    old_mrp = round(sum(float(i["amount"]) for i in pricing["items"]), 2)
+    if old_disc >= old_mrp - 0.5:
+        extra = 0.0
+    extra = round(min(max(0.0, extra), max(0.0, old_mrp - old_gap)), 2)
     new_q = dict(stored)
     for k, v in (body.quotes or {}).items():
         is_kids = k.startswith("kids:") and k[5:] in lines
@@ -3015,6 +3026,8 @@ async def _sync_discount_to_agreed_total(lead_id: int, who: str, x_admin_passwor
     if not lead or not lead["is_booking"] or lead["client_budget"] is None:
         return None
     agreed = float(lead["client_budget"])
+    if agreed <= 0:   # no real agreed figure yet — leave the discount alone (2026-12-02)
+        return None
     detail = await get_booking_detail(lead_id, x_admin_password)
     pricing = detail.get("pricing")
     if not pricing:

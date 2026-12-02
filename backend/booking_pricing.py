@@ -686,6 +686,14 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
             cake_price = float(str(_resolved(cur, "svc_cake_price", removed) or "").replace(",", "").replace("₹", "").strip() or "nan")
         except ValueError:
             cake_price = float("nan")
+        # 2026-12-02 (booking #1393): the price typed into the Cake box itself
+        # ("6650") — use it, so the cake is in the Grand Total.
+        if cake_price != cake_price:
+            try:
+                cake_price = float(str(cake).replace(",", "").replace("₹", "").replace("Rs.", "").strip())
+                cake = "Cake"
+            except ValueError:
+                pass
         if cake_price == cake_price and cake_price > 0:
             add(f"Cake: {cake}", cake_price)
         else:
