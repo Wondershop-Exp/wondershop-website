@@ -67,6 +67,31 @@ function djDraw(){
     ? '<div class="dj-ref"><a href="'+v(refs[s].url)+'" target="_blank"><img src="'+v(refs[s].url)+'" alt="Extra reference"></a><button type="button" class="icon-btn" title="Remove" onclick="djRemovePhoto(\''+s+'\',\'ref\')">✕</button></div>'
     : '<label class="dj-ref add"'+(card?'':' title="Save the job card first"')+'>+ Add pic<input type="file" accept="image/*" hidden '+(card?'':'disabled')+' onchange="djUpload(\''+s+'\',\'ref\',this)"></label>').join('');
 
+  // Place of decor (photo / video) + floor plan, uploaded by the team (2026-12-02)
+  const place = {}; photos.filter(p=>p.kind==='place').forEach(p=>place[p.slot]=p);
+  const placeBox = (s, label, accept) => place[s]
+    ? '<div class="dj-ref">'+(place[s].type==='video'
+        ? '<video src="'+v(place[s].url)+'" controls preload="metadata" playsinline></video>'
+        : '<a href="'+v(place[s].url)+'" target="_blank"><img src="'+v(place[s].url)+'" alt="'+v(label)+'"></a>')
+      + '<button type="button" class="icon-btn" title="Remove" onclick="djRemovePhoto(\''+s+'\',\'place\')">✕</button><span class="dj-ref-l">'+v(label)+'</span></div>'
+    : '<label class="dj-ref add"'+(card?'':' title="Save the job card first"')+'>+ '+v(label)+'<input type="file" accept="'+accept+'" hidden '+(card?'':'disabled')+' onchange="djUpload(\''+s+'\',\'place\',this)"></label>';
+  const placeBoxes = ['place-1','place-2','place-3'].map(s=>placeBox(s,'Place photo / video','image/*,video/*')).join('') + placeBox('floor-plan','Floor plan photo','image/*');
+
+  // From the Venue section: tick what the decorator gets (2026-12-02, per Shruti)
+  const vmedia = a.venue_media || [], plans = a.floor_plans || [];
+  const vPick = d.venue_pick == null ? new Set(vmedia.filter(m=>m.decor && m.type==='photo').slice(0,6).map(m=>m.id)) : new Set(d.venue_pick);
+  const pPick = d.plan_pick == null ? new Set(plans.filter(p=>p.key==='party').map(p=>p.key)) : new Set(d.plan_pick);
+  const vTiles = vmedia.map(m=>'<div class="dj-pic"><div class="dj-vm">'+(m.type==='video'
+        ? '<video src="'+v(m.url)+'" controls preload="metadata" playsinline></video>'
+        : '<a href="'+v(m.url)+'" target="_blank"><img src="'+v(m.url)+'" alt="'+v(m.label)+'" loading="lazy"></a>')+'</div>'
+      + '<span>'+v(m.label)+(m.this_party?'':' <i>(earlier party)</i>')+'</span>'
+      + '<label><input type="checkbox" class="dj-vm-pick" data-id="'+m.id+'" '+(vPick.has(m.id)?'checked':'')+'> Send to decorator</label></div>').join('');
+  const pTiles = plans.map(p=>{
+    const pic = (window.FloorMap && FloorMap.svg(p.map)) || '<span class="dj-muted">Plan</span>';
+    return '<div class="dj-pic"><div class="dj-plan">'+pic+'</div><span>'+v(p.name)+'</span>'
+      + '<label><input type="checkbox" class="dj-plan-pick" data-key="'+v(p.key)+'" '+(pPick.has(p.key)?'checked':'')+'> Send to decorator</label></div>';
+  }).join('');
+
   const comps = (d.components||[]).map((c,i)=>'<tr data-i="'+i+'"'+(c.on?'':' class="off"')+'>'
     + '<td style="width:34px"><input type="checkbox" class="dj-c-on" '+(c.on?'checked':'')+' aria-label="Include '+v(c.label)+'" onchange="this.closest(\'tr\').classList.toggle(\'off\',!this.checked)"></td>'
     + '<td><input type="text" class="dj-c-label" value="'+v(c.label)+'" aria-label="Item"></td>'
@@ -126,6 +151,13 @@ function djDraw(){
     + '<div class="dj-h">3. Decor pictures <small>from the booking: uploaded picture, finalized design, decor dropdown, and decor-area photos from the venue form / recce. Untick any the decorator shouldn\'t get. The first ticked decor picture goes on the WhatsApp image.</small></div>'
     + '<div class="dj-pics">'+(pics || '<span class="dj-muted">No decor picture on the booking yet (finalize the decor design or upload a reference).</span>')+refBoxes+'</div>'
 
+    + '<div class="dj-sub">Place of decor &amp; floor plan <small>from the Venue section above · tick what the decorator gets, then save. Shown under "Where the decor goes".</small>'
+      + ' <button type="button" class="mini-btn" onclick="djReload(this)" title="Added photos or a floor plan in the Venue section? Load them here">↻ Refresh from venue</button></div>'
+    + ((vTiles || pTiles) ? '<div class="dj-pics">'+vTiles+pTiles+'</div>'
+        : '<div class="dj-muted">No venue photos or floor plan yet. Add them in the Venue section (tag photos "Decor – front / left / right" and draw the floor map), then refresh. Or upload below.</div>')
+    + '<div class="dj-sub" style="font-weight:600">Upload manually <small>photos or a short video of the spot (up to 30 MB), or a photo / screenshot of a floor plan</small></div>'
+    + '<div class="dj-pics">'+placeBoxes+'</div>'
+
     + '<div class="dj-h">4. Decor components <small>unticked rows are hidden from the decorator</small></div>'
     + '<div style="overflow-x:auto"><table class="team-tbl dj-tbl" id="djComps"><tbody>'+comps+'</tbody></table></div>'
     + '<div class="fb-btns" style="margin:6px 0 10px"><button class="fb-btn gh" onclick="djAddRow(\'components\')">+ Add item</button></div>'
@@ -166,9 +198,70 @@ function djDraw(){
           ? '<button class="fb-btn gh" onclick="djApprove(false,this)">Undo approval</button>'
           : '<button class="fb-btn pk" '+(nDone?'':'disabled title="No photos yet"')+' onclick="djApprove(true,this)">✓ Approve decor</button>') : '')
     + '</div>'
+    + volBlock(a, d)
     + (card ? '<div class="fb-meta">Saved '+esc(card.updated_at||'')+(card.updated_by?' by '+esc(card.updated_by):'')
         + (card.copied_at?' · message copied '+esc(card.copied_at):'')+(card.opened_at?' · decorator opened the link '+esc(card.opened_at):'')+'</div>' : '');
 }
+
+// ── Volunteers: 2-line WhatsApp message (2026-12-02, per Shruti) ─────────
+// Small block at the bottom: reporting time + team lead, then one copy button.
+// Date, venue, maps, child, locality and party time come from the booking.
+function hourBefore(t){
+  const m = String(t||'').trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([AaPp])?/); if(!m) return '';
+  let h = +m[1], mi = m[2]||'00'; const ap = (m[3]||'').toUpperCase();
+  if(ap==='P' && h<12) h+=12; if(ap==='A' && h===12) h=0;
+  h = (h+23)%24; const h12 = h%12||12;
+  return h12 + (mi!=='00' ? ':'+mi : '') + ' ' + (h<12?'AM':'PM');
+}
+function niceDate(s){
+  const d = new Date(String(s||'').slice(0,10)+'T00:00:00'); if(isNaN(d)) return s||'';
+  const n = d.getDate(), suf = (n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th');
+  return d.toLocaleDateString('en-IN',{weekday:'short'})+', '+n+suf+' '+d.toLocaleDateString('en-IN',{month:'short'});
+}
+function volBlock(a, d){
+  const lead = d.vol_lead || localStorage.getItem('ws_vol_lead_name') || '';
+  const phone = d.vol_lead_phone || localStorage.getItem('ws_vol_lead_phone') || '';
+  return '<div class="dj-vol"><span class="dj-vol-h">🙋 Volunteers</span>'
+    + '<input type="text" id="djVolReport" value="'+v(d.vol_report || hourBefore(a.event_time))+'" placeholder="Reporting time" aria-label="Reporting time" title="Reporting time">'
+    + '<input type="text" id="djVolLead" value="'+v(lead)+'" placeholder="Team lead" aria-label="Team lead" list="vendorNamesList" autocomplete="off">'
+    + '<input type="text" id="djVolPhone" value="'+v(phone)+'" placeholder="Lead phone" aria-label="Team lead phone" inputmode="tel">'
+    + '<button class="fb-btn gh" onclick="djVolCopy(this)">📋 Copy volunteer message</button>'
+    + '<div class="dj-muted">Date, venue, maps, child and locality come from the booking. Paste in the volunteers\' WhatsApp group.</div></div>';
+}
+function volMessage(){
+  const a = DJ.auto || {}, d = DJ_DATA;
+  const who = [a.child_name ? a.child_name+"'s" : '', a.age ? ordinalAge(a.age)+' birthday' : 'party'].filter(Boolean).join(' ');
+  const lines = [
+    '*Wondershop volunteer duty* 🎉',
+    '📅 '+niceDate(a.event_date) + (who ? ' · '+who : '') + (a.theme ? ' ('+a.theme+')' : ''),
+    '⏰ Report by *'+(d.vol_report||'—')+'*' + (a.event_time ? ' · party starts '+a.event_time : ''),
+    '📍 '+[a.venue, a.area && String(a.venue||'').toLowerCase().indexOf(String(a.area).toLowerCase())<0 ? a.area : ''].filter(Boolean).join(', ') + (d.floor ? ' · '+d.floor : ''),
+  ];
+  if(a.maps) lines.push('🗺️ '+a.maps);
+  if(d.vol_lead) lines.push('👤 Team lead: '+d.vol_lead + (d.vol_lead_phone ? ' · '+d.vol_lead_phone : ''));
+  lines.push('', 'Please reach on time and message the team lead when you arrive.');
+  return lines.join('\n');
+}
+function ordinalAge(x){
+  const n = parseInt(x,10); if(!n) return x;
+  const s = (n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th'); return n+s;
+}
+window.djReload = async function(btn){
+  btn.disabled = true;
+  try{ keepForm(await apiCall('/api/admin/decor-job/'+DJ_LEAD)); showToast('✓ Loaded the latest venue photos and floor plans'); }
+  catch(e){ btn.disabled = false; if(e.message!=='unauthorized') showToast(e.message); }
+};
+window.djVolCopy = async function(btn){
+  btn.disabled = true;
+  try{
+    readForm();
+    if(!DJ_DATA.vol_report){ showToast('⚠ Add the reporting time first'); return; }
+    if(!(await save(true))) return;
+    await copyText(volMessage());
+    showToast('✓ Volunteer message copied — paste it in WhatsApp');
+  }catch(e){ if(e.message!=='unauthorized') showToast('Could not copy: '+e.message); }
+  finally{ btn.disabled = false; }
+};
 
 function readForm(){
   const g = id => (document.getElementById(id)||{}).value || '';
@@ -193,6 +286,9 @@ function readForm(){
   d.cake_table = g('djCake').trim() || 'No'; d.bring_other = g('djBringOther').trim();
   d.amount = g('djAmount') === '' ? null : Number(g('djAmount'));
   d.coordinator_name = g('djCoordName').trim(); d.coordinator_phone = g('djCoordPhone').trim();
+  if(document.querySelector('.dj-vm-pick')) d.venue_pick = Array.from(document.querySelectorAll('.dj-vm-pick')).filter(c=>c.checked).map(c=>+c.dataset.id);
+  if(document.querySelector('.dj-plan-pick')) d.plan_pick = Array.from(document.querySelectorAll('.dj-plan-pick')).filter(c=>c.checked).map(c=>c.dataset.key);
+  d.vol_report = g('djVolReport').trim(); d.vol_lead = g('djVolLead').trim(); d.vol_lead_phone = g('djVolPhone').trim();
   DJ.decorator = g('djDecorator').trim();
   return d;
 }
@@ -213,6 +309,8 @@ async function save(quiet){
   const data = readForm();
   if(data.coordinator_name) localStorage.setItem('ws_dj_coord_name', data.coordinator_name);
   if(data.coordinator_phone) localStorage.setItem('ws_dj_coord_phone', data.coordinator_phone);
+  if(data.vol_lead) localStorage.setItem('ws_vol_lead_name', data.vol_lead);
+  if(data.vol_lead_phone) localStorage.setItem('ws_vol_lead_phone', data.vol_lead_phone);
   DJ = await apiCall('/api/admin/decor-job/'+DJ_LEAD, {method:'POST', body: JSON.stringify({decorator: DJ.decorator, data, changed_by: who})});
   DJ_DATA = JSON.parse(JSON.stringify(DJ.data||{}));
   djDraw();
@@ -336,7 +434,7 @@ window.djRemovePhoto = async function(slot, kind){
   if(kind==='done' && !confirm('Empty this photo box? The decorator will be asked to send it again on the link.')) return;
   try{
     keepForm(await apiCall('/api/admin/decor-job/'+DJ_LEAD+'/photo/'+encodeURIComponent(slot)+'/remove', {method:'POST', body: JSON.stringify({kind, by:getName()})}));
-    showToast(kind==='done' ? 'Box emptied — ask the decorator to send it again' : 'Picture removed');
+    showToast(kind==='done' ? 'Box emptied — ask the decorator to send it again' : 'Removed');
   }catch(e){ if(e.message!=='unauthorized') showToast(e.message); }
 };
 window.djApprove = async function(ok, btn){

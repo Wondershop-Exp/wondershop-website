@@ -258,7 +258,10 @@ async def _auto_from_booking(lead_id: int, pw: Optional[str]) -> dict:
         logger.exception(f"Decor job card #{lead_id}: couldn't read the decor fields")
 
     out["pictures"] = await _decor_pictures(lead_id, cust("svc_decor"), final_id, quote_img)
-    out["pictures"] += await _venue_decor_photos(lead_id)
+    # Venue section (2026-12-02): every photo / video of the place + the floor plans,
+    # for the team to pick what the decorator gets (no longer added automatically).
+    out["venue_media"] = await _venue_media_all(lead_id)
+    out["floor_plans"] = await _floor_plans(lead_id)
     return out
 
 
@@ -344,6 +347,69 @@ def _venue_sig(mid: int) -> str:
 
 def venue_photo_url(mid: int) -> str:
     return f"{_api_base()}/api/decor-job/venue-photo/{mid}/{_venue_sig(mid)}"
+
+
+MAX_VENUE_MEDIA = 30
+_TAG_LABELS = None
+
+
+def _tag_label(tags: list) -> str:
+    global _TAG_LABELS
+    if _TAG_LABELS is None:
+        try:
+            from routers.venue_info import TAGS, RECCE_TAGS
+            _TAG_LABELS = dict(TAGS + RECCE_TAGS)
+        except Exception:
+            _TAG_LABELS = {}
+    order = [k for k, _ in DECOR_AREA_TAGS]
+    tags = sorted(tags, key=lambda x: order.index(x) if x in order else 99)
+    return " · ".join(_TAG_LABELS.get(x, x) for x in tags[:2])
+
+
+async def _venue_media_all(lead_id: int) -> List[dict]:
+    """Every photo / video from this party's venue form and the linked (final)
+    venue, decor-area ones first. The team ticks which ones the decorator gets."""
+    try:
+        rows = await database.fetch_all(
+            """SELECT id, kind, tags, caption, lead_id FROM venue_media
+               WHERE lead_id = :id
+                  OR venue_id IN (SELECT venue_id FROM lead_venues WHERE lead_id = :id AND status = 'final')
+                  OR lead_id IN (SELECT lead_id FROM lead_venues WHERE status = 'final' AND venue_id IN
+                                 (SELECT venue_id FROM lead_venues WHERE lead_id = :id AND status = 'final'))
+               ORDER BY (tags ?| CAST(:tags AS TEXT[])) DESC, (lead_id = :id) DESC NULLS LAST, created_at""",
+            values={"id": lead_id, "tags": [k for k, _ in DECOR_AREA_TAGS]})
+    except Exception:
+        logger.exception(f"Decor job card #{lead_id}: couldn't read the venue photos")
+        return []
+    decor = {k for k, _ in DECOR_AREA_TAGS}
+    out = []
+    for r in rows[:MAX_VENUE_MEDIA]:
+        tags = _j(r["tags"], []) or []
+        cap = _s(r["caption"], 60)
+        lab = _tag_label(tags) or ("Video" if r["kind"] == "video" else "Venue photo")
+        out.append({"id": r["id"], "type": "video" if r["kind"] == "video" else "photo", "url": venue_photo_url(r["id"]),
+                    "label": lab + (f" · {cap}" if cap else ""), "decor": bool(decor & set(tags)),
+                    "this_party": r["lead_id"] == lead_id})
+    return out
+
+
+async def _floor_plans(lead_id: int) -> List[dict]:
+    """This party's floor map (venue form / recce) + plans saved on the venue."""
+    out = []
+    try:
+        from routers.venue_info import linked_venue, venue_plans
+        r = await database.fetch_one("SELECT answers FROM venue_info WHERE lead_id = :id", values={"id": lead_id})
+        fm = (_j(r["answers"], {}) or {}).get("floor_map") if r else None
+        if fm:
+            out.append({"key": "party", "name": "This party's floor plan", "map": fm if isinstance(fm, str) else json.dumps(fm)})
+        v = await linked_venue(lead_id)
+        for i, p in enumerate(venue_plans(v)[:10] if v else []):
+            if p.get("lead_id") == lead_id and fm:
+                continue
+            out.append({"key": f"venue-{i}", "name": _s(p.get("name"), 60) or f"Venue plan {i + 1}", "map": p["map"]})
+    except Exception:
+        logger.exception(f"Decor job card #{lead_id}: couldn't read the floor plans")
+    return out
 
 
 async def _venue_decor_photos(lead_id: int) -> List[dict]:
@@ -482,6 +548,14 @@ def clean_data(raw: dict) -> dict:
         "coordinator_name": _s(r.get("coordinator_name"), 60), "coordinator_phone": _s(r.get("coordinator_phone"), 20),
         "returns": rets, "photos": photos,
         "hide_pics": [_s(x, 500) for x in (r.get("hide_pics") or [])[:10] if _s(x, 500)],
+        # Volunteers block (2026-12-02): reporting time + team lead for the volunteer WhatsApp
+        "vol_report": _s(r.get("vol_report"), 20), "vol_lead": _s(r.get("vol_lead"), 60),
+        "vol_lead_phone": _s(r.get("vol_lead_phone"), 20),
+        # Venue photos / floor plans ticked for the decorator (None = never picked)
+        "venue_pick": None if r.get("venue_pick") is None else
+                      [int(x) for x in (r.get("venue_pick") or [])[:MAX_VENUE_MEDIA] if str(x).isdigit()],
+        "plan_pick": None if r.get("plan_pick") is None else
+                     [_s(x, 20) for x in (r.get("plan_pick") or [])[:11] if _s(x, 20)],
     }
 
 
@@ -515,7 +589,26 @@ def view_of(card: dict, photos: List[dict]) -> dict:
     shown = [p for p in a.get("pictures") or [] if p.get("url") not in hidden]
     pics = [p for p in shown if p.get("kind") != "venue"] + [
         {"url": _img_url(p["token"]), "label": "Reference"} for p in photos if p["kind"] == "ref"]
-    venue_pics = [p for p in shown if p.get("kind") == "venue"]
+    if "venue_media" in a:
+        # Ticked on the job card; never saved = the decor-area photos (as before)
+        pick = dt.get("venue_pick")
+        if pick is None:
+            pick = [m["id"] for m in a["venue_media"] if m.get("decor") and m.get("type") == "photo"][:MAX_VENUE_PHOTOS]
+        pick = set(pick)
+        venue_pics = [{"url": m["url"], "label": m["label"], "type": m.get("type", "photo"), "kind": "venue"}
+                      for m in a["venue_media"] if m["id"] in pick]
+    else:   # cards saved before 2026-12-02
+        venue_pics = [p for p in shown if p.get("kind") == "venue"]
+    plans = a.get("floor_plans") or []
+    ppick = dt.get("plan_pick")
+    if ppick is None:
+        ppick = [p["key"] for p in plans if p["key"] == "party"]
+    floor_plans = [{"name": p["name"], "map": p["map"]} for p in plans if p["key"] in set(ppick)]
+    # Place of decor + floor plan uploaded by the team (2026-12-02, per Shruti)
+    place = sorted([p for p in photos if p["kind"] == "place"], key=lambda p: (p["slot"] == "floor-plan", p["slot"]))
+    venue_pics += [{"url": _img_url(p["token"]), "kind": "venue",
+                    "label": "Floor plan" if p["slot"] == "floor-plan" else "Place of decor",
+                    "type": "video" if str(p.get("image_type") or "").startswith("video/") else "photo"} for p in place]
     bring = []
     if dt.get("stand"):
         bring.append(f"Stand: {dt['stand']}")
@@ -542,7 +635,7 @@ def view_of(card: dict, photos: List[dict]) -> dict:
                   "packup": fmt_time(a.get("packup"))},
         "venue": a.get("venue") or "", "floor": dt.get("floor") or "", "venue_notes": dt.get("venue_notes") or "",
         "maps": a.get("maps") or "",
-        "pictures": pics, "venue_photos": venue_pics,
+        "pictures": pics, "venue_photos": venue_pics, "floor_plans": floor_plans,
         "components": [{"label": c["label"], "qty": c.get("qty") or "", "notes": c.get("notes") or ""}
                        for c in dt.get("components") or [] if c.get("on")],
         "custom_requests": dt.get("custom_requests") or "", "name_request": name_req,
@@ -627,7 +720,7 @@ async def _card_by_token(token: str) -> Optional[dict]:
 
 async def _photos(card_id: int) -> List[dict]:
     rows = await database.fetch_all(
-        "SELECT id, kind, slot, token, size_bytes, source, uploaded_by, uploaded_at FROM decor_job_photos "
+        "SELECT id, kind, slot, token, image_type, size_bytes, source, uploaded_by, uploaded_at FROM decor_job_photos "
         "WHERE card_id = :c ORDER BY kind, uploaded_at", values={"c": card_id})
     return [dict(r) for r in rows]
 
@@ -645,8 +738,13 @@ async def _decor_partner_row(lead_id: int) -> Optional[dict]:
 
 async def _store_photo(card: dict, kind: str, slot: str, raw: bytes, source: str, by: Optional[str]) -> dict:
     box = next((p for p in card["data"].get("photos") or [] if p.get("slot") == slot), None)
-    want = _box_type(box) if kind == "done" else "photo"
     mime = _sniff(raw)
+    if kind == "done":
+        want = _box_type(box)
+    elif kind == "place" and slot != "floor-plan":   # place-of-decor: photo or video
+        want = "video" if (mime or "").startswith("video/") else "photo"
+    else:
+        want = "photo"
     if want == "video":
         if not mime or not mime.startswith("video/"):
             raise HTTPException(status_code=400, detail="Please send a video (MP4 / MOV).")
@@ -688,6 +786,7 @@ async def _admin_payload(lead_id: int, pw: Optional[str]) -> dict:
         "auto": live, "sent_auto": card["auto"], "data": card["data"], "decorator": card.get("decorator") or "",
         "title": v["title"], "view": v, "message": message_of(v, link),
         "photos": [{"kind": p["kind"], "slot": p["slot"], "url": _img_url(p["token"]), "source": p["source"],
+                    "type": "video" if str(p.get("image_type") or "").startswith("video/") else "photo",
                     "uploaded_by": p.get("uploaded_by"), "uploaded_at": _to_ist_str(p.get("uploaded_at"))}
                    for p in photos],
         "partner_row": partner,
@@ -758,14 +857,18 @@ async def admin_copied(lead_id: int, x_admin_password: Optional[str] = Header(No
 async def admin_upload(lead_id: int, slot: str, image: UploadFile = File(...), kind: str = Form("done"),
                        uploaded_by: Optional[str] = Form(None), x_admin_password: Optional[str] = Header(None)):
     """The team adds a completion photo that came on WhatsApp (kind=done),
-    or an extra decor reference picture (kind=ref, slot ref-1 / ref-2 / ref-3)."""
+    or an extra decor reference picture (kind=ref, slot ref-1 / ref-2 / ref-3),
+    or the place of decor (kind=place, slot place-1..3: photo or video; floor-plan: photo)."""
     _require_admin(x_admin_password)
     card = await _card_by_lead(lead_id)
     if not card:
         raise HTTPException(status_code=400, detail="Save the job card first.")
-    kind = "ref" if kind == "ref" else "done"
+    kind = kind if kind in ("ref", "place") else "done"
     slot = re.sub(r"[^a-z0-9-]", "", slot.lower())[:40]
-    if kind == "ref":
+    if kind == "place":
+        if slot not in ("place-1", "place-2", "place-3", "floor-plan"):
+            raise HTTPException(status_code=400, detail="Up to 3 place photos / videos and 1 floor plan.")
+    elif kind == "ref":
         if slot not in ("ref-1", "ref-2", "ref-3"):
             raise HTTPException(status_code=400, detail="Up to 3 extra reference pictures.")
     elif slot not in {p["slot"] for p in card["data"].get("photos") or []}:
@@ -784,8 +887,8 @@ async def admin_remove_photo(lead_id: int, slot: str, body: RemoveIn, x_admin_pa
         raise HTTPException(status_code=404, detail="No job card yet.")
     await database.execute(
         "DELETE FROM decor_job_photos WHERE card_id = :c AND kind = :k AND slot = :s",
-        values={"c": card["id"], "k": "ref" if body.kind == "ref" else "done", "s": slot})
-    if body.kind != "ref" and card.get("approved_at"):
+        values={"c": card["id"], "k": body.kind if body.kind in ("ref", "place") else "done", "s": slot})
+    if body.kind not in ("ref", "place") and card.get("approved_at"):
         await database.execute("UPDATE decor_job_cards SET approved_at = NULL, approved_by = NULL WHERE id = :id",
                                values={"id": card["id"]})
     return await _admin_payload(lead_id, x_admin_password)
@@ -823,13 +926,16 @@ async def public_img(token: str, request: Request):
 
 
 @router.get("/decor-job/venue-photo/{mid}/{sig}")
-async def public_venue_photo(mid: int, sig: str):
+async def public_venue_photo(mid: int, sig: str, request: Request):
     import hmac
     if not hmac.compare_digest(sig, _venue_sig(mid)):
         raise HTTPException(status_code=404, detail="Not found.")
-    r = await database.fetch_one("SELECT data, mime FROM venue_media WHERE id = :m AND kind = 'image'", values={"m": mid})
+    r = await database.fetch_one("SELECT data, mime, kind FROM venue_media WHERE id = :m", values={"m": mid})
     if not r:
         raise HTTPException(status_code=404, detail="Not found.")
+    if r["kind"] == "video":   # Safari needs byte ranges to play a video
+        from routers.venue_info import _range_response
+        return _range_response(bytes(r["data"]), r["mime"], request.headers.get("range"))
     return Response(content=bytes(r["data"]), media_type=r["mime"], headers={"Cache-Control": "public, max-age=86400"})
 
 

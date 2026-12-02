@@ -41,6 +41,7 @@ a{color:var(--plum)}
 .big.dark{background:var(--plum)}
 .big.line{background:#fff;color:var(--plum);border:2px solid var(--plum)}
 .note{background:#FFF6DA;border-radius:10px;padding:10px 12px;font-size:16px}
+.plan{border:1px solid var(--li2);border-radius:12px;background:#fff;overflow:hidden}.plan svg{width:100%;height:auto;display:block}
 .pic{display:block;width:100%;border-radius:12px;background:var(--li2);min-height:120px;object-fit:cover}
 .list{display:flex;flex-direction:column}
 .list div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--li2)}
@@ -81,6 +82,7 @@ a{color:var(--plum)}
 <div id="msg"><div class="spin" style="border-color:var(--li2);border-top-color:var(--pk)"></div><div>Loading…</div></div>
 <div id="app"></div>
 
+<script src="js/floor-map.js?v=20261121c"></script>
 <script>
 var API = 'https://wondershop-website-production.up.railway.app';
 var TOKEN = new URLSearchParams(location.search).get('t') || '';
@@ -139,12 +141,17 @@ function draw(){
       + '<div><span>Packup</span><b>'+esc(t.packup || '–')+'</b></div></div>';
   }
 
-  if(v.venue || v.maps || (v.venue_photos||[]).length){
+  if(v.venue || v.maps || (v.venue_photos||[]).length || (v.floor_plans||[]).length){
     h += '<div class="card"><h2>Venue</h2>'
       + (v.venue ? '<div style="font-size:18px">'+esc(v.venue)+(v.floor ? '<br><b>'+esc(v.floor)+'</b>' : '')+'</div>' : '')
       + (v.venue_notes ? '<div class="note">'+esc(v.venue_notes)+'</div>' : '')
       + ((v.venue_photos||[]).length ? '<div style="font-weight:800">Where the decor goes</div>' : '')
-      + (v.venue_photos||[]).map(function(p){ return '<a href="'+esc(p.url)+'" target="_blank" rel="noopener"><img class="pic" src="'+esc(p.url)+'" alt="'+esc(p.label)+'" loading="lazy"></a><div style="font-size:14px;color:var(--gy);margin-top:-4px">'+esc(p.label)+'</div>'; }).join('')
+      + (v.venue_photos||[]).map(function(p){ return (p.type === 'video'
+          ? '<video class="pic" src="'+esc(p.url)+'" controls preload="metadata" playsinline></video>'
+          : '<a href="'+esc(p.url)+'" target="_blank" rel="noopener"><img class="pic" src="'+esc(p.url)+'" alt="'+esc(p.label)+'" loading="lazy"></a>')
+        + '<div style="font-size:14px;color:var(--gy);margin-top:-4px">'+esc(p.label)+'</div>'; }).join('')
+      + (v.floor_plans||[]).map(function(p){ var s = (window.FloorMap && FloorMap.svg(p.map)) || '';
+          return s ? '<div style="font-weight:800">Floor plan</div><div class="plan">'+s+'</div><div style="font-size:14px;color:var(--gy);margin-top:-4px">'+esc(p.name)+'</div>' : ''; }).join('')
       + '<a class="big" href="'+esc(v.maps || mapsUrl(v.venue))+'" target="_blank" rel="noopener">'+IC.pin+' Open in Maps</a></div>';
   }
 

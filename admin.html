@@ -173,6 +173,10 @@ table.list th.sortable:hover{color:var(--bk)}
 .dj-f{display:flex;flex-direction:column;gap:4px;font-size:12px;font-weight:700;color:var(--gy);margin-bottom:8px}
 .dj-f input,.dj-f select,.dj-f textarea{width:100%;box-sizing:border-box;min-height:38px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit;font-size:13.5px;font-weight:400;color:var(--bk);background:#fff;margin:0}
 .dj-f textarea{resize:vertical}
+.dj-vol{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:16px;padding-top:12px;border-top:1px dashed var(--li2)}
+.dj-vol-h{font-weight:700;font-size:13px;color:var(--plum);margin-right:2px}
+.dj-vol input{width:130px;min-height:34px;padding:6px 9px;border:1px solid var(--li2);border-radius:8px;font:inherit;font-size:13px;margin:0}
+.dj-vol .dj-muted{flex-basis:100%;font-size:11.5px}
 .dj-f small{font-weight:500;font-size:11.5px}
 .dj-check{display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:600;margin:6px 0 2px;cursor:pointer}
 .dj-check input{width:18px;height:18px}
@@ -186,6 +190,14 @@ table.list th.sortable:hover{color:var(--bk)}
 .dj-pic img{width:130px;height:120px}
 .dj-ref{position:relative}
 .dj-ref .icon-btn{position:absolute;top:4px;right:4px;background:#fff;border-radius:50%}
+.dj-ref video{width:120px;height:120px;object-fit:cover;border-radius:10px;display:block;border:1px solid var(--li2);background:#000}
+.dj-ref-l{display:block;font-size:11px;font-weight:700;color:var(--gy);margin-top:3px;text-align:center}
+.dj-vm img,.dj-vm video{width:130px;height:120px;object-fit:cover;border-radius:10px;display:block;border:1px solid var(--li2);background:#000}
+.dj-plan{width:160px;height:120px;border:1px solid var(--li2);border-radius:10px;background:#fff;overflow:hidden;display:flex;align-items:center;justify-content:center}
+.dj-plan svg{width:100%;height:100%}
+.dj-pic i{font-style:normal;font-weight:500}
+.dj-sub{font-weight:700;font-size:12.5px;margin:12px 0 6px;color:var(--bk)}
+.dj-sub small{font-weight:500;color:var(--gy);font-size:12px;margin-left:6px}
 .dj-ref.add{width:120px;height:120px;border:2px dashed var(--li);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--pk);cursor:pointer}
 .dj-tbl tr.off input[type=text]{color:#9CA3AF;text-decoration:line-through}
 .dj-phs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
@@ -7325,7 +7337,7 @@ async function decorRefRemove(btn){
 <script src="js/profiles.js?v=20261130e"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
-<script src="js/decor-job-admin.js?v=20261121b"></script>
+<script src="js/decor-job-admin.js?v=20261202c"></script>
 <!-- Back to top (2026-11-23, per Shruti — long booking pages) -->
 <button type="button" id="toTop" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})"
   style="position:fixed;right:18px;bottom:22px;z-index:900;width:46px;height:46px;border-radius:50%;border:none;background:#E65A96;color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px rgba(45,33,64,.25);cursor:pointer;display:none">↑</button>
