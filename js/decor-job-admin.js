@@ -222,24 +222,29 @@ function volBlock(a, d){
   const lead = d.vol_lead || localStorage.getItem('ws_vol_lead_name') || '';
   const phone = d.vol_lead_phone || localStorage.getItem('ws_vol_lead_phone') || '';
   return '<div class="dj-vol"><span class="dj-vol-h">🙋 Volunteers</span>'
+    + '<input type="text" id="djVolDuty" value="'+v(d.vol_duty||'')+'" placeholder="Duty, e.g. Hair Styling" aria-label="Volunteer duty" title="What the volunteers will do">'
     + '<input type="text" id="djVolReport" value="'+v(d.vol_report || hourBefore(a.event_time))+'" placeholder="Reporting time" aria-label="Reporting time" title="Reporting time">'
-    + '<input type="text" id="djVolLead" value="'+v(lead)+'" placeholder="Team lead" aria-label="Team lead" list="vendorNamesList" autocomplete="off">'
-    + '<input type="text" id="djVolPhone" value="'+v(phone)+'" placeholder="Lead phone" aria-label="Team lead phone" inputmode="tel">'
+    + '<input type="text" id="djVolLead" value="'+v(lead)+'" placeholder="Event coordinator" aria-label="Event coordinator" list="vendorNamesList" autocomplete="off">'
+    + '<input type="text" id="djVolPhone" value="'+v(phone)+'" placeholder="Coordinator phone" aria-label="Event coordinator phone" inputmode="tel">'
     + '<button class="fb-btn gh" onclick="djVolCopy(this)">📋 Copy volunteer message</button>'
     + '<div class="dj-muted">Date, venue, maps, child and locality come from the booking. Paste in the volunteers\' WhatsApp group.</div></div>';
 }
 function volMessage(){
   const a = DJ.auto || {}, d = DJ_DATA;
+  const date = niceDate(a.event_date);
   const who = [a.child_name ? a.child_name+"'s" : '', a.age ? ordinalAge(a.age)+' birthday' : 'party'].filter(Boolean).join(' ');
+  const head = [date, [a.area, d.vol_duty].filter(Boolean).join(' - ')].filter(Boolean).join(' : ');
   const lines = [
-    '*Wondershop volunteer duty* 🎉',
-    '📅 '+niceDate(a.event_date) + (who ? ' · '+who : '') + (a.theme ? ' ('+a.theme+')' : ''),
+    '*Event confirmed: '+head+'*',
+    '📅 '+date + (who ? ' · '+who : ''),
     '⏰ Report by *'+(d.vol_report||'—')+'*' + (a.event_time ? ' · party starts '+a.event_time : ''),
-    '📍 '+[a.venue, a.area && String(a.venue||'').toLowerCase().indexOf(String(a.area).toLowerCase())<0 ? a.area : ''].filter(Boolean).join(', ') + (d.floor ? ' · '+d.floor : ''),
+    '📍 '+[a.venue, d.floor].filter(Boolean).join(' · '),
   ];
-  if(a.maps) lines.push('🗺️ '+a.maps);
-  if(d.vol_lead) lines.push('👤 Team lead: '+d.vol_lead + (d.vol_lead_phone ? ' · '+d.vol_lead_phone : ''));
-  lines.push('', 'Please reach on time and message the team lead when you arrive.');
+  if(a.kids) lines.push('#kids: '+a.kids);
+  if(a.maps) lines.push('', '*Maps Link*: '+a.maps);
+  if(d.vol_lead) lines.push('', '*Event Coordinator*: '+d.vol_lead + (d.vol_lead_phone ? ' · '+d.vol_lead_phone : ''));
+  const first = (d.vol_lead||'').trim().split(/\s+/)[0];
+  lines.push('', 'Please reach on time and message '+(first || 'the event coordinator')+' once you arrive.');
   return lines.join('\n');
 }
 function ordinalAge(x){
@@ -288,7 +293,7 @@ function readForm(){
   d.coordinator_name = g('djCoordName').trim(); d.coordinator_phone = g('djCoordPhone').trim();
   if(document.querySelector('.dj-vm-pick')) d.venue_pick = Array.from(document.querySelectorAll('.dj-vm-pick')).filter(c=>c.checked).map(c=>+c.dataset.id);
   if(document.querySelector('.dj-plan-pick')) d.plan_pick = Array.from(document.querySelectorAll('.dj-plan-pick')).filter(c=>c.checked).map(c=>c.dataset.key);
-  d.vol_report = g('djVolReport').trim(); d.vol_lead = g('djVolLead').trim(); d.vol_lead_phone = g('djVolPhone').trim();
+  d.vol_duty = g('djVolDuty').trim(); d.vol_report = g('djVolReport').trim(); d.vol_lead = g('djVolLead').trim(); d.vol_lead_phone = g('djVolPhone').trim();
   DJ.decorator = g('djDecorator').trim();
   return d;
 }

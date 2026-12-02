@@ -192,6 +192,7 @@ async def _auto_from_booking(lead_id: int, pw: Optional[str]) -> dict:
         "area": area_of(venue, val("city")),
         "age": _age(val("child_ages")),
         "child_name": (_first(val("child_names")).split(" ") or [""])[0].title(),
+        "kids": val("kids_count"),
         "theme": val("theme"),
         "package": "Decor", "decor_name": "", "spec": [], "addons": [], "pictures": [],
     }
@@ -550,7 +551,7 @@ def clean_data(raw: dict) -> dict:
         "hide_pics": [_s(x, 500) for x in (r.get("hide_pics") or [])[:10] if _s(x, 500)],
         # Volunteers block (2026-12-02): reporting time + team lead for the volunteer WhatsApp
         "vol_report": _s(r.get("vol_report"), 20), "vol_lead": _s(r.get("vol_lead"), 60),
-        "vol_lead_phone": _s(r.get("vol_lead_phone"), 20),
+        "vol_lead_phone": _s(r.get("vol_lead_phone"), 20), "vol_duty": _s(r.get("vol_duty"), 60),
         # Venue photos / floor plans ticked for the decorator (None = never picked)
         "venue_pick": None if r.get("venue_pick") is None else
                       [int(x) for x in (r.get("venue_pick") or [])[:MAX_VENUE_MEDIA] if str(x).isdigit()],
