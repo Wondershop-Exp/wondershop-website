@@ -307,7 +307,7 @@ Return every DIFFERENT customer (a new phone number = a new customer). For each:
 - child_age: age as text, e.g. "10"; null if none
 - child_gender: "Male" (boy/son/M) or "Female" (girl/daughter/F); null if none
 - venue: the venue or area exactly as written (e.g. "Worli/parel/bandra", "Godrej platinum clubhouse"); null if none
-- venue_type: one of "Home", "Society Banquet", "Society Banquet Hall", "Club", "Restaurant", "Turf", "Play Area", "Other", "Not Decided" when the text says or clearly implies it (turf party -> "Turf", clubhouse -> "Club", society hall -> "Society Banquet Hall", at home -> "Home"); null if not given
+- venue_type: one of "Home", "Home Terrace", "Home Garden", "Society Banquet", "Society Banquet Hall", "Club", "Restaurant", "Turf", "Play Area", "Other", "Not Decided" when the text says or clearly implies it (turf party -> "Turf", clubhouse -> "Club", society hall -> "Society Banquet Hall", at home -> "Home", home terrace / rooftop -> "Home Terrace", home garden / lawn -> "Home Garden"); null if not given
 - kids_count: number of kids as an integer (for a range like "15-20" use the higher number); null if none
 - theme: the party theme (e.g. "Football"); null if none
 - services: activities / services they want (e.g. "2 hour football match"); null if none
@@ -323,7 +323,7 @@ Only report what is written; never invent a phone number. Reply with ONLY a JSON
 The message:
 {text}"""
 
-VENUE_TYPE_VALUES = {"Home", "Society Banquet", "Society Banquet Hall", "Club", "Restaurant", "Turf", "Play Area", "Other", "Not Decided"}
+VENUE_TYPE_VALUES = {"Home", "Home Terrace", "Home Garden", "Society Banquet", "Society Banquet Hall", "Club", "Restaurant", "Turf", "Play Area", "Other", "Not Decided"}
 PHONE_ONLY_LINE = re.compile(r"^\s*\+?[\d\s\-()]{10,18}\s*$")
 
 

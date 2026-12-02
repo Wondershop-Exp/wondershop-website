@@ -84,7 +84,7 @@ SECTIONS = [
         # venue is a restaurant or a banquet hall or turf?").
         ("venue_type", "What kind of venue is it?", "chips",
          [("Society Banquet Hall", "Society clubhouse / hall"), ("Society Banquet", "Banquet hall"), ("Restaurant", "Restaurant"),
-          ("Turf", "Turf"), ("Club", "Club / resort"), ("Play Area", "Play area"), ("Home", "Home"), ("Other", "Other")], True, None),
+          ("Turf", "Turf"), ("Club", "Club / resort"), ("Play Area", "Play area"), ("Home", "Home"), ("Home Terrace", "Home terrace"), ("Home Garden", "Home garden"), ("Other", "Other")], True, None),
         ("venue_address", "Venue name and full address", "short", None, True, None),
         ("maps_link", "Google Maps link of the venue", "url", None, True, None),
         ("floor", "Which floor is the party on?", "chips",

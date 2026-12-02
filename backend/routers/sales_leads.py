@@ -118,6 +118,8 @@ DECOR_TIER_ORDER = ["Classic", "Premium", "Signature", "Luxury"]
 # details (take options from website)").
 VENUE_TYPES = [
     {"value": "Home", "label": "Home"},
+    {"value": "Home Terrace", "label": "Home Terrace"},   # 2026-12-02, per Shruti
+    {"value": "Home Garden", "label": "Home Garden"},     # 2026-12-02, per Shruti
     {"value": "Society Banquet", "label": "Banquet Hall"},
     # 2026-10-07, per Shruti — "add society banquet hall and turf. remove outdoor"
     {"value": "Society Banquet Hall", "label": "Society Banquet Hall"},

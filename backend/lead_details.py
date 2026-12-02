@@ -147,7 +147,9 @@ VENUE_TYPES = [   # (pattern, value) — values as in sales_leads.VENUE_TYPES
     (r"\bclub\s*-?\s*house\b|\bclubhouse\b|\bclub\b|\bresort\b|\bgymkhana\b", "Club"),
     (r"\brestaurant\b|\bcaf[eé]\b|\bhotel\b", "Restaurant"),
     (r"\bplay\s*area\b|\bplay\s*zone\b|\bsoft\s*play\b", "Play Area"),
-    (r"\bat\s+home\b|\bhouse\s*party\b|\bhome\b|\bhouse\b|\bresidence\b|\bterrace\b", "Home"),
+    (r"\bterrace\b|\brooftop\b|\broof\s*top\b", "Home Terrace"),   # 2026-12-02
+    (r"\b(?:home|house|bungalow|private)\s*(?:garden|lawn)\b|\bgarden\b|\blawn\b", "Home Garden"),
+    (r"\bat\s+home\b|\bhouse\s*party\b|\bhome\b|\bhouse\b|\bresidence\b", "Home"),
     (r"\bnot\s*decided\b|\bvenue\s*tbd\b|\btbd\b", "Not Decided"),
 ]
 VENUE_TYPE_WORDS = re.compile(r"\b(?:party|venue|type|at|in|the|a|our|my)\b", re.I)
@@ -276,7 +278,7 @@ def _apply_value(L: Lead, field: str, value: str, today: date, source_fn, overwr
         L.set("kids_count", int(m[-1]), overwrite); return True
     if field == "venue_type":
         vt = _venue_type(v) or next((x for x in ("Home", "Society Banquet Hall", "Society Banquet", "Club", "Restaurant",
-                                               "Turf", "Play Area", "Other", "Not Decided") if x.lower() == v.lower()), None)
+                                               "Turf", "Play Area", "Home Terrace", "Home Garden", "Other", "Not Decided") if x.lower() == v.lower()), None)
         if not vt:
             return False
         L.set("venue_type", vt, overwrite); return True
