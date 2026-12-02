@@ -785,6 +785,16 @@ table.fields .mini-btn{padding:8px 16px;font-size:12.5px;border-radius:8px}
 body.role-sales .admin-only{display:none!important}
 .disc-edit{display:flex;flex-direction:column;align-items:flex-start}
 .sugg-tr > td{padding-top:0!important}
+.pay-top{background:#fff;border:1.5px solid #EDE6FA;border-radius:16px;padding:14px 16px 6px;margin:14px 0;box-shadow:0 4px 18px rgba(108,74,182,.07)}
+.pay-top .pt-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
+.pay-top .pt-title{font-family:var(--fd);font-size:18px;font-weight:700;color:var(--bk)}
+.pay-top .pt-chips{display:flex;flex-wrap:wrap;gap:8px}
+.pay-top .pt-chip{display:flex;flex-direction:column;background:#F7F3FF;border-radius:12px;padding:6px 12px;min-width:110px}
+.pay-top .pt-chip span{font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--gy)}
+.pay-top .pt-chip b{font-size:16px}
+.pay-top .pt-chip.ok{background:#E7F8EE}.pay-top .pt-chip.ok b{color:#127A3D}
+.pay-top .pt-chip.pend{background:#FFF6E3}.pay-top .pt-chip.pend b{color:#8A6A1E}
+.pay-top .pt-chip.due{background:#FDECF3}.pay-top .pt-chip.due b{color:#C2427A}
 .ei-card{border:1.5px solid var(--li);border-radius:14px;background:var(--li3);padding:14px 16px}
 .ei-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-weight:700;font-size:14px;color:var(--bk)}
 .ei-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px}
@@ -1030,6 +1040,7 @@ body.role-sales .admin-only{display:none!important}
     </div>
     <div id="bdHead"></div>
     <div id="statusBlock"></div>
+    <div id="payTop"></div>
     <div id="lockBanner"></div>
     <div id="bdNav"></div>
     <div id="tbcBlock"></div>
@@ -2038,6 +2049,23 @@ function salesQuoteCardHtml(d){
     + (disc > 0 ? '<div style="font-size:12.5px;color:#B42318;margin-top:6px">Discount '+_inr(disc)+' on MRP</div>' : '')
     + (q.gift_items.length ? '<div class="gt-breakup gifts"><div class="gb-hd">Return gifts — billed separately</div><table><tbody>'+q.gift_items.map(row).join('')+'</tbody><tfoot><tr><td>Return gifts total</td><td></td><td>'+_inr(Number(q.gift_total||0))+'</td></tr></tfoot></table></div>' : '')
     + '<div style="font-size:11.5px;color:var(--gy);margin-top:8px">Copied onto this page as services and prices when the lead is converted to a booking.</div></div>';
+}
+// Payments card at the top (2026-12-02, per Shruti — "finding advance and
+// payment fields takes a lot of time"). The real Advance / Event payment rows
+// (same inputs, same Save) are moved here from Billing & Rewards.
+let PAY_TOP_ROWS = [];
+function renderPayTop(d){
+  const el = document.getElementById('payTop'); if(!el) return;
+  if(!d.is_booking || !PAY_TOP_ROWS.length){ el.innerHTML = ''; return; }
+  const gt = bdMoney(bdVal(d, 'bill_grand_total')), advF = bdField(d, 'bill_advance'), adv = advF ? bdMoney(advF.customer_choice) : null;
+  const finF = bdField(d, 'event_payment_confirmed_amount'), fin = (finF && !finF.removed) ? bdMoney(finF.customer_choice) : null;
+  const bal = bdMoney(bdVal(d, 'bill_balance'));
+  const chip = (k, v, cls) => '<div class="pt-chip '+(cls||'')+'"><span>'+k+'</span><b>'+bdRupees(v)+'</b></div>';
+  el.innerHTML = '<div class="pay-top"><div class="pt-head"><div class="pt-title">💰 Payments</div><div class="pt-chips">'
+    + chip('Grand total', gt) + chip(d.advance_confirmed ? 'Advance paid' : 'Advance (not confirmed)', adv, d.advance_confirmed ? 'ok' : 'pend')
+    + (fin !== null ? chip('Event payment', fin, 'ok') : '') + chip('Balance due', fin !== null ? 0 : bal, (fin !== null || (bal !== null && bal <= 0)) ? 'ok' : 'due')
+    + '</div></div>'
+    + '<table class="fields"><thead><tr><th>Field</th><th>Amount &amp; mode</th><th></th><th></th><th>Remarks</th><th></th></tr></thead><tbody>'+PAY_TOP_ROWS.join('')+'</tbody></table></div>';
 }
 function renderBookingBar(d){
   const bar = document.getElementById('bdBar');
@@ -4992,6 +5020,7 @@ function renderDetail(d){
   renderPreEventMsg(d);
 
   const container = document.getElementById('sectionsContainer');
+  PAY_TOP_ROWS = [];
   container.innerHTML = d.sections.map(sec=>{
     if(sec.section === 'Notes') return notesSectionHtml(d.locked);
     if(!(sec.fields||[]).length) return '';   // e.g. an admin-only section on the sales login
@@ -5015,11 +5044,14 @@ function renderDetail(d){
         if(f.field_key === 'bill_payment_status') return '';       // superseded by the confirm popups below
         if(f.field_key === 'bill_payment_method') return '';       // folded into the Advance Paid row
         if(f.field_key === 'event_payment_confirmed_mode') return ''; // folded into the Event Payment Confirmed row
+        // Advance + event payment now sit in the Payments card at the top (2026-12-02, per Shruti).
         if(f.field_key === 'bill_advance' && byKey['bill_payment_method']){
-          return advancePaymentRowHtml(f, byKey['bill_payment_method'], d.locked);
+          PAY_TOP_ROWS.push(advancePaymentRowHtml(f, byKey['bill_payment_method'], d.locked));
+          return '<tr><td colspan="6" style="font-size:12.5px;color:var(--gy)">💰 Advance &amp; payments are in the <a href="#payTop" onclick="document.getElementById(\'payTop\').scrollIntoView({behavior:\'smooth\'});return false">Payments card at the top</a>.</td></tr>';
         }
         if(f.field_key === 'event_payment_confirmed_amount' && byKey['event_payment_confirmed_mode']){
-          return eventPaymentRowHtml(f, byKey['event_payment_confirmed_mode'], d.locked);
+          PAY_TOP_ROWS.push(eventPaymentRowHtml(f, byKey['event_payment_confirmed_mode'], d.locked));
+          return '';
         }
         return fieldRowHtml(f, isCustEvent, d.locked);
       }).join('');
@@ -5035,6 +5067,7 @@ function renderDetail(d){
       +'</div>';
   }).join('');
 
+  renderPayTop(d);
   const log = document.getElementById('logContainer');
   if(!d.change_log.length){
     log.innerHTML = '<div class="empty">No edits yet — this booking still reflects exactly what the customer submitted.</div>';
