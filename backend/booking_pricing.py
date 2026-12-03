@@ -398,7 +398,7 @@ def field_for_label(label: str) -> Optional[str]:
     if "(decor add-on)" in low or low.startswith("decor:"):
         return "svc_decor"
     for pre, fk in (("host:", "svc_host"), ("music lights", "addon_dj_lights"), ("smoke machine", "addon_dj_smoke"),
-                    ("music:", "svc_dj"), ("photography:", "svc_photo"), ("piñata", "svc_pinata"), ("pinata", "svc_pinata"),
+                    ("music:", "svc_dj"), ("photography:", "svc_photo"), ("piñata bags", "addon_pinata_bags"), ("piñata", "svc_pinata"), ("pinata", "svc_pinata"),
                     ("tables & chairs on rent", "addon_rent_price"), ("physical invites", "addon_phys_inv_price"),
                     ("e-invite", "svc_einvite"), ("cake:", "svc_cake"), ("activity:", "svc_activities"),
                     ("custom activity:", "svc_activities"), ("gift:", "svc_gifts"), ("packaging", "addon_gift_packaging"),
@@ -735,6 +735,15 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
     unpriced += gift_unpriced
     # Live T-shirt printing setup cost (2026-11-20, per Shruti — its own line
     # instead of a custom activity), typed on the booking's T-shirt box.
+    # Piñata bags (2026-12-03, per Shruti): Rs 15 a bag × quantity (default:
+    # no. of kids); the sales quote box on the row can change the price.
+    if str(_resolved(cur, "addon_pinata_bags", removed) or "").strip().lower().startswith("yes"):
+        try:
+            _pbq = int(float(_resolved(cur, "addon_pinata_bags_qty", removed) or 0)) or int(kids or 0)
+        except (TypeError, ValueError):
+            _pbq = int(kids or 0)
+        if _pbq > 0:
+            add(f"Piñata bags ({_pbq} kids × ₹{PINATA_BAG_PRICE})", PINATA_BAG_PRICE * _pbq)
     _ts_setup = money(_resolved(cur, "addon_tshirt_setup", removed))
     if _ts_setup:
         add("T-shirt printing setup cost", _ts_setup)

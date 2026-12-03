@@ -261,6 +261,7 @@ FIELD_CATALOG = [
     # Customer's own gifts packed by us (2026-10-25) — shown inline on the Gift Packaging row.
     {"key": "addon_gift_pack_qty",   "label": "Gift Packaging: No. of gifts (customer's own)", "section": "Add-ons"},
     {"key": "addon_pinata_bags",     "label": "Piñata Bags",            "section": "Add-ons", "admin_only": True},
+    {"key": "addon_pinata_bags_qty", "label": "Piñata Bags: quantity",  "section": "Add-ons", "admin_only": True},   # 2026-12-03
     {"key": "addon_pinata_fillings", "label": "Piñata Fillings",        "section": "Add-ons", "admin_only": True},
     # Custom add-ons (2026-10-25, per Shruti): name + price, JSON list.
     {"key": "client_address",        "label": "Client Address (for invoice, optional)", "section": "Billing & Rewards", "admin_only": True},
@@ -2799,7 +2800,7 @@ async def _lock_in_sales_quote(lead_id: int, who: str) -> None:
 # ─── Line-wise sales quote on bookings (2026-10-12, per Shruti) ───────────
 _SALES_KEY_TO_LINE = {"decor": "decor", "host": "host", "music": "music", "photographer": "photography",
                       "einvite_type": "einvite", "save_the_date": "save_the_date", "pinata_type": "pinata",
-                      "packaging": "packaging", "return_gift_tags": "thank-you note"}
+                      "packaging": "packaging", "return_gift_tags": "thank-you note", "pinata_bags": "piñata bags"}
 
 
 async def _copy_sales_line_quotes(lead_id: int, who: str) -> None:
