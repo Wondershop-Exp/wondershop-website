@@ -3452,6 +3452,45 @@ class TbcUpdateRequest(ChangedByRequest):
     note: Optional[str] = None
 
 
+class CustomActivityIn(BaseModel):
+    name: str
+    price: Optional[float] = None
+    changed_by: str = ""
+
+
+@router.post("/bookings/{lead_id}/custom-activity")
+async def add_custom_activity(lead_id: int, body: CustomActivityIn, x_admin_password: Optional[str] = Header(None)):
+    """Add a custom activity on the booking page (2026-12-03, per Shruti —
+    same as the sales quote's custom activity). Stored like the ones copied
+    over at conversion: tbc_items["custom:<name>"], priced on its row."""
+    _require_admin(x_admin_password)
+    who = (body.changed_by or "").strip()
+    name = (body.name or "").strip()[:80]
+    if not who:
+        raise HTTPException(status_code=400, detail="changed_by is required.")
+    if not name:
+        raise HTTPException(status_code=400, detail="Type the activity name.")
+    if body.price is not None and body.price < 0:
+        raise HTTPException(status_code=400, detail="The price can't be negative.")
+    lead_row = await database.fetch_one("SELECT * FROM leads WHERE lead_id = :id", values={"id": lead_id})
+    if not lead_row:
+        raise HTTPException(status_code=404, detail="Booking not found.")
+    state = tbc_state(dict(lead_row))
+    key = "custom:" + name
+    if key in state and not (state[key] or {}).get("removed"):
+        raise HTTPException(status_code=400, detail="That custom activity is already on this booking.")
+    state[key] = {"custom": True, "name": name, "status": "pending", "price": body.price, "note": None,
+                  "by": who, "at": _to_ist_str(datetime.utcnow())}
+    await database.execute("UPDATE leads SET tbc_items = CAST(:v AS JSONB) WHERE lead_id = :id",
+                           values={"v": json.dumps(state), "id": lead_id})
+    await database.execute(
+        """INSERT INTO booking_change_log (lead_id, field_key, field_label, change_type, old_value, new_value, changed_by, changed_at)
+           VALUES (:lead_id, 'tbc', 'Custom activity', 'field_value', NULL, :new_v, :by, :ts)""",
+        values={"lead_id": lead_id, "new_v": f"Added {name}" + (f" — ₹{body.price:,.0f}" if body.price is not None else ""),
+                "by": who, "ts": datetime.utcnow()})
+    return {"success": True}
+
+
 @router.post("/bookings/{lead_id}/tbc")
 async def update_tbc_item(lead_id: int, body: TbcUpdateRequest, x_admin_password: Optional[str] = Header(None)):
     _require_admin(x_admin_password)

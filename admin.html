@@ -5185,11 +5185,28 @@ function multiPickerHtml(rid, options, currentStr, withQty, lockedItems){
 // Custom activities (typed on the sales panel, kept on the To be confirmed
 // list) shown under Activities with MRP + sales quote (2026-11-13, per
 // Shruti — booking #99 "cannot find it on the booking page").
+function customActAddHtml(){   // add a custom activity here (2026-12-03, per Shruti)
+  if(!CURRENT_DETAIL || CURRENT_DETAIL.locked || !CURRENT_DETAIL.is_booking) return '';
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">'
+    + '<input type="text" id="caNewName" placeholder="Custom activity, e.g. Live Pottery" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
+    + '<input type="number" id="caNewPrice" min="0" step="1" placeholder="₹ Price (optional)" style="width:150px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
+    + '<button type="button" class="mini-btn" onclick="addCustomActivity()">+ Add custom activity</button></div>';
+}
+async function addCustomActivity(){
+  const who = getName();
+  if(!who){ showToast('⚠ Set "Editing as" name at the top first — nothing was saved.'); highlightWhoName(); return; }
+  const n = document.getElementById('caNewName').value.trim(), pv = document.getElementById('caNewPrice').value;
+  if(!n){ showToast('Type the activity name.'); return; }
+  try{
+    await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/custom-activity', {method:'POST', body: JSON.stringify({name:n, price: pv==='' ? null : Number(pv), changed_by: who})});
+    showToast('✓ '+n+' added'+(pv===''?' — price to be confirmed':'')); await loadDetail();
+  }catch(e){ if(e.message!=='unauthorized') showToast('Could not add: '+e.message); }
+}
 function customActsHtml(){
   const P = (CURRENT_DETAIL && CURRENT_DETAIL.pricing) || {};
   const _tsf = _decorAddonField('addon_tshirt_setup'), _tsOn = !!(_tsf && !_tsf.removed && Number(_tsf.customer_choice||0) > 0);
   const cs = ((CURRENT_DETAIL && CURRENT_DETAIL.to_be_confirmed) || []).filter(t=>t.kind==='custom' && !(_tsOn && /t-?\s?shirt.*setup/i.test(t.name||'')));
-  if(!cs.length) return '';
+  if(!cs.length) return customActAddHtml();
   return '<div style="margin-top:10px">' + cs.map(t=>{
     const it = (P.items||[]).find(i=>/\(custom\)/.test(i.label) && i.label.indexOf(t.name)>=0) || {};
     const m = it.amount!=null ? Number(it.amount) : (t.price!=null ? Number(t.price) : null);
@@ -5203,7 +5220,7 @@ function customActsHtml(){
       + '<span style="font-size:12.5px">Sales quote '+box+'</span>'
       + (m!=null && q!=null && q<m ? '<span class="lq-off">−'+_inr(m-q)+'</span>' : '')
       + '</div>';
-  }).join('') + '</div>';
+  }).join('') + customActAddHtml() + '</div>';
 }
 
 function mpRowsHtml(rid){
