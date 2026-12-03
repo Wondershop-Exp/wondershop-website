@@ -5192,9 +5192,9 @@ function multiPickerHtml(rid, options, currentStr, withQty, lockedItems){
 function customActAddHtml(){   // add a custom activity here (2026-12-03, per Shruti)
   if(!CURRENT_DETAIL || CURRENT_DETAIL.locked || !CURRENT_DETAIL.is_booking) return '';
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">'
-    + '<input type="text" id="caNewName" placeholder="Custom activity, e.g. Live Pottery" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
+    + '<input type="text" id="caNewName" placeholder="Custom activity, e.g. Live Pottery" onkeydown="if(event.key===\'Enter\')addCustomActivity()" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
     + '<select id="caNewType" style="padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit;width:auto"><option value="flat">Flat</option><option value="pc">Per child</option></select>'
-    + '<input type="number" id="caNewPrice" min="0" step="1" placeholder="₹ Price (optional)" style="width:150px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
+    + '<input type="number" id="caNewPrice" min="0" step="1" onkeydown="if(event.key===\'Enter\')addCustomActivity()" placeholder="₹ Price (optional)" style="width:150px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
     + '<button type="button" class="mini-btn" onclick="addCustomActivity()">+ Add custom activity</button></div>';
 }
 async function addCustomActivity(){
@@ -7142,6 +7142,9 @@ function fieldRowHtml(f, isCustEvent, locked){
 // visible feedback) so that *any* failure surfaces a toast instead of
 // failing silently. If it happens again, the toast text is the diagnosis.
 async function saveField(key, removedOverride){
+  // A custom activity typed under Activities is added on Save too (2026-12-03,
+  // per Shruti — #1393 "says no changes but I don't see it").
+  if(key==='svc_activities'){ const cn=document.getElementById('caNewName'); if(cn && cn.value.trim()){ await addCustomActivity(); return; } }
   try{
     const rid = 'fld_'+key;
     const ccEl = document.getElementById(rid+'_cc');
