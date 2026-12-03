@@ -785,6 +785,10 @@ table.fields .mini-btn{padding:8px 16px;font-size:12.5px;border-radius:8px}
 body.role-sales .admin-only{display:none!important}
 .disc-edit{display:flex;flex-direction:column;align-items:flex-start}
 .sugg-tr > td{padding-top:0!important}
+.gt-breakdown li.gt-grp{font-weight:700;margin-top:6px;border-top:1px solid #EDE6FA;padding-top:6px}
+.gt-breakdown li.gt-grp span{color:var(--bk)}
+.gt-breakdown li.gt-sub span{padding-left:14px;color:var(--gy)}
+.gt-breakdown li.gt-sub b{font-weight:500}
 .pay-top{background:#fff;border:1.5px solid #EDE6FA;border-radius:16px;padding:14px 16px 6px;margin:14px 0;box-shadow:0 4px 18px rgba(108,74,182,.07)}
 .pay-top .pt-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;margin-bottom:6px}
 .pay-top .pt-title{font-family:var(--fd);font-size:18px;font-weight:700;color:var(--bk)}
@@ -5189,6 +5193,7 @@ function customActAddHtml(){   // add a custom activity here (2026-12-03, per Sh
   if(!CURRENT_DETAIL || CURRENT_DETAIL.locked || !CURRENT_DETAIL.is_booking) return '';
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:10px">'
     + '<input type="text" id="caNewName" placeholder="Custom activity, e.g. Live Pottery" style="flex:1;min-width:200px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
+    + '<select id="caNewType" style="padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit;width:auto"><option value="flat">Flat</option><option value="pc">Per child</option></select>'
     + '<input type="number" id="caNewPrice" min="0" step="1" placeholder="₹ Price (optional)" style="width:150px;padding:8px 10px;border:1px solid var(--li2);border-radius:8px;font:inherit">'
     + '<button type="button" class="mini-btn" onclick="addCustomActivity()">+ Add custom activity</button></div>';
 }
@@ -5198,7 +5203,8 @@ async function addCustomActivity(){
   const n = document.getElementById('caNewName').value.trim(), pv = document.getElementById('caNewPrice').value;
   if(!n){ showToast('Type the activity name.'); return; }
   try{
-    await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/custom-activity', {method:'POST', body: JSON.stringify({name:n, price: pv==='' ? null : Number(pv), changed_by: who})});
+    const pc = (document.getElementById('caNewType')||{}).value === 'pc';
+    await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/custom-activity', {method:'POST', body: JSON.stringify({name:n, price: pv==='' ? null : Number(pv), per_child: pc, changed_by: who})});
     showToast('✓ '+n+' added'+(pv===''?' — price to be confirmed':'')); await loadDetail();
   }catch(e){ if(e.message!=='unauthorized') showToast('Could not add: '+e.message); }
 }
@@ -5211,11 +5217,15 @@ function customActsHtml(){
     const it = (P.items||[]).find(i=>/\(custom\)/.test(i.label) && i.label.indexOf(t.name)>=0) || {};
     const m = it.amount!=null ? Number(it.amount) : (t.price!=null ? Number(t.price) : null);
     const q = it.quote!=null ? Number(it.quote) : (t.price!=null ? Number(t.price) : null);
+    const kidsN = Number((CURRENT_DETAIL.lead||{}).kids_count || (/\((\d+) kids/.exec(t.label||'')||[])[1] || 0);
+    const pcv = t.per_child && t.unit!=null ? Number(t.unit) : null;
     const box = CURRENT_DETAIL.locked ? '<b>'+(q==null?'—':_inr(q))+'</b>'
-      : '<span class="lq-inp"><span>₹</span><input type="number" min="0" step="1" value="'+(q==null?'':q)+'" data-old="'+(q==null?'':q)+'" data-ck="'+esc(t.key)+'" onblur="saveOneQuote(this)" onkeydown="if(event.key===\'Enter\')this.blur()"></span>';
+      : t.per_child
+        ? '<span class="lq-inp"><span>₹</span><input type="number" min="0" step="1" value="'+(pcv==null?'':pcv)+'" data-old="'+(pcv==null?'':pcv)+'" data-ck="'+esc(t.key)+'" data-unit="1" onblur="saveOneQuote(this)" onkeydown="if(event.key===\'Enter\')this.blur()"></span><span class="lq-per">/child'+(kidsN?' × '+kidsN+' = <b>'+(q==null?'—':_inr(q))+'</b>':'')+'</span>'
+        : '<span class="lq-inp"><span>₹</span><input type="number" min="0" step="1" value="'+(q==null?'':q)+'" data-old="'+(q==null?'':q)+'" data-ck="'+esc(t.key)+'" onblur="saveOneQuote(this)" onkeydown="if(event.key===\'Enter\')this.blur()"></span>';
     return '<div class="mp-row" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:6px 0">'
       + '<span><b>'+esc(t.name)+'</b> <span style="font-size:10.5px;font-weight:700;color:#7B5DAE;background:#F3EEFB;border-radius:6px;padding:1px 6px">CUSTOM</span>'
-      + ' <small style="color:var(--gy)">'+(t.status==='confirmed'?'confirmed':'to be confirmed')+'</small></span>'
+      + ' <small style="color:var(--gy)">'+(t.per_child?'per child · ':'flat · ')+(t.status==='confirmed'?'confirmed':'to be confirmed')+'</small></span>'
       + '<span style="font-size:12.5px;color:var(--gy)">MRP '+(m==null?'—':_inr(m))+'</span>'
       + '<span style="font-size:12.5px">Sales quote '+box+'</span>'
       + (m!=null && q!=null && q<m ? '<span class="lq-off">−'+_inr(m-q)+'</span>' : '')
@@ -5569,17 +5579,37 @@ function grandTotalNoteHtml(f){
 // The Total MRP row's explanation: every currently selected service, add-on,
 // activity and gift, priced fresh off today's catalogue — no snapshot, no
 // deltas (2026-09-24, per Shruti: "look at the code from scratch").
+const MRP_GROUPS = [
+  ['🎈 Decor', /^(svc_decor|addon_decor)/], ['✨ Activities', /^svc_activities$/], ['🎤 Host', /^svc_host$/],
+  ['🎵 Music', /^(svc_dj|addon_dj)/], ['📸 Photography', /^svc_photo$/], ['🪅 Piñata', /^(svc_pinata|addon_pinata)/],
+  ['💌 Invites', /^(svc_einvite|addon_phys)/], ['🎂 Cake', /^svc_cake/], ['🎁 Return gifts', /^(svc_gifts|addon_gift|addon_tshirt)/],
+  ['🪑 Rentals & other add-ons', /^addon_/]];
+function _mrpGroups(items){
+  const out = MRP_GROUPS.map(g=>({name:g[0], re:g[1], items:[], m:0, q:0})), other = {name:'Other', items:[], m:0, q:0};
+  items.forEach(x=>{
+    let fld = x.field || '';
+    if(!fld){ const l = String(x.label||'').toLowerCase();
+      fld = /^decor|decor add-on/.test(l) ? 'svc_decor' : /^(custom )?activity/.test(l) ? 'svc_activities' : /^host/.test(l) ? 'svc_host'
+        : /^music|smoke/.test(l) ? 'svc_dj' : /^photo/.test(l) ? 'svc_photo' : /piñata|pinata/.test(l) ? 'svc_pinata' : /e-invite|invite/.test(l) ? 'svc_einvite'
+        : /^cake/.test(l) ? 'svc_cake' : /^gift|packaging|thank-you|t-shirt/.test(l) ? 'svc_gifts' : ''; }
+    const g = out.find(g=>fld && g.re.test(fld)) || other;
+    g.items.push(x); g.m += Number(x.amount||0); g.q += Number(x.quote==null?x.amount:x.quote);
+  });
+  return out.concat([other]).filter(g=>g.items.length);
+}
 function totalMrpNoteHtml(f){
   const items = f.items || [];
   let h = items.length
     ? '<span class="gt-title">Sum of everything currently selected:</span><ul class="gt-breakdown gt-3">'
       + '<li class="gt-h"><span></span><span>MRP</span><span>Sales quote</span></li>'
-      + items.map(x => {
+      // Grouped by service with a subtotal each (2026-12-03, per Shruti).
+      + _mrpGroups(items).map(g => '<li class="gt-grp"><span>'+g.name+'</span><b class="pos">'+bdRupees(g.m)+'</b><b class="'+(g.q < g.m - 0.005 ? 'neg' : 'pos')+'">'+bdRupees(g.q)+'</b></li>'
+        + g.items.map(x => {
           const m = Number(x.amount||0), q = Number(x.quote==null?x.amount:x.quote);
           const inc = !m && /included/i.test(x.label);
-          return '<li><span>'+esc(x.label)+'</span><b class="pos">'+(inc ? 'Included' : bdRupees(m))+'</b>'
+          return '<li class="gt-sub"><span>'+esc(x.label)+'</span><b class="pos">'+(inc ? 'Included' : bdRupees(m))+'</b>'
             + '<b class="'+(q < m - 0.005 ? 'neg' : 'pos')+'">'+(inc ? 'Included' : bdRupees(q))+'</b></li>';
-        }).join('')
+        }).join('')).join('')
       + '<li class="gt-t"><span>Total</span><b>'+bdRupees(items.reduce((t,x)=>t+Number(x.amount||0),0))+'</b>'
       + '<b>'+bdRupees(items.reduce((t,x)=>t+Number(x.quote==null?x.amount:x.quote),0))+'</b></li>'
       + '</ul>'
@@ -6690,7 +6720,8 @@ async function saveOneQuote(el){
   if(cust){
     try{
       await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/tbc', {method:'POST', body: JSON.stringify({changed_by: who, key: cust.key,
-        status: cust.status || 'pending', price: el.value.trim()==='' ? null : Number(el.value), note: cust.note || null})});
+        status: cust.status || 'pending', price: el.value.trim()==='' ? null : Number(el.value), note: cust.note || null,
+        unit: el.dataset.unit ? (el.value.trim()==='' ? null : Number(el.value)) : null})});
       el.dataset.old = el.value; showToast('✓ '+cust.name+' sales quote saved'); await loadDetail();
     }catch(e){ if(e.message!=='unauthorized') showToast('Save failed: '+e.message); el.value = el.dataset.old; }
     return;

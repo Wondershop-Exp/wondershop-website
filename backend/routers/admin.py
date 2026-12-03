@@ -3451,12 +3451,21 @@ class TbcUpdateRequest(ChangedByRequest):
     status: str = "confirmed"           # "confirmed" | "pending" | "removed" (custom activities only)
     price: Optional[float] = None       # confirmed price (added to Total MRP); None = no price
     note: Optional[str] = None
+    unit: Optional[float] = None        # per-child price of a per-child custom activity (2026-12-03)
 
 
 class CustomActivityIn(BaseModel):
     name: str
-    price: Optional[float] = None
+    price: Optional[float] = None       # flat price, or the per-child price when per_child
+    per_child: bool = False
     changed_by: str = ""
+
+
+def lead_row_kids(row) -> int:
+    try:
+        return max(1, int((row and row["kids_count"]) or 0))
+    except (TypeError, ValueError):
+        return 1
 
 
 @router.post("/bookings/{lead_id}/custom-activity")
@@ -3480,7 +3489,11 @@ async def add_custom_activity(lead_id: int, body: CustomActivityIn, x_admin_pass
     key = "custom:" + name
     if key in state and not (state[key] or {}).get("removed"):
         raise HTTPException(status_code=400, detail="That custom activity is already on this booking.")
-    state[key] = {"custom": True, "name": name, "status": "pending", "price": body.price, "note": None,
+    price = body.price
+    if body.per_child and body.price is not None:
+        price = round(float(body.price) * lead_row_kids(lead_row), 2)
+    state[key] = {"custom": True, "name": name, "status": "pending", "price": price, "note": None,
+                  "per_child": bool(body.per_child), "unit": body.price if body.per_child else None,
                   "by": who, "at": _to_ist_str(datetime.utcnow())}
     await database.execute("UPDATE leads SET tbc_items = CAST(:v AS JSONB) WHERE lead_id = :id",
                            values={"v": json.dumps(state), "id": lead_id})
@@ -3511,7 +3524,10 @@ async def update_tbc_item(lead_id: int, body: TbcUpdateRequest, x_admin_password
     lead_row = await database.fetch_one("SELECT * FROM leads WHERE lead_id = :id", values={"id": lead_id})
     state = tbc_state(dict(lead_row))
     now = datetime.utcnow()
-    keep = {k: v for k, v in (state.get(body.key) or {}).items() if k in ("custom", "name", "photo")}   # custom activity
+    keep = {k: v for k, v in (state.get(body.key) or {}).items() if k in ("custom", "name", "photo", "per_child", "unit")}   # custom activity
+    if keep.get("per_child") and body.unit is not None:   # per-child custom activity: unit × kids (2026-12-03)
+        keep["unit"] = body.unit
+        body.price = round(float(body.unit) * lead_row_kids(lead_row), 2)
     if body.status == "removed":
         # 2026-10-12, per Shruti — drop a custom activity (e.g. once it's in
         # the catalogue and added as a real activity). Kept, flagged removed.

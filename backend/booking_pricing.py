@@ -485,7 +485,9 @@ def to_be_confirmed(cur: dict, removed: set, snap: Optional[dict] = None, lead: 
         if key.startswith("custom:") and isinstance(st, dict) and st.get("custom") and not st.get("removed"):
             name = st.get("name") or key[len("custom:"):]
             out.append({"key": key, "kind": "custom", "name": name,
-                        "label": f"Activity: {name} (custom)",
+                        "label": (f"Activity: {name} ({int((lead or {}).get('kids_count') or 0)} kids × ₹{float(st.get('unit')):g}) (custom)"
+                                  if st.get("per_child") and st.get("unit") not in (None, "") and int((lead or {}).get("kids_count") or 0) else f"Activity: {name} (custom)"),
+                        "per_child": bool(st.get("per_child")), "unit": st.get("unit"),
                         "why": "Custom activity added by sales — review the price & availability",
                         "price_editable": True})
     for it in out:
