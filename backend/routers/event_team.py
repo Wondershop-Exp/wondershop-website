@@ -256,8 +256,24 @@ async def _party_info(lead_id: int):
     maps = (lead.get("venue_maps_link") or "").strip()
     return {"lead": lead, "st": st, "en": en, "child": child, "venue": venue, "maps": maps,
             "report": vol["report"], "coord": vol["coord"], "coord_phone": vol["coord_phone"],
-            "title": f"Wondershop party #{lead_id}" + (f" — {child}'s birthday" if child else ""),
+            "title": _heading(venue, lead.get("city"), st),
             "cancelled": lead.get("status") == "Cancelled"}
+
+
+def _heading(venue, city, st) -> str:
+    """'Event Confirmed: Mahim | Sat, 5th Dec 3:30PM' — area, date and the
+    time the team reports (2026-12-04, per Shruti)."""
+    try:
+        from event_naming import area_of
+        area = area_of(venue, city)
+    except Exception:
+        area = ""
+    n = st.day
+    suf = "th" if 11 <= n % 100 <= 13 else {1: "st", 2: "nd", 3: "rd"}.get(n % 10, "th")
+    h12 = st.hour % 12 or 12
+    tm = f"{h12}{(':%02d' % st.minute) if st.minute else ''}{'AM' if st.hour < 12 else 'PM'}"
+    when = f"{st.strftime('%a')}, {n}{suf} {st.strftime('%b')} {tm}"
+    return "Event Confirmed: " + (f"{area} | " if area else "") + when
 
 
 async def _email_for(name: str) -> str:
@@ -353,7 +369,8 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         msg = EmailMessage()
         msg["From"] = f"Wondershop Experiences <{org}>"
         msg["To"] = email
-        msg["Subject"] = f"{word}: {info['title']} @ {when}"
+        msg["Subject"] = (info["title"] if method != "CANCEL"
+                          else "Cancelled: " + info["title"].replace("Event Confirmed: ", "", 1))
         msg.set_content(text)
         # Guests can't see each other's emails (2026-11-29, per Shruti): each
         # person's copy lists only them + the team inbox; the team inbox's
