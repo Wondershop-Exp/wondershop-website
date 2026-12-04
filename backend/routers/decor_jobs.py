@@ -830,6 +830,7 @@ async def admin_save(lead_id: int, body: CardIn, x_admin_password: Optional[str]
     data = clean_data(body.data)
     who = _s(body.changed_by, 80) or None
     card = await _card_by_lead(lead_id)
+    old = (card or {}).get("data") or {}
     if card:
         await database.execute(
             """UPDATE decor_job_cards SET decorator = :dec, data = :data, auto = :auto,
@@ -844,6 +845,12 @@ async def admin_save(lead_id: int, body: CardIn, x_admin_password: Optional[str]
                    auto = EXCLUDED.auto, updated_at = NOW(), updated_by = EXCLUDED.updated_by""",
             values={"lid": lead_id, "tok": secrets.token_urlsafe(24), "dec": _s(body.decorator, 120) or None,
                     "data": json.dumps(data), "auto": json.dumps(live), "by": who})
+    if any((old.get(k) or "") != (data.get(k) or "") for k in ("vol_report", "vol_lead", "vol_lead_phone")):
+        try:   # reporting time / coordinator on the team's calendar invites (2026-12-04)
+            from routers.event_team import schedule_refresh
+            schedule_refresh(lead_id)
+        except Exception:
+            logger.exception(f"Decor job card #{lead_id}: couldn't refresh the invites")
     return await _admin_payload(lead_id, x_admin_password)
 
 
