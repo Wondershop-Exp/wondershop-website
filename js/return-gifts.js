@@ -83,7 +83,7 @@ window.WS_GIFTS=[
   {id:'g53',n:'Lego Pencil Set',img:'return-gifts/lego-pencil-set.jpg',e:'✏️',type:'stationery',gtheme:'generic',age:'4-12',unit:130,bg:'#FFFBDC',tag:''},
   {id:'g54',n:'Kids Lunch Bag (assorted prints)',img:'return-gifts/kids-lunch-bag.jpg',e:'🍱',type:'bags',gtheme:'generic',age:'3-12',unit:120,bg:'#FFF0F7',tag:''},
   {id:'g55',n:'Magnetic Planner with Whiteboard Marker',img:'return-gifts/magnetic-planner.jpg',e:'🗓️',type:'stationery',gtheme:'generic',age:'6-14',unit:130,bg:'#FFFBDC',tag:''},
-  {id:'g56',pkgs:['spy-basic'],n:'Binoculars',img:'return-gifts/binoculars.jpg',e:'🔭',type:'games',gtheme:'generic',age:'3-10',unit:120,bg:'#FFFBDC',tag:''},
+  {id:'g56',pkgs:['spy-basic'],n:'Binoculars',img:'return-gifts/binoculars.jpg',e:'🔭',type:'games',gtheme:'generic',age:'3-10',unit:99,bg:'#FFFBDC',tag:''},
   {id:'g57',n:'Pinball Game',img:'return-gifts/pinball-game.jpg',e:'🎯',type:'games',gtheme:'generic',age:'4-12',unit:210,bg:'#FFFBDC',tag:''},
   {id:'g58',pkgs:['turf-basic'],n:'Swimming Goggles (assorted designs)',img:'return-gifts/swimming-goggles.jpg',e:'🥽',type:'home',gtheme:'generic',age:'4-12',unit:200,bg:'#F0FDF4',tag:''},
   {id:'g59',n:'Rechargeable Mini Fan',img:'return-gifts/rechargeable-mini-fan.jpg',e:'🌀',type:'home',gtheme:'generic',age:'5-14',unit:200,bg:'#F0FDF4',tag:''},

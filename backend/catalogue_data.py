@@ -739,7 +739,7 @@ GIFTS = [
     ("g53", "Lego Pencil Set", "return-gifts/lego-pencil-set.jpg", 130),
     ("g54", "Kids Lunch Bag (assorted prints)", "return-gifts/kids-lunch-bag.jpg", 120),
     ("g55", "Magnetic Planner with Whiteboard Marker", "return-gifts/magnetic-planner.jpg", 130),
-    ("g56", "Binoculars", "return-gifts/binoculars.jpg", 120),
+    ("g56", "Binoculars", "return-gifts/binoculars.jpg", 99),   # 2026-12-04, per Shruti: Rs 99/piece
     ("g57", "Pinball Game", "return-gifts/pinball-game.jpg", 210),
     ("g58", "Swimming Goggles (assorted designs)", "return-gifts/swimming-goggles.jpg", 200),
     ("g59", "Rechargeable Mini Fan", "return-gifts/rechargeable-mini-fan.jpg", 200),
