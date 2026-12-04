@@ -1950,6 +1950,11 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
     from routers.decor_refs import _REF_OPTS as _refs
     _ref_by = {o["id"]: dict(o, included=[], needed=[]) for o in (_refs or [])}
     opts = [o for o in ((decor_option(x) or _ref_by.get(x)) for x in dict.fromkeys(opt_ids)) if o]
+    # Only one decor option picked (2026-12-04, per Shruti): the decor line
+    # shows that design's photo, not the default tier picture.
+    if len(opts) == 1 and it and opts[0].get("image") and lines:
+        lines[0]["image"] = opts[0]["image"]
+        lines[0]["details"] = [d for d in (lines[0].get("details") or []) if d != DECOR_REFERENCE_NOTE]
     if opts:   # link first, so it sits with the options even across a page break
         def _tok(o):   # "uni-signature:22000" carries the sales quote to the page
             q = opt_quotes.get(o["id"])
