@@ -317,6 +317,16 @@ window.djRemoveRow = function(kind, i){ readForm(); DJ_DATA[kind].splice(i,1); d
 
 // Side by side: our decor picture vs the decorator's full decor photo, with the
 // AI's differences (2026-12-05, per Shruti — "on the decorator job card").
+
+// Circles on the decorator's photo where the AI found each difference (2026-12-05)
+function ringsHtml(diffs){
+  return (diffs||[]).map((d,i)=>{ const b = d.box; if(!b) return '';
+    const col = d.severity==='high' ? '#E53E3E' : d.severity==='medium' ? '#DD6B20' : '#718096';
+    const cx = b[0]+b[2]/2, cy = b[1]+b[3]/2, w = Math.max(b[2], .06)*1.25, h = Math.max(b[3], .06)*1.25;
+    return '<span style="position:absolute;left:'+((cx-w/2)*100)+'%;top:'+((cy-h/2)*100)+'%;width:'+(w*100)+'%;height:'+(h*100)+'%;border:3px solid '+col+';border-radius:50%;box-shadow:0 0 0 2px #fff8;pointer-events:none"></span>'
+      + '<span style="position:absolute;left:'+((cx-w/2)*100)+'%;top:'+((cy-h/2)*100)+'%;transform:translate(-30%,-30%);background:'+col+';color:#fff;font:700 12px/20px sans-serif;width:20px;height:20px;border-radius:50%;text-align:center;pointer-events:none">'+(i+1)+'</span>';
+  }).join('');
+}
 function cmpBlock(a, d, photos, done, hidden){
   const mock = (a.pictures||[]).find(p=>p.kind!=='venue' && !hidden.has(p.url)) || (photos.find(p=>p.kind==='ref')||null);
   const opts = (d.photos||[]).filter(p=>p.type!=='video' && done[p.slot] && done[p.slot].type!=='video');
@@ -326,8 +336,9 @@ function cmpBlock(a, d, photos, done, hidden){
   let real = box ? done[box.slot] : null;
   if(pick==='team' && team){ box = {label:'Our photo at the venue', slot:'team'}; real = team; }
   if(!mock && !real) return '';
-  const fig = (url, cap, none) => '<figure style="margin:0;flex:1;min-width:0;background:var(--li3,#F5F0FF);border-radius:10px;overflow:hidden">'
-    + (url ? '<a href="'+v(url)+'" target="_blank"><img src="'+v(url)+'" alt="'+v(cap)+'" style="width:100%;height:280px;object-fit:contain;display:block;background:#f3f0f8"></a>'
+  const fig = (url, cap, none, rings) => '<figure style="margin:0;flex:1;min-width:0;background:var(--li3,#F5F0FF);border-radius:10px;overflow:hidden">'
+    + (url && rings ? '<div style="position:relative;line-height:0"><a href="'+v(url)+'" target="_blank"><img src="'+v(url)+'" alt="'+v(cap)+'" style="width:100%;height:auto;display:block"></a>'+rings+'</div>'
+     : url ? '<a href="'+v(url)+'" target="_blank"><img src="'+v(url)+'" alt="'+v(cap)+'" style="width:100%;height:280px;object-fit:contain;display:block;background:#f3f0f8"></a>'
            : '<div style="height:280px;display:flex;align-items:center;justify-content:center;color:var(--gy);font-size:13px">'+none+'</div>')
     + '<figcaption style="font-size:12px;font-weight:700;padding:5px 8px;color:#7B5DAE">'+cap+'</figcaption></figure>';
   const c = DJ.photo_check, stale = c && real && c.photo !== real.url;
@@ -335,10 +346,10 @@ function cmpBlock(a, d, photos, done, hidden){
   const ai = !c ? '' : '<div style="border:1px solid '+(bad?'#F5C2C2':'#C6E9D2')+';background:'+(bad?'#FFF6F6':'#F3FBF6')+';border-radius:10px;padding:8px 12px;margin-top:8px;font-size:13px">'
     + '<b>🤖 '+(c.match!=null ? c.match+'% match' : 'AI compare')+'</b> <small style="color:var(--gy)">'+v(c.at||'')+(stale?' · new photo since — re-check':'')+'</small>'
     + (c.summary ? '<div style="color:var(--gy)">'+v(c.summary)+'</div>' : '')
-    + (diffs.length ? '<ul style="margin:4px 0 0;padding-left:18px">'+diffs.map(x=>'<li><b style="color:'+(x.severity==='high'?'#C53030':x.severity==='medium'?'#B7791F':'var(--gy)')+'">'+v((x.severity||'').toUpperCase())+'</b> '+v(x.what)+'</li>').join('')+'</ul>' : '<div style="color:#2F855A">No differences found.</div>')
+    + (diffs.length ? '<ul style="margin:4px 0 0;padding-left:18px">'+diffs.map((x,i)=>'<li>'+(x.box?'<b>'+(i+1)+'.</b> ':'')+'<b style="color:'+(x.severity==='high'?'#C53030':x.severity==='medium'?'#B7791F':'var(--gy)')+'">'+v((x.severity||'').toUpperCase())+'</b> '+v(x.what)+'</li>').join('')+'</ul>' : '<div style="color:#2F855A">No differences found.</div>')
     + '</div>';
   return '<div class="dj-h">Decor picture vs decorator\'s photo</div>'
-    + '<div style="display:flex;gap:8px">'+fig(mock && mock.url, 'Our decor picture', 'No decor picture')+fig(real && real.url, real ? v(box.label)+(box.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+    + '<div style="display:flex;gap:8px">'+fig(mock && mock.url, 'Our decor picture', 'No decor picture')+fig(real && real.url, real ? v(box.label)+(box.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet', (c && real && c.photo===real.url) ? ringsHtml(c.differences) : '')+'</div>'
     // Far-away photo? pick another, or take our own at the venue (2026-12-05)
     + '<div class="fb-btns" style="margin-top:6px;align-items:center"><span class="dj-muted">Compare with</span>'
       + '<select onchange="djPick(this.value,this)" style="width:auto">'

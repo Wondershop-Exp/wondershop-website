@@ -253,10 +253,14 @@ Compare them like a strict decor supervisor. Look for:
 - colours and balloon density/fullness,
 - anything broken, unlit, sagging or messy.
 Venue, lighting and camera angle will differ — ignore those. Don't nitpick small balloon placement.
+For each difference give "box": where to circle it ON IMAGE 2 (the decorator's photo), as fractions of the
+image width/height from the top-left corner: [left, top, width, height], each 0 to 1. For something missing,
+box the spot where it should have been. Use null only if it can't be placed.
 
 Reply with ONLY JSON:
 {{"match": 0-100 (how close the setup is to the mockup),
-  "differences":[{{"what":"short, specific, e.g. 'Balloon garland stops at the backdrop — mockup extends it in an L along the right wall'","severity":"high|medium|low"}}],
+  "differences":[{{"what":"short, specific, e.g. 'Balloon garland stops at the backdrop — mockup extends it in an L along the right wall'","severity":"high|medium|low",
+                  "box":[x, y, w, h]}}],
   "good":["things that match well, short"],
   "summary":"one line"}}"""
 
@@ -278,6 +282,13 @@ async def run_photo_check(lead_id: int) -> dict:
     res = await _claude([mock, shot], PHOTO_PROMPT.format(
         comps=("The job card lists these components: " + ", ".join(comps) + ".") if comps else ""), 1500)
     diffs = [x for x in res.get("differences") or [] if isinstance(x, dict) and x.get("what")]
+    for x in diffs:   # circle on the photo (2026-12-05): keep a sane box or drop it
+        b = x.get("box")
+        try:
+            b = [max(0.0, min(1.0, float(n))) for n in b][:4] if isinstance(b, list) and len(b) >= 4 else None
+        except (TypeError, ValueError):
+            b = None
+        x["box"] = b if b and b[2] > 0.01 and b[3] > 0.01 else None
     try:
         match = max(0, min(100, int(res.get("match"))))
     except (TypeError, ValueError):

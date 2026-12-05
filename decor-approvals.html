@@ -148,7 +148,7 @@ function photoCheckHtml(it){
   const diffs = c.differences || [], bad = diffs.some(d=>d.severity!=='low');
   return '<div class="box '+(bad?'bad':'ok')+'"><h3>🤖 Mockup vs decor photo'+(c.match!=null?' — '+c.match+'% match':'')+' <small style="font-weight:400;color:var(--gy)">'+esc(c.at||'')+(it.photo_check_stale?' · new photo since, re-check':'')+'</small></h3>'
     + (c.summary ? '<div>'+esc(c.summary)+'</div>' : '')
-    + (diffs.length ? '<ul>'+diffs.map(d=>'<li><span class="sev '+esc(d.severity)+'">'+esc((d.severity||'').toUpperCase())+'</span>'+esc(d.what)+'</li>').join('')+'</ul>' : '<div style="color:var(--gr)">No differences found.</div>')
+    + (diffs.length ? '<ul>'+diffs.map((d,i)=>'<li><b>'+(d.box?(i+1)+'.':'')+'</b> <span class="sev '+esc(d.severity)+'">'+esc((d.severity||'').toUpperCase())+'</span>'+esc(d.what)+'</li>').join('')+'</ul>' : '<div style="color:var(--gr)">No differences found.</div>')
     + ((c.good||[]).length ? '<div style="color:var(--gy);margin-top:6px">✓ '+c.good.map(esc).join(' · ')+'</div>' : '')
     + '<div style="margin-top:8px">'+btn+'</div></div>';
 }
@@ -165,6 +165,16 @@ function compCheckHtml(it){
     + '<div style="margin-top:8px">'+btn+' <a class="btn" href="admin.html#booking-'+it.lead_id+'">Fix on job card ↗</a></div></div>';
 }
 // Far-away photo? Pick another one, or take our own at the venue (2026-12-05, per Shruti)
+
+// Circles on the decorator's photo where the AI found each difference (2026-12-05)
+function ringsHtml(diffs){
+  return (diffs||[]).map((d,i)=>{ const b = d.box; if(!b) return '';
+    const col = d.severity==='high' ? '#E53E3E' : d.severity==='medium' ? '#DD6B20' : '#718096';
+    const cx = b[0]+b[2]/2, cy = b[1]+b[3]/2, w = Math.max(b[2], .06)*1.25, h = Math.max(b[3], .06)*1.25;
+    return '<span style="position:absolute;left:'+((cx-w/2)*100)+'%;top:'+((cy-h/2)*100)+'%;width:'+(w*100)+'%;height:'+(h*100)+'%;border:3px solid '+col+';border-radius:50%;box-shadow:0 0 0 2px #fff8;pointer-events:none"></span>'
+      + '<span style="position:absolute;left:'+((cx-w/2)*100)+'%;top:'+((cy-h/2)*100)+'%;transform:translate(-30%,-30%);background:'+col+';color:#fff;font:700 12px/20px sans-serif;width:20px;height:20px;border-radius:50%;text-align:center;pointer-events:none">'+(i+1)+'</span>';
+  }).join('');
+}
 function pickHtml(it){
   const opts = it.photos.filter(p=>p.url && p.type!=='video');
   const cur = it.photo ? it.photo.slot : '';
@@ -204,7 +214,8 @@ function shrinkImg(file){
 }
 function itemHtml(it, open){
   const mock = it.design[0], real = it.photo && it.photo.url;
-  const fig = (url, cap, none) => '<figure>'+(url ? '<img src="'+esc(url)+'" alt="'+esc(cap)+'" loading="lazy" onclick="zoom(this.src)">' : '<div class="none">'+none+'</div>')+'<figcaption>'+cap+'</figcaption></figure>';
+  const fig = (url, cap, none, rings) => '<figure>'+(url ? (rings ? '<div style="position:relative;line-height:0"><img src="'+esc(url)+'" alt="'+esc(cap)+'" loading="lazy" onclick="zoom(this.src)" style="height:auto;max-height:none">'+rings+'</div>' : '<img src="'+esc(url)+'" alt="'+esc(cap)+'" loading="lazy" onclick="zoom(this.src)">') : '<div class="none">'+none+'</div>')+'<figcaption>'+cap+'</figcaption></figure>';
+  const pc = it.photo_check, ringsOn = pc && real && pc.photo === real && (pc.differences||[]).some(d=>d.box);
   const thumbs = it.photos.map(p=>'<div class="th">'
       + (p.url ? (p.type==='video' ? '<video src="'+esc(p.url)+'" controls preload="none" playsinline></video>' : '<img src="'+esc(p.url)+'" alt="'+esc(p.label)+'" loading="lazy" onclick="zoom(this.src)">') : '<div class="e">waiting</div>')
       + '<div>'+esc(p.label)+'</div>'+(p.url && !it.approved_at ? '<button onclick="retake('+it.lead_id+',\''+esc(p.slot)+'\',this)">Ask re-take</button>' : '')+'</div>').join('');
@@ -215,7 +226,7 @@ function itemHtml(it, open){
       + (it.comp_check && it.comp_check.issues ? '<div style="margin-top:4px"><span class="chip bad">'+it.comp_check.issues+' item(s) missing</span></div>' : '')
       + (it.photo_check && it.photo_check.high ? '<div style="margin-top:4px"><span class="chip bad">'+it.photo_check.high+' big difference(s)</span></div>' : '')+'</div></div>'
     + '<div class="body">'
-      + '<div class="cmp">'+fig(mock,'Our mockup','No decor picture on the job card')+fig(real, it.photo ? esc(it.photo.label)+(it.photo.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+      + '<div class="cmp">'+fig(mock,'Our mockup','No decor picture on the job card')+fig(real, it.photo ? esc(it.photo.label)+(it.photo.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet', ringsOn ? ringsHtml(pc.differences) : '')+'</div>'
       + pickHtml(it)
       + photoCheckHtml(it)
       + compCheckHtml(it)
