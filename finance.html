@@ -32,6 +32,7 @@ thead th{color:var(--mute);font-weight:500;font-size:12px}tr.b td{font-weight:65
 details summary{cursor:pointer}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.grid2{grid-template-columns:1fr}header,main,nav{padding-left:16px;padding-right:16px}}
 #drop{display:none}
+table table td:first-child,table table th:first-child{position:static;background:transparent}
 /* 2026-11-22: + on P&L headings opens the build-up */
 .tg{border:1px solid var(--line);background:var(--card);color:var(--acc);width:20px;height:20px;line-height:16px;padding:0;border-radius:6px;font-weight:700;margin-right:6px;font-size:13px;vertical-align:middle}
 .tg.x{visibility:hidden}
@@ -75,7 +76,7 @@ const lbl=k=>MN[+k.slice(4)-1]+" '"+k.slice(2,4);
 const store={get(k,d){try{const v=localStorage.getItem('wsf_'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('wsf_'+k,JSON.stringify(v))}catch(e){}}};
 let tab=store.get('tab','overview');
 $('#fte').value=store.get('fte',2);
-const TABS=[['overview','Overview'],['pl','P&L'],['ebitda','EBITDA'],['cash','Cash flow'],['events','Events GM%'],['team','Revenue / FTE'],['roi','ROI metrics'],['costs','+ Other costs']];
+const TABS=[['overview','Overview'],['pl','P&L'],['ebitda','EBITDA'],['cash','Cash flow'],['events','Events GM%'],['team','Revenue / FTE'],['roi','ROI metrics'],['payouts','Payouts'],['costs','+ Other costs']];
 $('#tabs').innerHTML=TABS.map(([k,l])=>`<button data-k="${k}">${l}</button>`).join('');
 $('#tabs').onclick=e=>{const k=e.target.dataset.k;if(k){tab=k;store.set('tab',k);render()}};
 $('#fte').oninput=()=>{store.set('fte',+$('#fte').value);render()};
@@ -178,6 +179,30 @@ events(ms){const evs=(DATA?DATA.events:[]).filter(e=>ms.some(m=>m.ym===e.ym)&&!(
 team(ms){const fte=+$('#fte').value||1;return kpis([['FTEs',fte,'set at top'],['Avg revenue / FTE / month',inr(sum(ms,'net')/ms.length/fte)],['Avg GM / FTE / month',inr(sum(ms,'gm')/ms.length/fte)],['Manpower % of net sales',pct(sum(ms,'man')/sum(ms,'net'))]])
  +`<div class="card"><h2>Revenue per full-time employee</h2>${bars(ms,m=>m.net/fte,v=>Math.round(v/1000)+'k')}`+table(ms,[{l:'Net sales',f:m=>m.net},{l:'Revenue per FTE',f:m=>m.net/fte,b:1},{l:'Gross margin per FTE',f:m=>m.gm/fte},{l:'Manpower cost',f:m=>m.man},{l:'Revenue per ₹1 of manpower',f:m=>m.man?m.net/m.man:0,tot:x=>sum(x,'net')/sum(x,'man')}])+'<p class="note" style="margin-top:10px">Team: sales (₹21k + incentives), admin (₹15k), cleaner (₹1.5k, part-time) → default 2 FTE. Change it above if the team changes.</p></div>'}
 };
+
+// ─── Payouts (2026-12-05, per Shruti) ───────────────────────────────────────
+let PAY={ym:null,rows:null,q:'',open:{}};
+function payMonths(){const out=[],d=new Date();d.setDate(1);for(let i=0;i<13;i++){out.push(d.getFullYear()+String(d.getMonth()+1).padStart(2,'0'));d.setMonth(d.getMonth()-1)}return out}
+async function loadPayouts(ym){PAY.ym=ym;PAY.rows=null;render();try{const j=await api('/payouts?month='+ym);if(PAY.ym===ym){PAY.rows=j.rows;render()}}catch(e){if(e.message!=='auth'){PAY.rows=[];PAY.err=e.message;render()}}}
+V.payouts=function(){if(!PAY.ym){loadPayouts(payMonths()[0]);}
+ const sel=`<label style="font-size:13px;color:var(--mute)">Month <select id="payM">${payMonths().map(k=>`<option value="${k}" ${k===PAY.ym?'selected':''}>${lbl(k)}</option>`).join('')}</select></label>
+  <label style="font-size:13px;color:var(--mute)">Search <input id="payQ" type="search" value="${esc(PAY.q)}" placeholder="Name, event, category…" style="width:220px"></label>`;
+ const head=`<div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end;justify-content:space-between"><h2>Payouts</h2><div style="display:flex;gap:10px;flex-wrap:wrap">${sel}</div></div>
+  <p class="note">Everyone paid this month: partner costs on bookings (Partners &amp; Expenses — by bill date, else event date) and costs on + Other costs (salaries, rent… — by the cost's month). Owner investment is left out. Click a name to see what each payment was for.</p>`;
+ if(PAY.rows===null)return `<div class="card">${head}<p class="note">Loading…</p></div>`;
+ if(PAY.err)return `<div class="card">${head}<p class="neg">${esc(PAY.err)}</p></div>`;
+ const q=PAY.q.trim().toLowerCase();
+ const rows=PAY.rows.filter(r=>!q||[r.person,r.event,r.category,CATS[r.category],r.details,r.paid_via,r.lead_id&&('#'+r.lead_id)].some(v=>v&&String(v).toLowerCase().includes(q)));
+ const by={};for(const r of rows){const k=r.person.toLowerCase();(by[k]=by[k]||{name:r.person,rows:[],paid:0,pend:0}).rows.push(r);if(r.paid)by[k].paid+=r.amount;else by[k].pend+=r.amount}
+ const people=Object.values(by).sort((a,b)=>(b.paid+b.pend)-(a.paid+a.pend));
+ const T=people.reduce((a,p)=>({paid:a.paid+p.paid,pend:a.pend+p.pend}),{paid:0,pend:0});
+ const fmtD=d=>d?new Date(d).toLocaleDateString('en-IN',{day:'numeric',month:'short'}):'';
+ const detail=p=>`<tr><td colspan="5" style="background:var(--bg);padding:6px 10px 12px 28px"><table style="font-size:12.5px"><thead><tr><th>For</th><th>Date</th><th>Category</th><th>Details</th><th>Amount</th><th>Payment mode</th></tr></thead><tbody>${p.rows.sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).map(r=>`<tr><td>${r.lead_id?`<a href="admin.html#booking-${r.lead_id}" target="_blank" rel="noopener">#${r.lead_id} ${esc(r.event||'')}</a>${r.event_date?` <span style="color:var(--mute)">(${fmtD(r.event_date)})</span>`:''}`:`<span style="color:var(--mute)">Other cost</span>`}</td><td>${fmtD(r.date)}</td><td>${esc(CATS[r.category]||r.category||'')}</td><td style="text-align:left;white-space:normal">${esc(r.details||'')}</td><td>${inr(r.amount)}</td><td class="${r.paid?'':'est'}">${esc(r.paid_via||'')}</td></tr>`).join('')}</tbody></table></td></tr>`;
+ return kpis([['People paid',people.length,rows.length+' payments'],['Paid',inr(T.paid)],['Pending',inr(T.pend),'',T.pend?'est':''],['Total',inr(T.paid+T.pend)]])
+ +`<div class="card">${head}<table><thead><tr><th>Person</th><th>Payments</th><th>Paid</th><th>Pending</th><th>Total</th></tr></thead><tbody>${people.map(p=>{const k=p.name.toLowerCase();return `<tr data-pay-open="${esc(k)}" style="cursor:pointer"><td><span style="display:inline-block;width:14px;color:var(--mute)">${PAY.open[k]?'▾':'▸'}</span>${esc(p.name)}</td><td>${p.rows.length}</td><td>${inr(p.paid)}</td><td class="${p.pend?'est':''}">${inr(p.pend)}</td><td><b>${inr(p.paid+p.pend)}</b></td></tr>${PAY.open[k]?detail(p):''}`}).join('')||'<tr><td colspan="5" class="note">No payouts '+(q?'match this search':'this month')+'.</td></tr>'}</tbody>${people.length>1?`<tfoot><tr class="b"><td>Total</td><td>${rows.length}</td><td>${inr(T.paid)}</td><td>${inr(T.pend)}</td><td>${inr(T.paid+T.pend)}</td></tr></tfoot>`:''}</table></div>`};
+document.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('[data-pay-open]');if(tr&&!e.target.closest('a')){const k=tr.dataset.payOpen;PAY.open[k]=!PAY.open[k];render()}});
+document.addEventListener('change',e=>{if(e.target.id==='payM'){PAY.open={};loadPayouts(e.target.value)}});
+document.addEventListener('input',e=>{if(e.target.id==='payQ'){PAY.q=e.target.value;const pos=e.target.selectionStart;render();const el=$('#payQ');if(el){el.focus();el.setSelectionRange(pos,pos)}}});
 V.roi=function(ms){const rm=store.get('roiM','all'),rs=store.get('roiS','all');
  const yms=ms.map(m=>m.ym);const pick=rm==='all'?yms:[rm];
  const bks=BOOK.filter(b=>pick.includes(b.ym));
@@ -243,6 +268,7 @@ document.addEventListener('click',async e=>{const t=e.target;
 function channelTable(ms){const chs=[...new Set(ms.flatMap(m=>Object.keys(m.ch)))].sort((a,b)=>sum(ms,m=>m.ch[b]||0)-sum(ms,m=>m.ch[a]||0));
  return table(ms,chs.map(c=>({l:c,f:m=>m.ch[c]||0})).concat([{l:'Total',f:m=>m.net,b:1}]))}
 function render(){document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===tab));
+ if(tab==='payouts'){$('#app').innerHTML=V.payouts();return}
  if(!DATA&&tab!=='costs'&&!COSTS.length&&!BOOK.length){$('#app').innerHTML='<div class="card">No data yet. Revenue comes from confirmed bookings (Oct 2026 on) and costs from Partners &amp; Expenses plus the <b>+ Other costs</b> tab.</div>';return}
  if(tab==='costs'){$('#app').innerHTML=V.costs();return}
  const ms=months();$('#app').innerHTML=ms.length?V[tab](ms):'<div class="card">No data for this period.</div>'}

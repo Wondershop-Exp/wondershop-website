@@ -227,6 +227,49 @@ async def finance_lead_sources(x_admin_password: Optional[str] = Header(None)):
     return {"sources": list(LEAD_SOURCES) + ["Brand / general"]}
 
 
+@router.get("/finance/payouts")
+async def finance_payouts(month: Optional[str] = None, x_admin_password: Optional[str] = Header(None)):
+    """Every payout line for a month (2026-12-05, per Shruti): partner costs on
+    bookings (Partners & Expenses - month = bill date, else event date) and
+    costs on + Other costs (salaries, rent... - month = the cost's month).
+    Owner investment is money IN, so it is left out. ?month=YYYYMM (default:
+    this month)."""
+    _admin_only(x_admin_password)
+    from datetime import datetime, timedelta, timezone
+    ym = (month or datetime.now(timezone(timedelta(hours=5, minutes=30))).strftime("%Y%m")).replace("-", "")[:6]
+    if not re.fullmatch(r"20\d{2}(0[1-9]|1[0-2])", ym):
+        raise HTTPException(status_code=400, detail="month must be YYYYMM")
+    start = date(int(ym[:4]), int(ym[4:]), 1)
+    end = date(start.year + (start.month == 12), start.month % 12 + 1, 1)
+    out = []
+    ev = await database.fetch_all(
+        """SELECT t.id, t.lead_id, t.person_name, t.role, t.assigned_to, t.amount, t.paid, t.paid_via,
+                  t.bill_date, l.event_date, l.child_names, l.parent_name, l.status
+           FROM event_team t JOIN leads l ON l.lead_id = t.lead_id
+           WHERE COALESCE(t.amount, 0) <> 0 AND COALESCE(l.status, '') <> 'Cancelled'
+             AND COALESCE(t.bill_date, l.event_date) >= :s AND COALESCE(t.bill_date, l.event_date) < :e""",
+        values={"s": start, "e": end})
+    for r in ev:
+        pv = r["paid_via"] or ("Paid" if r["paid"] else "Pending")
+        out.append({"source": "event", "person": (r["person_name"] or "").strip() or "(no name)",
+                    "lead_id": r["lead_id"], "event": (r["child_names"] or r["parent_name"] or "").strip(),
+                    "event_date": r["event_date"].isoformat() if r["event_date"] else None,
+                    "date": (r["bill_date"] or r["event_date"]).isoformat() if (r["bill_date"] or r["event_date"]) else None,
+                    "category": r["role"], "details": r["assigned_to"], "amount": float(r["amount"] or 0),
+                    "paid_via": pv, "paid": pv != "Pending"})
+    oc = await database.fetch_all(
+        """SELECT id, ym, spent_on, category, partner, description, amount, paid,
+                  COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via
+           FROM finance_costs WHERE ym = :ym AND category <> 'owner'""", values={"ym": ym})
+    for r in map(dict, oc):
+        out.append({"source": "cost", "person": (r["partner"] or "").strip() or "(no partner)",
+                    "lead_id": None, "event": None, "event_date": None,
+                    "date": r["spent_on"].isoformat() if r.get("spent_on") else None,
+                    "category": r["category"], "details": r["description"], "amount": float(r["amount"] or 0),
+                    "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending"})
+    return {"month": ym, "rows": out}
+
+
 class PaidIn(BaseModel):
     paid_via: str
 
