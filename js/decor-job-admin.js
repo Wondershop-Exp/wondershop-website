@@ -196,6 +196,7 @@ function djDraw(){
     + '<table class="team-tbl dj-tbl" id="djReturns"><tbody>'+rets+'</tbody></table>'
     + '<div class="fb-btns" style="margin-top:6px"><button class="fb-btn gh" onclick="djAddRow(\'returns\')">+ Add item</button></div>'
 
+    + cmpBlock(a, d, photos, done, hidden)
     + '<div class="dj-h">8. Completion photos &amp; videos <small>'+(card ? nDone+' of '+nBoxes+' in' : 'each box is a photo or video the decorator sends (videos up to 30 seconds)')+'</small></div>'
     + '<div class="dj-phs" id="djPhotos">'+boxes+'</div>'
     + '<div class="fb-btns" style="margin-top:8px"><button class="fb-btn gh" onclick="djAddRow(\'photos\')">+ Add photo box</button><button class="fb-btn gh" onclick="djAddRow(\'videos\')">+ Add video box</button>'
@@ -313,6 +314,39 @@ window.djAddRow = function(kind){
   djDraw();
 };
 window.djRemoveRow = function(kind, i){ readForm(); DJ_DATA[kind].splice(i,1); djDraw(); };
+
+// Side by side: our decor picture vs the decorator's full decor photo, with the
+// AI's differences (2026-12-05, per Shruti — "on the decorator job card").
+function cmpBlock(a, d, photos, done, hidden){
+  const mock = (a.pictures||[]).find(p=>p.kind!=='venue' && !hidden.has(p.url)) || (photos.find(p=>p.kind==='ref')||null);
+  const box = (d.photos||[]).find(p=>p.type!=='video' && done[p.slot] && done[p.slot].type!=='video');
+  const real = box ? done[box.slot] : null;
+  if(!mock && !real) return '';
+  const fig = (url, cap, none) => '<figure style="margin:0;flex:1;min-width:0;background:var(--li3,#F5F0FF);border-radius:10px;overflow:hidden">'
+    + (url ? '<a href="'+v(url)+'" target="_blank"><img src="'+v(url)+'" alt="'+v(cap)+'" style="width:100%;height:280px;object-fit:contain;display:block;background:#f3f0f8"></a>'
+           : '<div style="height:280px;display:flex;align-items:center;justify-content:center;color:var(--gy);font-size:13px">'+none+'</div>')
+    + '<figcaption style="font-size:12px;font-weight:700;padding:5px 8px;color:#7B5DAE">'+cap+'</figcaption></figure>';
+  const c = DJ.photo_check, stale = c && real && c.photo !== real.url;
+  const diffs = (c && c.differences) || [], bad = diffs.some(x=>x.severity!=='low');
+  const ai = !c ? '' : '<div style="border:1px solid '+(bad?'#F5C2C2':'#C6E9D2')+';background:'+(bad?'#FFF6F6':'#F3FBF6')+';border-radius:10px;padding:8px 12px;margin-top:8px;font-size:13px">'
+    + '<b>🤖 '+(c.match!=null ? c.match+'% match' : 'AI compare')+'</b> <small style="color:var(--gy)">'+v(c.at||'')+(stale?' · new photo since — re-check':'')+'</small>'
+    + (c.summary ? '<div style="color:var(--gy)">'+v(c.summary)+'</div>' : '')
+    + (diffs.length ? '<ul style="margin:4px 0 0;padding-left:18px">'+diffs.map(x=>'<li><b style="color:'+(x.severity==='high'?'#C53030':x.severity==='medium'?'#B7791F':'var(--gy)')+'">'+v((x.severity||'').toUpperCase())+'</b> '+v(x.what)+'</li>').join('')+'</ul>' : '<div style="color:#2F855A">No differences found.</div>')
+    + '</div>';
+  return '<div class="dj-h">Decor picture vs decorator\'s photo</div>'
+    + '<div style="display:flex;gap:8px">'+fig(mock && mock.url, 'Our decor picture', 'No decor picture')+fig(real && real.url, real ? v(box.label)+' (decorator)' : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+    + ai
+    + (real && mock ? '<div class="fb-btns" style="margin-top:6px"><button class="fb-btn gh" onclick="djPhotoCheck(this)">🤖 '+(c?'Re-check differences':'AI: find differences')+'</button></div>' : '');
+}
+window.djPhotoCheck = async function(btn){
+  btn.disabled = true; const t = btn.textContent; btn.textContent = '🤖 Comparing… (20–40 s)';
+  try{
+    const res = await apiCall('/api/admin/decor-job/'+DJ_LEAD+'/check-photo', {method:'POST', body:'{}'});
+    DJ.photo_check = res; readForm(); djDraw();
+    showToast(res.high ? '⚠ '+res.high+' big difference(s)' : '✓ Compared');
+  }catch(e){ if(e.message!=='unauthorized') showToast('Compare failed: '+e.message); }
+  finally{ btn.disabled = false; btn.textContent = t; }
+};
 
 // AI components check (2026-12-05, per Shruti — Netra's bunting was missed):
 // reads the decor picture + the quote, flags elements not on the card or
