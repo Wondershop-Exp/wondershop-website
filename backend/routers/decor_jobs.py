@@ -552,6 +552,7 @@ def clean_data(raw: dict) -> dict:
         "returns": rets, "photos": photos,
         "hide_pics": [_s(x, 500) for x in (r.get("hide_pics") or [])[:10] if _s(x, 500)],
         # Volunteers block (2026-12-02): reporting time + team lead for the volunteer WhatsApp
+        "compare_pick": _s(r.get("compare_pick"), 40),   # photo used for the mockup compare (2026-12-05)
         "vol_report": _s(r.get("vol_report"), 20), "vol_lead": _s(r.get("vol_lead"), 60),
         "vol_lead_phone": _s(r.get("vol_lead_phone"), 20), "vol_duty": _s(r.get("vol_duty"), 60),
         # Venue photos / floor plans ticked for the decorator (None = never picked)
@@ -746,6 +747,8 @@ async def _store_photo(card: dict, kind: str, slot: str, raw: bytes, source: str
     mime = _sniff(raw)
     if kind == "done":
         want = _box_type(box)
+    elif kind == "cmp":
+        want = "photo"
     elif kind == "place" and slot != "floor-plan":   # place-of-decor: photo or video
         want = "video" if (mime or "").startswith("video/") else "photo"
     else:
@@ -808,7 +811,8 @@ def _maybe_photo_check(card: dict, slot: str) -> None:
     """The full-decor photo (first photo box) just came in: AI compares it with
     our decor picture and emails Shruti any differences (2026-12-05)."""
     boxes = [b.get("slot") for b in (card["data"] or {}).get("photos") or [] if _box_type(b) != "video"]
-    if slot == "full-decor" or (boxes and slot == boxes[0]):
+    pick = ((card["data"] or {}).get("compare_pick") or "").strip()
+    if slot == pick or (not pick and (slot == "full-decor" or (boxes and slot == boxes[0]))):
         try:
             from routers.decor_checks import kick_photo_check
             kick_photo_check(card["lead_id"])
@@ -888,8 +892,20 @@ async def admin_upload(lead_id: int, slot: str, image: UploadFile = File(...), k
     card = await _card_by_lead(lead_id)
     if not card:
         raise HTTPException(status_code=400, detail="Save the job card first.")
-    kind = kind if kind in ("ref", "place") else "done"
+    kind = kind if kind in ("ref", "place", "cmp") else "done"
     slot = re.sub(r"[^a-z0-9-]", "", slot.lower())[:40]
+    if kind == "cmp":   # our own photo at the venue, for the mockup compare (2026-12-05)
+        slot = "compare"
+        await _store_photo(card, "cmp", slot, await image.read(), "team", uploaded_by)
+        data = dict(card["data"] or {}, compare_pick="team")
+        await database.execute("UPDATE decor_job_cards SET data = CAST(:d AS JSONB) WHERE id = :id",
+                               values={"d": json.dumps(data), "id": card["id"]})
+        try:
+            from routers.decor_checks import kick_photo_check
+            kick_photo_check(lead_id)
+        except Exception:
+            logger.exception("Couldn't start the decor photo check")
+        return await _admin_payload(lead_id, x_admin_password)
     if kind == "place":
         if slot not in ("place-1", "place-2", "place-3", "floor-plan"):
             raise HTTPException(status_code=400, detail="Up to 3 place photos / videos and 1 floor plan.")
@@ -914,10 +930,34 @@ async def admin_remove_photo(lead_id: int, slot: str, body: RemoveIn, x_admin_pa
         raise HTTPException(status_code=404, detail="No job card yet.")
     await database.execute(
         "DELETE FROM decor_job_photos WHERE card_id = :c AND kind = :k AND slot = :s",
-        values={"c": card["id"], "k": body.kind if body.kind in ("ref", "place") else "done", "s": slot})
-    if body.kind not in ("ref", "place") and card.get("approved_at"):
+        values={"c": card["id"], "k": body.kind if body.kind in ("ref", "place", "cmp") else "done", "s": slot})
+    if body.kind not in ("ref", "place", "cmp") and card.get("approved_at"):
         await database.execute("UPDATE decor_job_cards SET approved_at = NULL, approved_by = NULL WHERE id = :id",
                                values={"id": card["id"]})
+    return await _admin_payload(lead_id, x_admin_password)
+
+
+class PickIn(BaseModel):
+    slot: str = ""
+
+
+@router.post("/admin/decor-job/{lead_id}/compare-pick")
+async def admin_compare_pick(lead_id: int, body: PickIn, x_admin_password: Optional[str] = Header(None)):
+    """Which photo to compare with the mockup: a decorator photo box, 'team'
+    (our own upload) or '' (automatic: the full decor photo). Re-runs the AI."""
+    _require_admin(x_admin_password)
+    card = await _card_by_lead(lead_id)
+    if not card:
+        raise HTTPException(status_code=404, detail="No job card yet.")
+    slot = re.sub(r"[^a-z0-9-]", "", (body.slot or "").lower())[:40]
+    data = dict(card["data"] or {}, compare_pick=slot)
+    await database.execute("UPDATE decor_job_cards SET data = CAST(:d AS JSONB) WHERE id = :id",
+                           values={"d": json.dumps(data), "id": card["id"]})
+    try:
+        from routers.decor_checks import kick_photo_check
+        kick_photo_check(lead_id)
+    except Exception:
+        logger.exception("Couldn't start the decor photo check")
     return await _admin_payload(lead_id, x_admin_password)
 
 

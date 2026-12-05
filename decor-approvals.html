@@ -164,6 +164,44 @@ function compCheckHtml(it){
     + els.filter(e=>e.status==='ok').map(e=>'<li style="color:var(--gy)">✓ '+esc(e.name)+(e.component?' → '+esc(e.component):'')+'</li>').join('')+'</ul>'
     + '<div style="margin-top:8px">'+btn+' <a class="btn" href="admin.html#booking-'+it.lead_id+'">Fix on job card ↗</a></div></div>';
 }
+// Far-away photo? Pick another one, or take our own at the venue (2026-12-05, per Shruti)
+function pickHtml(it){
+  const opts = it.photos.filter(p=>p.url && p.type!=='video');
+  const cur = it.photo ? it.photo.slot : '';
+  return '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:8px;font-size:14px">'
+    + '<span style="color:var(--gy)">Compare with</span>'
+    + '<select onchange="pickCmp('+it.lead_id+',this.value,this)" style="padding:8px 10px;border:1px solid var(--li2);border-radius:10px;font:inherit;max-width:100%">'
+      + opts.map(p=>'<option value="'+esc(p.slot)+'"'+(p.slot===cur?' selected':'')+'>'+esc(p.label)+' (decorator)</option>').join('')
+      + (it.team_photo ? '<option value="team"'+(cur==='team'?' selected':'')+'>Our photo at the venue</option>' : '')
+      + (opts.length||it.team_photo ? '' : '<option>No photos yet</option>')
+    + '</select>'
+    + '<label class="btn" style="padding:8px 12px">📷 Take / upload our photo<input type="file" accept="image/*" capture="environment" hidden onchange="upCmp('+it.lead_id+',this)"></label></div>';
+}
+function pickCmp(id, slot, el){ el.disabled = true;
+  apiCall('/api/admin/decor-job/'+id+'/compare-pick', {method:'POST', body: JSON.stringify({slot})})
+    .then(()=>{ toast('✓ Comparing with this photo — AI result in ~30 s'); setTimeout(load, 35000); return load(); })
+    .catch(e=>{ if(e.message!=='unauthorized') toast(e.message); }).finally(()=>{ el.disabled = false; }); }
+async function upCmp(id, input){
+  const f = input.files && input.files[0]; if(!f) return;
+  toast('Uploading…');
+  try{
+    const fd = new FormData(); fd.append('image', await shrinkImg(f), 'compare.jpg'); fd.append('kind', 'cmp'); fd.append('uploaded_by', getName());
+    const r = await fetch(API+'/api/admin/decor-job/'+id+'/photo/compare', {method:'POST', headers:{'X-Admin-Password':getPw()}, body: fd});
+    if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Upload failed'); }
+    toast('✓ Uploaded — AI result in ~30 s'); await load(); setTimeout(load, 35000);
+  }catch(e){ toast(e.message); }
+  finally{ input.value = ''; }
+}
+function shrinkImg(file){
+  return new Promise(res=>{
+    try{ const u = URL.createObjectURL(file), img = new Image();
+      img.onload = ()=>{ const k = Math.min(1, 1800/Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width*k); c.height = Math.round(img.height*k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(u); c.toBlob(b=>res(b||file), 'image/jpeg', 0.85); };
+      img.onerror = ()=>res(file); img.src = u;
+    }catch(e){ res(file); }
+  });
+}
 function itemHtml(it, open){
   const mock = it.design[0], real = it.photo && it.photo.url;
   const fig = (url, cap, none) => '<figure>'+(url ? '<img src="'+esc(url)+'" alt="'+esc(cap)+'" loading="lazy" onclick="zoom(this.src)">' : '<div class="none">'+none+'</div>')+'<figcaption>'+cap+'</figcaption></figure>';
@@ -177,7 +215,8 @@ function itemHtml(it, open){
       + (it.comp_check && it.comp_check.issues ? '<div style="margin-top:4px"><span class="chip bad">'+it.comp_check.issues+' item(s) missing</span></div>' : '')
       + (it.photo_check && it.photo_check.high ? '<div style="margin-top:4px"><span class="chip bad">'+it.photo_check.high+' big difference(s)</span></div>' : '')+'</div></div>'
     + '<div class="body">'
-      + '<div class="cmp">'+fig(mock,'Our mockup','No decor picture on the job card')+fig(real, it.photo ? esc(it.photo.label)+' (decorator)' : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+      + '<div class="cmp">'+fig(mock,'Our mockup','No decor picture on the job card')+fig(real, it.photo ? esc(it.photo.label)+(it.photo.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+      + pickHtml(it)
       + photoCheckHtml(it)
       + compCheckHtml(it)
       + (it.photos.length ? '<div class="thumbs">'+thumbs+'</div>' : '')

@@ -319,8 +319,12 @@ window.djRemoveRow = function(kind, i){ readForm(); DJ_DATA[kind].splice(i,1); d
 // AI's differences (2026-12-05, per Shruti — "on the decorator job card").
 function cmpBlock(a, d, photos, done, hidden){
   const mock = (a.pictures||[]).find(p=>p.kind!=='venue' && !hidden.has(p.url)) || (photos.find(p=>p.kind==='ref')||null);
-  const box = (d.photos||[]).find(p=>p.type!=='video' && done[p.slot] && done[p.slot].type!=='video');
-  const real = box ? done[box.slot] : null;
+  const opts = (d.photos||[]).filter(p=>p.type!=='video' && done[p.slot] && done[p.slot].type!=='video');
+  const team = photos.find(p=>p.kind==='cmp');
+  const pick = d.compare_pick || '';
+  let box = opts.find(p=>p.slot===pick) || opts.find(p=>p.slot==='full-decor') || opts[0];
+  let real = box ? done[box.slot] : null;
+  if(pick==='team' && team){ box = {label:'Our photo at the venue', slot:'team'}; real = team; }
   if(!mock && !real) return '';
   const fig = (url, cap, none) => '<figure style="margin:0;flex:1;min-width:0;background:var(--li3,#F5F0FF);border-radius:10px;overflow:hidden">'
     + (url ? '<a href="'+v(url)+'" target="_blank"><img src="'+v(url)+'" alt="'+v(cap)+'" style="width:100%;height:280px;object-fit:contain;display:block;background:#f3f0f8"></a>'
@@ -334,10 +338,25 @@ function cmpBlock(a, d, photos, done, hidden){
     + (diffs.length ? '<ul style="margin:4px 0 0;padding-left:18px">'+diffs.map(x=>'<li><b style="color:'+(x.severity==='high'?'#C53030':x.severity==='medium'?'#B7791F':'var(--gy)')+'">'+v((x.severity||'').toUpperCase())+'</b> '+v(x.what)+'</li>').join('')+'</ul>' : '<div style="color:#2F855A">No differences found.</div>')
     + '</div>';
   return '<div class="dj-h">Decor picture vs decorator\'s photo</div>'
-    + '<div style="display:flex;gap:8px">'+fig(mock && mock.url, 'Our decor picture', 'No decor picture')+fig(real && real.url, real ? v(box.label)+' (decorator)' : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+    + '<div style="display:flex;gap:8px">'+fig(mock && mock.url, 'Our decor picture', 'No decor picture')+fig(real && real.url, real ? v(box.label)+(box.slot==='team'?'':' (decorator)') : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+    // Far-away photo? pick another, or take our own at the venue (2026-12-05)
+    + '<div class="fb-btns" style="margin-top:6px;align-items:center"><span class="dj-muted">Compare with</span>'
+      + '<select onchange="djPick(this.value,this)" style="width:auto">'
+        + opts.map(p=>'<option value="'+v(p.slot)+'"'+(box&&p.slot===box.slot?' selected':'')+'>'+v(p.label)+' (decorator)</option>').join('')
+        + (team ? '<option value="team"'+(box&&box.slot==='team'?' selected':'')+'>Our photo at the venue</option>' : '')
+        + (opts.length||team ? '' : '<option>No photos yet</option>')
+      + '</select>'
+      + '<label class="fb-btn gh">📷 Take / upload our photo<input type="file" accept="image/*" capture="environment" hidden onchange="djUpload(\'compare\',\'cmp\',this)"></label></div>'
     + ai
     + (real && mock ? '<div class="fb-btns" style="margin-top:6px"><button class="fb-btn gh" onclick="djPhotoCheck(this)">🤖 '+(c?'Re-check differences':'AI: find differences')+'</button></div>' : '');
 }
+window.djPick = async function(slot, el){
+  el.disabled = true;
+  try{ DJ = await apiCall('/api/admin/decor-job/'+DJ_LEAD+'/compare-pick', {method:'POST', body: JSON.stringify({slot})});
+       DJ_DATA.compare_pick = slot; djDraw(); showToast('✓ Comparing with this photo — re-open in ~30 s for the AI result'); }
+  catch(e){ if(e.message!=='unauthorized') showToast(e.message); }
+  finally{ el.disabled = false; }
+};
 window.djPhotoCheck = async function(btn){
   btn.disabled = true; const t = btn.textContent; btn.textContent = '🤖 Comparing… (20–40 s)';
   try{
@@ -500,6 +519,7 @@ window.djUpload = async function(slot, kind, input){
     const body = await res.json().catch(()=>({}));
     if(!res.ok) throw new Error(body.detail || ('Upload failed ('+res.status+')'));
     keepForm(body);
+    if(kind==='cmp'){ DJ_DATA.compare_pick = 'team'; djDraw(); showToast('✓ Photo added — AI compare result in ~30 s'); return; }
     showToast('✓ Photo added');
   }catch(e){ showToast(e.message); }
 };

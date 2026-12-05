@@ -151,11 +151,16 @@ def design_pictures(card: dict, photos: List[dict]) -> List[dict]:
 def done_photo(card: dict, photos: List[dict]) -> Optional[dict]:
     """The decorator's full-decor photo (first photo box), else any photo they sent."""
     from routers.decor_jobs import _img_url
+    pick = ((card["data"] or {}).get("compare_pick") or "").strip()
+    team = next((p for p in photos if p["kind"] == "cmp"), None)
+    if pick == "team" and team:   # our own photo at the venue (2026-12-05)
+        return {"url": _img_url(team["token"]), "slot": "team", "label": "Our photo at the venue",
+                "uploaded_at": team.get("uploaded_at")}
     done = [p for p in photos if p["kind"] == "done" and str(p.get("image_type") or "").startswith("image/")]
     if not done:
         return None
     order = [b.get("slot") for b in (card["data"] or {}).get("photos") or []]
-    full = next((p for p in done if p["slot"] == "full-decor"), None) or \
+    full = next((p for p in done if p["slot"] == pick), None) or next((p for p in done if p["slot"] == "full-decor"), None) or \
         sorted(done, key=lambda p: order.index(p["slot"]) if p["slot"] in order else 99)[0]
     label = next((b.get("label") for b in (card["data"] or {}).get("photos") or [] if b.get("slot") == full["slot"]), "Decor photo")
     return {"url": _img_url(full["token"]), "slot": full["slot"], "label": label,
@@ -425,6 +430,8 @@ async def approvals(days_back: int = 4, days_ahead: int = 7, x_admin_password: O
             "n_done": len([b for b in boxes if b.get("slot") in done_slots]), "n_boxes": len(boxes),
             "comp_check": _j(r.get("comp_check"), None), "photo_check": _j(r.get("photo_check"), None),
             "photo_check_stale": bool(real and (_j(r.get("photo_check"), {}) or {}).get("photo") != real["url"]),
+            "compare_pick": (card["data"] or {}).get("compare_pick") or "",
+            "team_photo": next((_img_url(p["token"]) for p in photos if p["kind"] == "cmp"), None),
             "components": [{"label": c.get("label"), "by": c.get("by") or "", "qty": c.get("qty") or ""}
                            for c in (card["data"] or {}).get("components") or [] if c.get("on")],
         })
