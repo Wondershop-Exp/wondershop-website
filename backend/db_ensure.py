@@ -70,6 +70,7 @@ SAFE_MIGRATIONS = [
     "092_bank_branch.sql",   # 2026-11-27 bank branch name on partners
     "093_slack_meeting_posts.sql",   # 2026-11-29 Slack meeting bot (Google Calendar invites)
     "094_sample_cost_to_other.sql",   # 2026-11-30 Sample costs -> Other
+    "095_packup_strict.sql",   # 2026-12-05 strict packup checkbox (restaurants)
 ]
 
 
