@@ -187,6 +187,7 @@ async def _auto_from_booking(lead_id: int, pw: Optional[str]) -> dict:
         "event_time": val("event_time"),
         "handover": val("venue_handover_time"),
         "packup": val("packup_time"),
+        "packup_strict": val("packup_strict").strip().lower() in ("yes", "true", "1"),
         "venue": venue,
         "maps": val("venue_maps_link"),
         "area": area_of(venue, val("city")),
@@ -633,7 +634,7 @@ def view_of(card: dict, photos: List[dict]) -> dict:
         "area": a.get("area") or "", "package": a.get("package") or "Decor",
         "age": age or "", "theme": a.get("theme") or "", "colours": dt.get("colours") or "",
         "times": {"handover": fmt_time(a.get("handover")), "ready": fmt_time(dt.get("ready_by") or a.get("event_time")),
-                  "packup": fmt_time(a.get("packup"))},
+                  "packup": fmt_time(a.get("packup")), "packup_strict": bool(a.get("packup_strict"))},
         "venue": a.get("venue") or "", "floor": dt.get("floor") or "", "venue_notes": dt.get("venue_notes") or "",
         "maps": a.get("maps") or "",
         "pictures": pics, "venue_photos": venue_pics, "floor_plans": floor_plans,
@@ -665,7 +666,9 @@ def message_of(v: dict, link: str) -> str:
     if t["ready"]:
         L.append(f"*Ready by: {t['ready']}*")
     if t["packup"]:
-        L.append(f"Packup: {t['packup']}")
+        # strict packup (2026-12-05, per Shruti) — bold + warning
+        L.append(f"*⚠️ Packup: {t['packup']} — STRICT, venue must be cleared by then*" if t.get("packup_strict")
+                 else f"Packup: {t['packup']}")
     L.append("")
     venue = ", ".join(x for x in [v["venue"], v["floor"]] if x)
     if venue:
@@ -793,7 +796,7 @@ async def _admin_payload(lead_id: int, pw: Optional[str]) -> dict:
         "partner_row": partner,
         # booking changed since the card was saved -> the link still shows the old details
         "stale": any(str(live.get(k) or "") != str(card["auto"].get(k) or "")
-                     for k in ("event_date", "event_time", "handover", "packup", "venue", "maps", "age",
+                     for k in ("event_date", "event_time", "handover", "packup", "packup_strict", "venue", "maps", "age",
                                "theme", "package", "area"))
                  or [p.get("url") for p in live.get("pictures") or []] != [p.get("url") for p in card["auto"].get("pictures") or []],
     }

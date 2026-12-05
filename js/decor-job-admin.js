@@ -134,7 +134,7 @@ function djDraw(){
     + '<div class="dj-h">1. From the booking <small>change these on the booking above, then save here</small></div>'
     + '<div class="dj-auto">'
       + [['Date', a.event_date], ['Age', a.age], ['Theme', a.theme], ['Package', (a.package||'') + (a.decor_name && a.decor_name!==a.package ? ' ('+a.decor_name+')' : '')],
-         ['Party starts', a.event_time], ['Venue handover', a.handover], ['Venue packup', a.packup],
+         ['Party starts', a.event_time], ['Venue handover', a.handover], ['Venue packup', a.packup ? a.packup + (a.packup_strict ? ' · STRICT' : '') : a.packup],
          ['Venue', a.venue], ['Maps link', a.maps]]
         .map(([k,x])=>'<div><span>'+k+'</span><b>'+(!x ? '<em>missing</em>' : (k==='Maps link' ? '<a href="'+v(x)+'" target="_blank">open ↗</a>' : esc(x)))+'</b></div>').join('')
     + '</div>'

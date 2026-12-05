@@ -7044,6 +7044,17 @@ function fieldRowHtml(f, isCustEvent, locked){
   }else if(f.field_key==='venue_handover_time' || f.field_key==='packup_time'){
     // 2026-10-05, per Shruti — from the sales panel; editable here too.
     ccCell = timeSelect12(rid+'_cc', f.customer_choice||'');
+    // Restaurants: packup time is mandatory (2026-12-05, per Shruti).
+    if(f.field_key==='packup_time' && !f.customer_choice){
+      const lt = _billField('location_type'); const ltv = lt ? (lt.assigned_value || lt.customer_choice || '') : '';
+      if(/restaurant/i.test(ltv)) ccCell += '<div style="color:#C53030;font-size:12px;font-weight:600;margin-top:4px">Required — restaurant venue</div>';
+    }
+  }else if(f.field_key==='packup_strict'){
+    // Strict packup checkbox (2026-12-05, per Shruti) — saves on tick.
+    const on = /^(yes|true|1)$/i.test(String(f.customer_choice||''));
+    ccCell = '<input type="hidden" id="'+rid+'_cc" value="'+(on?'Yes':'')+'">'
+      + '<label style="display:flex;gap:8px;align-items:center;cursor:pointer;font-size:13px"><input type="checkbox" '+(on?'checked':'')+(locked?' disabled':'')
+      + ' onchange="document.getElementById(\''+rid+'_cc\').value=this.checked?\'Yes\':\'\';saveField(\'packup_strict\')"> Venue must be cleared by the packup time</label>';
   }else if(f.field_key==='event_payment_confirmed_amount'){
     // 2026-09-11, per Shruti — event-completion payment confirmation. Value
     // lands in Customer's Choice like every other admin-only field here
@@ -7102,7 +7113,7 @@ function fieldRowHtml(f, isCustEvent, locked){
     // — readonly (not disabled) so onPincodeInput() can still set .value
     // programmatically and Save still picks it up.
     avCell = '<input type="text" id="'+rid+'_av" value="'+esc(avValue)+'" placeholder="'+esc(avPlaceholder||'Auto-fills from pincode')+'" readonly style="background:var(--lgy);cursor:not-allowed">';
-  }else if(['bill_discount_type','bill_discount_pct','bill_discount_value','bill_advance','event_photos_link','terms_conditions','event_schedule_text','venue_handover_time','packup_time','activities_notes','svc_cake_price','bill_quote_adjustment'].includes(f.field_key)){
+  }else if(['bill_discount_type','bill_discount_pct','bill_discount_value','bill_advance','event_photos_link','terms_conditions','event_schedule_text','venue_handover_time','packup_time','packup_strict','activities_notes','svc_cake_price','bill_quote_adjustment'].includes(f.field_key)){
     avCell = noAssignedCell(rid);
   }else{
     avCell = '<input type="text" id="'+rid+'_av" value="'+esc(avValue)+'" placeholder="'+esc(avPlaceholder)+'">';

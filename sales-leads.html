@@ -2201,7 +2201,10 @@ function sectionClientDetails(){
     +   (/^https?:\/\//i.test(d.venue_maps_link||'') ? ' <a href="'+esc(d.venue_maps_link)+'" target="_blank" rel="noopener" style="font-weight:600;text-transform:none;letter-spacing:0;margin-left:6px">Open in Maps</a>' : '')
     +   '</label><input type="url" id="f_venue_maps_link" value="'+esc(d.venue_maps_link||'')+'" placeholder="Paste the Google Maps link" onblur="saveField(\'venue_maps_link\', this.value.trim(), this.type)"></div>'
     + '<div class="fld" style="margin-top:10px"><label>Venue list</label><div id="venMaster"></div></div>'
-    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time') + '</div>'
+    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time <span id="packupReq" style="color:#C53030;text-transform:none;letter-spacing:0'+(/restaurant/i.test(d.venue_type||'')?'':';display:none')+'">* required for restaurants</span>') + '</div>'
+    // 2026-12-05, per Shruti — strict packup (restaurants), highlighted on the
+    // ops sheet, decorator page/message and the T-1 email.
+    + '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer"><input type="checkbox" '+(d.packup_strict==='Yes'?'checked':'')+' onchange="saveField(\'packup_strict\', this.checked?\'Yes\':\'\')"> Packup time is strict (venue must be cleared by then)</label>'
     + '</div>';
 }
 // Theme: an "assisted" input — types and filters against Build-a-Birthday's
@@ -2223,7 +2226,7 @@ function themeField(){
 function venueTypeField(){
   const d = DATA;
   const opts = '<option value="">— select —</option>' + (CATALOGUE.venue_types||[]).map(o=>'<option value="'+esc(o.value)+'" '+(o.value===d.venue_type?'selected':'')+'>'+esc(o.label)+'</option>').join('');
-  return '<div class="fld"><label>Venue Type</label><select onchange="saveField(\'venue_type\', this.value)">'+opts+'</select></div>';
+  return '<div class="fld"><label>Venue Type</label><select onchange="saveField(\'venue_type\', this.value);var r=document.getElementById(\'packupReq\');if(r)r.style.display=/restaurant/i.test(this.value)?\'\':\'none\'">'+opts+'</select></div>';
 }
 
 // ── 2. Event Requirements ───────────────────────────────────────────────

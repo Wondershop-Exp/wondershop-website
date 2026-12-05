@@ -113,12 +113,18 @@ async def build_and_send(lead_id: int) -> dict:
     gap_html = ("<div style='background:#FDECEC;border-radius:10px;padding:10px 12px;margin:14px 0;color:#8A1C1C'>"
                 "<b>⚠ Booked but nobody assigned yet — sort these today:</b><ul style='margin:6px 0 0'>"
                 + "".join(f"<li>{e(g)}</li>" for g in gaps) + "</ul></div>") if gaps else ""
+    # Strict packup (2026-12-05, per Shruti) — highlighted at the top.
+    from routers.sales_leads import _fmt_time_12h as _t12
+    pk = val("packup_time")
+    strict = val("packup_strict").lower() in ("yes", "true", "1")
+    strict_txt = (f"Strict packup: the venue must be cleared by {_t12(pk) or pk or 'the packup time (not set yet!)'} — tell the whole team.") if strict else ""
+    strict_html = (f"<div style='background:#C53030;color:#fff;border-radius:10px;padding:10px 12px;margin:14px 0;font-weight:700'>⚠ {e(strict_txt)}</div>") if strict else ""
     notes = [x for x in (val("notes_special_instructions"), val("notes_changes_updates"), val("activities_notes")) if x]
     body_html = (
         "<div style='font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#2D2140;font-size:14px;max-width:720px'>"
         f"<h2 style='margin:0 0 4px'>{e(title)}</h2>"
         f"<div style='color:#6B6280'>{e(when)}{(' · ' + e(venue)) if venue else ''} · {e(lead.get('parent_name'))} {e(lead.get('phone'))}</div>"
-        + gap_html
+        + strict_html + gap_html
         + "<p><b>Confirm with everyone below today</b> (time, venue, what they're bringing). Tick them off as you go.</p>"
         + ("<table style='border-collapse:collapse;width:100%;font-size:13.5px'><tr style='background:#F7F3FF;text-align:left'>"
            "<th style='padding:6px 8px'></th><th style='padding:6px 8px'>Role</th><th style='padding:6px 8px'>Activity / details</th>"
@@ -127,6 +133,7 @@ async def build_and_send(lead_id: int) -> dict:
         + ("<h3 style='margin:18px 0 4px'>Notes on the booking</h3>" + "".join(f"<p style='margin:4px 0'>{e(n)}</p>" for n in notes) if notes else "")
         + "<p style='color:#6B6280;font-size:12.5px;margin-top:18px'>The full Ops sheet is attached (open it in a browser to print).</p></div>")
     text = (title + "\n" + when + (f" · {venue}" if venue else "") + "\n\n"
+            + (f"⚠ {strict_txt}\n\n" if strict else "")
             + ("⚠ Booked but nobody assigned:\n" + "\n".join("- " + g for g in gaps) + "\n\n" if gaps else "")
             + "Confirm with:\n" + "\n".join(f"- {x['role']}{(' (' + x['what'] + ')') if x['what'] else ''}: {x['name']} {x['phone']}{(' — ' + x['notes']) if x['notes'] else ''}" for x in rows)
             + ("\n\nNotes:\n" + "\n".join(notes) if notes else ""))

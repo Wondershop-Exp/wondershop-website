@@ -192,6 +192,9 @@ FIELD_CATALOG = [
     # direct-write, see DIRECT_WRITE_FIELDS), original = the sales sheet's.
     {"key": "venue_handover_time",  "label": "Venue Handover Time",    "section": "Customer & Event Details"},
     {"key": "packup_time",          "label": "Packup Time",            "section": "Customer & Event Details"},
+    # 2026-12-05, per Shruti — "is the packup time strict?" (restaurants);
+    # 'Yes' or blank, highlighted on the ops sheet, decorator page and T-1 email.
+    {"key": "packup_strict",        "label": "Packup Time is Strict",  "section": "Customer & Event Details"},
     {"key": "venue",                "label": "Venue",                  "section": "Customer & Event Details"},
     {"key": "venue_maps_link",      "label": "Venue Maps Link",        "section": "Customer & Event Details"},
     {"key": "venue_contact_name",   "label": "Venue Contact Name",     "section": "Customer & Event Details"},
@@ -353,7 +356,7 @@ PLAYBOOK_NOTE_FIELDS = ("notes_special_instructions", "notes_changes_updates",
 CATALOG_BY_KEY = {f["key"]: f for f in FIELD_CATALOG}
 
 EVENT_TIMING_FIELDS = {"venue_handover_time", "packup_time"}
-DIRECT_WRITE_FIELDS = {f["key"] for f in FIELD_CATALOG if f["section"] == "Customer & Event Details"} - EVENT_TIMING_FIELDS
+DIRECT_WRITE_FIELDS = {f["key"] for f in FIELD_CATALOG if f["section"] == "Customer & Event Details"} - EVENT_TIMING_FIELDS - {"packup_strict"}
 # Payment Status values that mean the team HAS seen the advance arrive.
 ADVANCE_CONFIRMED_STATUSES = ("Advance Paid Verified", "Complete")
 READ_ONLY_FIELDS = {"bill_total_mrp", "bill_grand_total", "bill_balance", "bill_total_savings", "bill_freebies"}
@@ -1320,10 +1323,11 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
     pb_times = {}
     try:
         pb_t = await database.fetch_one(
-            "SELECT venue_handover_time, packup_time FROM lead_sales_playbook WHERE lead_id = :id",
+            "SELECT venue_handover_time, packup_time, packup_strict FROM lead_sales_playbook WHERE lead_id = :id",
             values={"id": lead_id})
         if pb_t:
             pb_times = {k: (str(pb_t[k])[:5] if pb_t[k] else None) for k in EVENT_TIMING_FIELDS}
+            pb_times["packup_strict"] = pb_t["packup_strict"] or None
     except Exception:
         logger.exception(f"Lead #{lead_id}: couldn't read sales-panel event times")
     # Notes typed in the sales panel (2026-10-12) — shown until edited here.
@@ -1343,7 +1347,7 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
         is_direct = key in DIRECT_WRITE_FIELDS
         is_read_only = key in READ_ONLY_FIELDS
         derived = None if f.get("admin_only") else _derive_original_value(key, lead, snap)
-        if key in EVENT_TIMING_FIELDS:
+        if key in EVENT_TIMING_FIELDS or key == "packup_strict":
             derived = pb_times.get(key)
         if key in PLAYBOOK_NOTE_FIELDS:
             derived = pb_notes.get(key)
@@ -2733,6 +2737,21 @@ async def _do_convert_lead(lead_id: int, who: str) -> None:
         raise HTTPException(status_code=404, detail="Lead not found.")
     if lead_row["is_booking"]:
         raise HTTPException(status_code=400, detail="Already a confirmed booking.")
+    # Restaurants have a strict packup (2026-12-05, per Shruti): packup time
+    # is mandatory before a restaurant party becomes a booking.
+    try:
+        _pb = await database.fetch_one(
+            "SELECT p.venue_type, p.packup_time, l.location_type FROM leads l "
+            "LEFT JOIN lead_sales_playbook p ON p.lead_id = l.lead_id WHERE l.lead_id = :id",
+            values={"id": lead_id})
+        _ov = await database.fetch_one(
+            "SELECT customer_choice_override FROM booking_field_overrides WHERE lead_id = :id AND field_key = 'packup_time'",
+            values={"id": lead_id})
+    except Exception:
+        _pb, _ov = None, None
+    if _pb and "restaurant" in f"{_pb['venue_type'] or ''} {_pb['location_type'] or ''}".lower() \
+            and not (_pb["packup_time"] or (_ov and _ov["customer_choice_override"])):
+        raise HTTPException(status_code=400, detail="This party is at a restaurant — please fill the Packup Time first.")
 
     now = datetime.utcnow()
     set_clauses = ["is_booking = TRUE", "status = 'New'", "non_convert_reason = NULL", "non_convert_reason_other = NULL"]

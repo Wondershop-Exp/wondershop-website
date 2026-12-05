@@ -138,7 +138,8 @@ function draw(){
     h += '<div class="times">'
       + '<div><span>Handover</span><b>'+esc(t.handover || '–')+'</b></div>'
       + '<div class="main"><span>READY BY</span><b>'+esc(t.ready || '–')+'</b></div>'
-      + '<div><span>Packup</span><b>'+esc(t.packup || '–')+'</b></div></div>';
+      + '<div'+(t.packup_strict?' style="background:#FDECEC;border-radius:8px"':'')+'><span'+(t.packup_strict?' style="color:#C53030"':'')+'>Packup'+(t.packup_strict?' · STRICT':'')+'</span><b'+(t.packup_strict?' style="color:#C53030"':'')+'>'+esc(t.packup || '–')+'</b></div></div>'
+      + (t.packup_strict ? '<div style="margin:8px 0;padding:10px 12px;background:#FDECEC;color:#9B2C2C;border-radius:10px;font-weight:700">⚠️ Strict packup — the venue must be cleared by '+esc(t.packup || 'the packup time')+'.</div>' : '');
   }
 
   if(v.venue || v.maps || (v.venue_photos||[]).length || (v.floor_plans||[]).length){

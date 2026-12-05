@@ -353,7 +353,7 @@ def _to_date(val):
 
 # Scalar fields that live on lead_sales_playbook (not on `leads`).
 PLAYBOOK_SCALAR_FIELDS = [
-    "event_end_time", "venue_handover_time", "packup_time", "venue_type",
+    "event_end_time", "venue_handover_time", "packup_time", "packup_strict", "venue_type",
     "notes_special_instructions", "notes_changes_updates",
     "volunteers_general", "lead_volunteer", "decor_assigned_to",
     "music_assigned_to", "ops_lead_name",
@@ -931,6 +931,7 @@ async def _full_detail(lead_row) -> dict:
         "event_end_time": pb.get("event_end_time"),
         "venue_handover_time": pb.get("venue_handover_time"),
         "packup_time": pb.get("packup_time"),
+        "packup_strict": pb.get("packup_strict"),
         "venue_type": pb.get("venue_type"),
         "terms_conditions": pb.get("terms_conditions"),
         "requirements": reqs,
