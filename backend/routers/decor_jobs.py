@@ -471,15 +471,15 @@ def default_data(auto: dict, decor_row: Optional[dict] = None) -> dict:
     custom = [a for a in auto.get("addons") or [] if a.lower() not in known]
 
     comps = [
-        {"key": "main", "label": "Main decor (backdrop)", "on": True, "qty": "", "notes": "As per decor picture"},
-        {"key": "poster", "label": "Welcome poster", "on": True, "qty": "1", "notes": ""},
-        {"key": "bunches", "label": "Balloon bunches", "on": True, "qty": "", "notes": ""},
-        {"key": "board", "label": "Welcome board", "on": board, "qty": "1" if board else "", "notes": ""},
-        {"key": "arch", "label": "Welcome arch", "on": arch, "qty": "1" if arch else "", "notes": ""},
+        {"key": "main", "label": "Main decor (backdrop)", "on": True, "qty": "", "notes": "As per decor picture", "by": "Decorator"},
+        {"key": "poster", "label": "Welcome poster", "on": True, "qty": "1", "notes": "", "by": "Wondershop"},
+        {"key": "bunches", "label": "Balloon bunches", "on": True, "qty": "", "notes": "", "by": "Decorator"},
+        {"key": "board", "label": "Welcome board", "on": board, "qty": "1" if board else "", "notes": "", "by": "Decorator" if board else ""},
+        {"key": "arch", "label": "Welcome arch", "on": arch, "qty": "1" if arch else "", "notes": "", "by": "Decorator" if arch else ""},
     ]
     taken = {c["key"] for c in comps}
     for c in custom:
-        comps.append({"key": _slug(c, taken), "label": c, "on": True, "qty": "", "notes": ""})
+        comps.append({"key": _slug(c, taken), "label": c, "on": True, "qty": "", "notes": "", "by": ""})
 
     parts = [p.strip() for x in auto.get("spec") or [] for p in str(x).split(" · ")]
     count = next((p.split(":", 1)[1].strip() for p in parts if p.lower().startswith("balloons:")), "")
@@ -520,7 +520,8 @@ def clean_data(raw: dict) -> dict:
             continue
         comps.append({"key": _s(c.get("key"), 40) or _slug(_s(c.get("label"), 80), {x["key"] for x in comps}),
                       "label": _s(c.get("label"), 80), "on": bool(c.get("on")),
-                      "qty": _s(c.get("qty"), 40), "notes": _s(c.get("notes"), 200)})
+                      "qty": _s(c.get("qty"), 40), "notes": _s(c.get("notes"), 200),
+                      "by": _s(c.get("by"), 60)})   # who gets / brings it (2026-12-05)
     taken, photos = set(), []
     for p in (r.get("photos") or [])[:15]:
         if not isinstance(p, dict) or not _s(p.get("label"), 60):
@@ -638,7 +639,7 @@ def view_of(card: dict, photos: List[dict]) -> dict:
         "venue": a.get("venue") or "", "floor": dt.get("floor") or "", "venue_notes": dt.get("venue_notes") or "",
         "maps": a.get("maps") or "",
         "pictures": pics, "venue_photos": venue_pics, "floor_plans": floor_plans,
-        "components": [{"label": c["label"], "qty": c.get("qty") or "", "notes": c.get("notes") or ""}
+        "components": [{"label": c["label"], "qty": c.get("qty") or "", "notes": c.get("notes") or "", "by": c.get("by") or ""}
                        for c in dt.get("components") or [] if c.get("on")],
         "custom_requests": dt.get("custom_requests") or "", "name_request": name_req,
         "bring": bring, "ours": dt.get("ours") or [],
@@ -794,12 +795,25 @@ async def _admin_payload(lead_id: int, pw: Optional[str]) -> dict:
                     "uploaded_by": p.get("uploaded_by"), "uploaded_at": _to_ist_str(p.get("uploaded_at"))}
                    for p in photos],
         "partner_row": partner,
+        "comp_check": _j(card.get("comp_check"), None), "photo_check": _j(card.get("photo_check"), None),
         # booking changed since the card was saved -> the link still shows the old details
         "stale": any(str(live.get(k) or "") != str(card["auto"].get(k) or "")
                      for k in ("event_date", "event_time", "handover", "packup", "packup_strict", "venue", "maps", "age",
                                "theme", "package", "area"))
                  or [p.get("url") for p in live.get("pictures") or []] != [p.get("url") for p in card["auto"].get("pictures") or []],
     }
+
+
+def _maybe_photo_check(card: dict, slot: str) -> None:
+    """The full-decor photo (first photo box) just came in: AI compares it with
+    our decor picture and emails Shruti any differences (2026-12-05)."""
+    boxes = [b.get("slot") for b in (card["data"] or {}).get("photos") or [] if _box_type(b) != "video"]
+    if slot == "full-decor" or (boxes and slot == boxes[0]):
+        try:
+            from routers.decor_checks import kick_photo_check
+            kick_photo_check(card["lead_id"])
+        except Exception:
+            logger.exception("Couldn't start the decor photo check")
 
 
 # ─── admin endpoints ──────────────────────────────────────────────────────
@@ -885,6 +899,8 @@ async def admin_upload(lead_id: int, slot: str, image: UploadFile = File(...), k
     elif slot not in {p["slot"] for p in card["data"].get("photos") or []}:
         raise HTTPException(status_code=400, detail="That photo box isn't on the job card.")
     await _store_photo(card, kind, slot, await image.read(), "team", uploaded_by)
+    if kind == "done":
+        _maybe_photo_check(card, slot)
     return await _admin_payload(lead_id, x_admin_password)
 
 
@@ -969,4 +985,6 @@ async def public_upload(token: str, slot: str, image: UploadFile = File(...)):
         raise HTTPException(status_code=409, detail="Photos are already approved. Please call the coordinator.")
     if slot not in {p["slot"] for p in card["data"].get("photos") or []}:
         raise HTTPException(status_code=400, detail="Please refresh the page.")
-    return await _store_photo(card, "done", slot, await image.read(), "decorator", card.get("decorator"))
+    out = await _store_photo(card, "done", slot, await image.read(), "decorator", card.get("decorator"))
+    _maybe_photo_check(card, slot)
+    return out

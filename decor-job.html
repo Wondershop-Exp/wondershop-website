@@ -162,7 +162,7 @@ function draw(){
   if((v.components||[]).length){
     h += '<div class="list">';
     v.components.forEach(function(c){
-      h += '<div><span>'+esc(c.label)+(c.notes ? '<br><small style="color:var(--gy)">'+esc(c.notes)+'</small>' : '')+'</span><b>'+esc(c.qty)+'</b></div>';
+      h += '<div><span>'+esc(c.label)+(c.notes ? '<br><small style="color:var(--gy)">'+esc(c.notes)+'</small>' : '')+(c.by && !/^decorator$/i.test(c.by) ? '<br><small style="color:#7B5DAE;font-weight:600">From: '+esc(c.by)+'</small>' : '')+'</span><b>'+esc(c.qty)+'</b></div>';
     });
     h += '</div>';
   }

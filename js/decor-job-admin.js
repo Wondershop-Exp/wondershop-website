@@ -97,6 +97,7 @@ function djDraw(){
     + '<td><input type="text" class="dj-c-label" value="'+v(c.label)+'" aria-label="Item"></td>'
     + '<td style="width:130px"><input type="text" class="dj-c-qty" value="'+v(c.qty)+'" placeholder="Qty / size" aria-label="Qty / size"></td>'
     + '<td><input type="text" class="dj-c-notes" value="'+v(c.notes)+'" placeholder="Notes" aria-label="Notes"></td>'
+    + '<td style="width:150px"><input type="text" class="dj-c-by" value="'+v(c.by)+'" placeholder="Who gets it" aria-label="Who gets it" list="djByList"'+(c.on && !c.by ? ' style="border-color:#C53030"' : '')+'></td>'
     + '<td style="width:30px"><button type="button" class="icon-btn" title="Remove" onclick="djRemoveRow(\'components\','+i+')">✕</button></td></tr>').join('');
 
   const rets = (d.returns||[]).map((r,i)=>'<tr data-i="'+i+'"><td><input type="text" class="dj-r-item" value="'+v(r.item)+'" placeholder="e.g. Fairy light string" aria-label="Item to return"></td>'
@@ -158,9 +159,13 @@ function djDraw(){
     + '<div class="dj-sub" style="font-weight:600">Upload manually <small>photos or a short video of the spot (up to 30 MB), or a photo / screenshot of a floor plan</small></div>'
     + '<div class="dj-pics">'+placeBoxes+'</div>'
 
-    + '<div class="dj-h">4. Decor components <small>unticked rows are hidden from the decorator</small></div>'
+    + '<div class="dj-h">4. Decor components <small>every element in the decor picture, and who gets it (Decorator / Wondershop / a partner). Unticked rows are hidden from the decorator.</small></div>'
+    + '<datalist id="djByList"><option value="Decorator"><option value="Wondershop"><option value="Client"><option value="Host"></datalist>'
     + '<div style="overflow-x:auto"><table class="team-tbl dj-tbl" id="djComps"><tbody>'+comps+'</tbody></table></div>'
-    + '<div class="fb-btns" style="margin:6px 0 10px"><button class="fb-btn gh" onclick="djAddRow(\'components\')">+ Add item</button></div>'
+    + '<div class="fb-btns" style="margin:6px 0 10px"><button class="fb-btn gh" onclick="djAddRow(\'components\')">+ Add item</button>'
+      + (card ? '<button class="fb-btn gh" onclick="djCompCheck(this)" title="AI reads the decor picture and the quote, and lists anything missing here">🤖 Check against decor picture</button>' : '')
+      + (card ? '<a class="fb-btn gh" href="decor-approvals.html#'+DJ_LEAD+'" target="_blank">Compare &amp; approve ↗</a>' : '') + '</div>'
+    + compCheckHtml(DJ.comp_check)
     + row('Custom requests from the client', '<textarea id="djCustom" rows="2" placeholder="Anything special the decorator must make">'+v(d.custom_requests)+'</textarea>')
     + '<label class="dj-check"><input type="checkbox" id="djNameNeeded" '+(d.child_name_needed?'checked':'')+' onchange="document.getElementById(\'djNameWrap\').style.display=this.checked?\'\':\'none\'"> Decorator needs the child\'s name</label>'
     + '<div class="dj-muted" style="margin:-2px 0 6px 26px">Only when they make something with the name, e.g. name lights or letters. Leave off when the name is already on the flex.</div>'
@@ -274,7 +279,8 @@ function readForm(){
   d.components = Array.from(document.querySelectorAll('#djComps tbody tr')).map(tr=>{
     const old = d.components[+tr.dataset.i] || {};
     return {key: old.key||'', label: tr.querySelector('.dj-c-label').value.trim(), on: tr.querySelector('.dj-c-on').checked,
-            qty: tr.querySelector('.dj-c-qty').value.trim(), notes: tr.querySelector('.dj-c-notes').value.trim()};
+            qty: tr.querySelector('.dj-c-qty').value.trim(), notes: tr.querySelector('.dj-c-notes').value.trim(),
+            by: (tr.querySelector('.dj-c-by')||{}).value ? tr.querySelector('.dj-c-by').value.trim() : ''};
   });
   d.returns = Array.from(document.querySelectorAll('#djReturns tbody tr')).map(tr=>({
     item: tr.querySelector('.dj-r-item').value.trim(), qty: tr.querySelector('.dj-r-qty').value.trim()}));
@@ -300,13 +306,41 @@ function readForm(){
 
 window.djAddRow = function(kind){
   readForm();
-  if(kind==='components') DJ_DATA.components.push({key:'', label:'', on:true, qty:'', notes:''});
+  if(kind==='components') DJ_DATA.components.push({key:'', label:'', on:true, qty:'', notes:'', by:''});
   if(kind==='returns') DJ_DATA.returns.push({item:'', qty:''});
   if(kind==='photos') DJ_DATA.photos.push({slot:'', label:'', hint:'', type:'photo'});
   if(kind==='videos') DJ_DATA.photos.push({slot:'', label:'Decor video', hint:'Walk around slowly, 20–30 seconds', type:'video'});
   djDraw();
 };
 window.djRemoveRow = function(kind, i){ readForm(); DJ_DATA[kind].splice(i,1); djDraw(); };
+
+// AI components check (2026-12-05, per Shruti — Netra's bunting was missed):
+// reads the decor picture + the quote, flags elements not on the card or
+// with nobody against "who gets it". Also runs daily and emails Shruti + sales lead.
+function compCheckHtml(c){
+  if(!c) return '';
+  const els = c.elements || [];
+  const bad = els.filter(e=>e.status!=='ok'), ok = els.filter(e=>e.status==='ok');
+  const tag = s => s==='missing' ? '<b style="color:#C53030">Not on the card</b>' : s==='no_owner' ? '<b style="color:#B7791F">Nobody getting it</b>' : '<span style="color:#2F855A">✓</span>';
+  return '<div class="dj-check-box" style="border:1px solid '+(bad.length?'#F5C2C2':'#C6E9D2')+';background:'+(bad.length?'#FFF6F6':'#F3FBF6')+';border-radius:10px;padding:10px 12px;margin:4px 0 12px;font-size:13px">'
+    + '<div style="font-weight:700;margin-bottom:4px">🤖 Decor check '+(bad.length ? '— '+bad.length+' to fix' : '— all elements covered')+' <small style="font-weight:400;color:var(--gy)">'+esc(c.at||'')+(c.had_picture?'':' · no decor picture, quote only')+'</small></div>'
+    + (c.summary ? '<div style="color:var(--gy);margin-bottom:6px">'+esc(c.summary)+'</div>' : '')
+    + bad.concat(ok).map(e=>'<div style="display:flex;gap:8px;justify-content:space-between;border-top:1px solid #0000000d;padding:3px 0"><span>'+esc(e.name)
+        + (e.component && e.status!=='missing' ? ' <small style="color:var(--gy)">→ '+esc(e.component)+'</small>' : '')
+        + (e.note ? '<br><small style="color:var(--gy)">'+esc(e.note)+'</small>' : '')+'</span><span style="white-space:nowrap">'+tag(e.status)+'</span></div>').join('')
+    + ((c.extra||[]).length ? '<div style="margin-top:6px;color:var(--gy)">On the card but not in the picture/quote: '+c.extra.map(x=>esc(x.component)).join(', ')+'</div>' : '')
+    + '</div>';
+}
+window.djCompCheck = async function(btn){
+  btn.disabled = true; const t = btn.textContent; btn.textContent = '🤖 Checking… (20–40 s)';
+  try{
+    if(!(await save(true))) return;
+    const res = await apiCall('/api/admin/decor-job/'+DJ_LEAD+'/check-components', {method:'POST', body:'{}'});
+    DJ.comp_check = res; djDraw();
+    showToast(res.issues ? '⚠ '+res.issues+' decor item(s) to fix' : '✓ Every element is on the card');
+  }catch(e){ if(e.message!=='unauthorized') showToast('Check failed: '+e.message); }
+  finally{ btn.disabled = false; btn.textContent = t; }
+};
 
 async function save(quiet){
   const who = getName();

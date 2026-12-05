@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Host checklist — Wondershop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Host checklist — 2026-12-05, per Shruti. The host ticks every station
+   before guests arrive. No login: the link's token is the access.
+   Backend: routers/host_checklists.py. */
+:root{--li2:#EDE6FA;--li3:#F5F0FF;--pk:#E65A96;--pu:#7B5DAE;--bk:#191919;--gy:#6B7280;--gr:#2F855A;--wh:#FAFAFA}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;color:var(--bk);background:var(--wh);margin:0;font-size:16px}
+.wrap{max-width:640px;margin:0 auto;padding:14px 16px 80px}
+h1{font-family:'Lora',serif;font-size:22px;margin:4px 0}
+.sub{color:var(--gy);font-size:14px}
+.bar{position:sticky;top:0;background:var(--wh);padding:10px 0;z-index:5}
+.prog{height:10px;background:var(--li2);border-radius:6px;overflow:hidden;margin-top:6px}
+.prog i{display:block;height:100%;background:var(--gr);transition:width .2s}
+.name{display:flex;gap:8px;align-items:center;margin-top:10px;font-size:14px}
+.name input{flex:1;padding:9px 12px;border:1px solid var(--li2);border-radius:10px;font-size:15px}
+.st{background:#fff;border:1px solid var(--li2);border-radius:14px;margin-top:12px;overflow:hidden}
+.st.done{border-color:#C6E9D2}
+.st h2{font-size:16px;margin:0;padding:12px 14px 2px;display:flex;justify-content:space-between;gap:8px}
+.st h2 small{font-weight:700;color:var(--gy);font-size:13px;white-space:nowrap}
+.st.done h2 small{color:var(--gr)}
+.who{padding:0 14px 8px;color:var(--pu);font-size:14px;font-weight:600}
+.it{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-top:1px solid var(--li2);cursor:pointer;user-select:none}
+.it input{width:24px;height:24px;flex:0 0 24px;margin:0;accent-color:var(--gr)}
+.it span{flex:1;line-height:1.35}
+.it.on span{color:var(--gy);text-decoration:line-through}
+.it small{color:var(--gy);font-size:12px;white-space:nowrap}
+.msg{text-align:center;color:var(--gy);padding:50px 10px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"><div class="msg">Loading…</div></div>
+<div id="toast"></div>
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const T = new URLSearchParams(location.search).get('t') || '';
+let V = null;
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2200); }
+function me(){ try{ return localStorage.getItem('ws_host_name') || ''; }catch(e){ return ''; } }
+function draw(){
+  const p = V.progress || {done:0,total:0}, pct = p.total ? Math.round(p.done*100/p.total) : 0;
+  let h = '<div class="bar"><h1>✅ Host checklist</h1><div class="sub">'+esc(V.title)+' · '+esc([V.date, V.time].filter(Boolean).join(', '))+(V.venue?' · '+esc(V.venue):'')+'</div>'
+    + '<div class="sub" style="margin-top:6px;font-weight:700;color:'+(pct===100?'var(--gr)':'var(--bk)')+'">'+(pct===100?'🎉 All done — ':'')+p.done+' of '+p.total+' checked</div>'
+    + '<div class="prog"><i style="width:'+pct+'%"></i></div></div>'
+    + '<div class="name">Your name <input id="nm" value="'+esc(me())+'" placeholder="Host name" onchange="try{localStorage.setItem(\'ws_host_name\',this.value.trim())}catch(e){}"></div>'
+    + '<div class="sub" style="margin-top:8px">Walk to each station before guests arrive and tick only what you can see is there.</div>';
+  (V.stations||[]).forEach(s=>{
+    const n = s.items.length, d = s.items.filter((_,i)=>(V.ticks[s.key+'|'+i]||{}).done).length;
+    h += '<div class="st'+(n && d===n?' done':'')+'"><h2>'+esc(s.name)+'<small>'+(n && d===n?'✓ ':'')+d+'/'+n+'</small></h2>'
+      + (s.who ? '<div class="who">👤 '+esc(s.who)+'</div>' : '')
+      + s.items.map((it,i)=>{ const t = V.ticks[s.key+'|'+i]||{};
+          return '<label class="it'+(t.done?' on':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' onchange="tick(\''+esc(s.key)+'|'+i+'\',this.checked)"><span>'+esc(it)+'</span>'
+            + (t.done && t.at ? '<small>'+esc(t.at)+(t.by?'<br>'+esc(t.by):'')+'</small>' : '')+'</label>'; }).join('')
+      + '</div>';
+  });
+  document.getElementById('app').innerHTML = h;
+}
+async function tick(key, done){
+  try{
+    const r = await fetch(API+'/api/host-checklist/'+encodeURIComponent(T)+'/tick', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({key, done, by: (document.getElementById('nm')||{}).value || ''})});
+    const b = await r.json();
+    if(!r.ok) throw new Error(b.detail || 'Could not save');
+    V.ticks = b.ticks; V.progress = b.progress; draw();
+  }catch(e){ toast('⚠ '+e.message+' — check your internet'); draw(); }
+}
+(async function(){
+  try{
+    const r = await fetch(API+'/api/host-checklist/'+encodeURIComponent(T));
+    const b = await r.json();
+    if(!r.ok) throw new Error(b.detail || 'This link is not valid.');
+    V = b; draw();
+  }catch(e){ document.getElementById('app').innerHTML = '<div class="msg">'+esc(e.message)+'</div>'; }
+})();
+</script>
+</body>
+</html>

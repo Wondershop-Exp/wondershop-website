@@ -71,6 +71,8 @@ SAFE_MIGRATIONS = [
     "093_slack_meeting_posts.sql",   # 2026-11-29 Slack meeting bot (Google Calendar invites)
     "094_sample_cost_to_other.sql",   # 2026-11-30 Sample costs -> Other
     "095_packup_strict.sql",   # 2026-12-05 strict packup checkbox (restaurants)
+    "096_decor_checks.sql",   # 2026-12-05 AI decor checks (components, photo vs mockup)
+    "097_host_checklists.sql",   # 2026-12-05 host checklist page
 ]
 
 

@@ -74,6 +74,9 @@ PUBLIC_LIMITS = [
     # Spy clue prep link (2026-11-19): Shilpa ticks each envelope as she fills it.
     ("POST", "/api/spy-clue-job/", True, 600, 3600),
     ("GET", "/api/spy-clue-job/", True, 300, 3600),
+    # Host checklist link (2026-12-05): the host ticks every station item.
+    ("POST", "/api/host-checklist/", True, 600, 3600),
+    ("GET", "/api/host-checklist/", True, 300, 3600),
 ]
 
 # ─── Roles (2026-10-01, per Shruti: "separate out logins for the sales team.

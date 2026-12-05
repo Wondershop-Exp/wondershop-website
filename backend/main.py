@@ -28,9 +28,12 @@ async def lifespan(app: FastAPI):
     _report_task = asyncio.create_task(daily_report.scheduler())   # daily Slack update (2026-10-20)
     from routers import party_reminder as _pr
     _pr_task = asyncio.create_task(_pr.scheduler())   # day-before team email (2026-11-29)
+    from routers import decor_checks as _dc
+    _dc_task = asyncio.create_task(_dc.scheduler())   # daily decor components check (2026-12-05)
     yield
     _report_task.cancel()
     _pr_task.cancel()
+    _dc_task.cancel()
     await disconnect_db()
 
 app = FastAPI(
@@ -88,6 +91,10 @@ app.include_router(dashboard.router,  prefix="/api/admin",     tags=["Dashboard"
 app.include_router(daily_report.router, prefix="/api/admin", tags=["Daily Report"])
 from routers import party_reminder as _party_reminder
 app.include_router(_party_reminder.router, prefix="/api", tags=["Party reminder"])
+from routers import decor_checks as _decor_checks
+app.include_router(_decor_checks.router, prefix="/api", tags=["Decor checks"])
+from routers import host_checklists as _host_checklists
+app.include_router(_host_checklists.router, prefix="/api", tags=["Host checklist"])
 app.include_router(finance.router,    prefix="/api/admin",     tags=["Finance"])  # 2026-10-14 finance dashboard (admin only)
 app.include_router(sales_dashboard.router, prefix="/api/admin", tags=["Sales Dashboard"])  # 2026-10-16 funnel / daily summary (spend admin-only)
 app.include_router(sales_leads.router, prefix="/api",           tags=["Sales Leads"])

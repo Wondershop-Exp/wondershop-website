@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Decor approvals — Wondershop</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Decor approvals — 2026-12-05, per Shruti: "I find it difficult to find the
+   links to approve ... it's difficult on the phone" + "a match UI where I can
+   see the decor pic uploaded by the decorator vs. the mockup created by us"
+   with AI highlighting the differences. Backend: routers/decor_checks.py. */
+:root{--li2:#EDE6FA;--li3:#F5F0FF;--pk:#E65A96;--pu:#7B5DAE;--bk:#191919;--gy:#6B7280;--wh:#FAFAFA;--rd:#C53030;--gr:#2F855A;--yl:#B7791F;--r:14px}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;color:var(--bk);background:var(--wh);margin:0;font-size:15px}
+h1,h2{font-family:'Lora',serif;margin:0}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--pu)}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--li3);padding:16px}
+.gate-card{background:#fff;border-radius:var(--r);padding:28px 22px;width:100%;max-width:360px;box-shadow:0 8px 30px rgba(0,0,0,.08)}
+.gate-card input{width:100%;padding:12px 14px;border:1px solid var(--li2);border-radius:10px;font-size:15px;margin:6px 0}
+.gate-card button{width:100%;padding:12px;border:none;border-radius:10px;background:var(--pk);color:#fff;font-weight:700;font-size:15px;margin-top:6px}
+.err{color:var(--rd);font-size:13px;min-height:16px;margin-top:6px}
+.wrap{max-width:900px;margin:0 auto;padding:12px 16px 60px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:6px 0 10px}
+.top h1{font-size:22px}
+.tabs{display:flex;gap:6px;overflow-x:auto;padding:4px 0 12px}
+.tabs button{border:1px solid var(--li2);background:#fff;border-radius:20px;padding:8px 14px;font-size:14px;white-space:nowrap}
+.tabs button.on{background:var(--pu);border-color:var(--pu);color:#fff}
+.card{background:#fff;border:1px solid var(--li2);border-radius:var(--r);margin-bottom:14px;overflow:hidden}
+.card.hl{box-shadow:0 0 0 3px var(--pk)}
+.head{padding:12px 14px;display:flex;gap:10px;align-items:flex-start;justify-content:space-between;cursor:pointer}
+.head b{display:block;font-size:16px}
+.head small{color:var(--gy)}
+.chip{font-size:12px;font-weight:700;border-radius:20px;padding:3px 10px;white-space:nowrap;background:var(--li3);color:var(--pu)}
+.chip.ok{background:#E6F6EC;color:var(--gr)}.chip.warn{background:#FFF4DE;color:var(--yl)}.chip.bad{background:#FDECEC;color:var(--rd)}
+.day{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:var(--pk)}
+.body{padding:0 14px 14px;display:none}
+.card.open .body{display:block}
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cmp figure{margin:0;background:var(--li3);border-radius:10px;overflow:hidden;position:relative}
+.cmp img{width:100%;height:260px;object-fit:contain;display:block;background:#f3f0f8}
+.cmp figcaption{font-size:12px;font-weight:700;padding:5px 8px;color:var(--pu)}
+.cmp .none{height:260px;display:flex;align-items:center;justify-content:center;color:var(--gy);font-size:13px;text-align:center;padding:10px}
+@media(max-width:520px){.cmp img,.cmp .none{height:190px}}
+.box{border-radius:10px;padding:10px 12px;margin-top:10px;font-size:14px;border:1px solid var(--li2)}
+.box.bad{background:#FFF6F6;border-color:#F5C2C2}.box.ok{background:#F3FBF6;border-color:#C6E9D2}
+.box h3{font-size:14px;margin:0 0 6px}
+.box ul{margin:4px 0 0;padding-left:18px}.box li{margin:3px 0}
+.sev{font-size:10px;font-weight:700;border-radius:4px;padding:1px 5px;margin-right:4px;color:#fff;background:var(--gy)}
+.sev.high{background:var(--rd)}.sev.medium{background:var(--yl)}
+.thumbs{display:flex;gap:6px;overflow-x:auto;margin-top:10px;padding-bottom:4px}
+.th{flex:0 0 auto;width:96px;font-size:11px;color:var(--gy);text-align:center}
+.th img,.th video,.th .e{width:96px;height:96px;object-fit:cover;border-radius:8px;background:var(--li3);display:flex;align-items:center;justify-content:center}
+.th button{margin-top:3px;border:1px solid var(--li2);background:#fff;border-radius:6px;font-size:11px;padding:2px 6px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.btn{border:1px solid var(--li2);background:#fff;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;text-decoration:none;color:var(--bk);display:inline-block}
+.btn.pk{background:var(--pk);border-color:var(--pk);color:#fff}
+.btn.gr{background:var(--gr);border-color:var(--gr);color:#fff}
+.btn:disabled{opacity:.55}
+.empty{color:var(--gy);text-align:center;padding:40px 10px}
+#zoom{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:50;padding:10px}
+#zoom img{max-width:100%;max-height:100%}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:.2s;pointer-events:none;z-index:60}
+#toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div id="gate" style="display:none"><div class="gate-card">
+  <h2 style="margin-bottom:10px">Decor approvals</h2>
+  <input id="gatePw" type="password" placeholder="Admin password" autocomplete="current-password">
+  <input id="gateName" type="text" placeholder="Your name">
+  <button onclick="tryLogin()">Log in</button>
+  <div class="err" id="gateErr"></div>
+</div></div>
+
+<div id="app" style="display:none"><div class="wrap">
+  <div class="top"><h1>🎈 Decor approvals</h1><a class="btn" href="admin.html">Bookings ↗</a></div>
+  <div class="tabs" id="tabs"></div>
+  <div id="list"><div class="empty">Loading…</div></div>
+</div></div>
+<div id="zoom" onclick="this.style.display='none'"><img alt="Zoomed picture"></div>
+<div id="toast"></div>
+
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+let ITEMS = [], TAB = 'todo', TODAY = '', AI = true;
+const getPw = () => localStorage.getItem('ws_admin_pw') || '';
+const getName = () => localStorage.getItem('ws_admin_name') || '';
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2600); }
+async function apiCall(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({'Content-Type':'application/json','X-Admin-Password':getPw()}, opts.headers||{});
+  const res = await fetch(API+path, opts);
+  if(res.status===401 || res.status===403){
+    localStorage.removeItem('ws_admin_pw'); showGate('Please log in with the admin password.'); throw new Error('unauthorized');
+  }
+  if(!res.ok){ const b = await res.json().catch(()=>({})); throw new Error(b.detail || ('Request failed ('+res.status+')')); }
+  return res.json();
+}
+function showGate(msg){ document.getElementById('app').style.display='none'; document.getElementById('gate').style.display='flex';
+  document.getElementById('gateErr').textContent = msg||''; document.getElementById('gateName').value = getName(); }
+async function tryLogin(){
+  const pw = document.getElementById('gatePw').value.trim(), nm = document.getElementById('gateName').value.trim();
+  if(!pw || !nm){ document.getElementById('gateErr').textContent = 'Enter the password and your name.'; return; }
+  localStorage.setItem('ws_admin_pw', pw); localStorage.setItem('ws_admin_name', nm);
+  try{ await load(); document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block'; }
+  catch(e){ if(e.message!=='unauthorized') document.getElementById('gateErr').textContent = e.message; }
+}
+
+function dayLabel(d){
+  if(!d) return '';
+  const diff = Math.round((new Date(d+'T00:00:00') - new Date(TODAY+'T00:00:00'))/864e5);
+  const nice = new Date(d+'T00:00:00').toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short'});
+  return (diff===0?'Today · ':diff===1?'Tomorrow · ':diff===-1?'Yesterday · ':'') + nice;
+}
+function needs(it){   // something for Shruti to do
+  const pc = it.photo_check, cc = it.comp_check;
+  return (!it.approved_at && it.n_done > 0) || (cc && cc.issues > 0 && it.event_date >= TODAY) || (pc && pc.high > 0 && !it.approved_at);
+}
+function status(it){
+  if(it.approved_at) return '<span class="chip ok">✓ Approved</span>';
+  if(it.n_done) return '<span class="chip warn">'+it.n_done+'/'+it.n_boxes+' photos · to approve</span>';
+  if(it.event_date < TODAY) return '<span class="chip bad">No photos</span>';
+  return '<span class="chip">Waiting for decor</span>';
+}
+const TABS = [['todo','To approve'],['upcoming','Upcoming'],['recent','Done'],['all','All']];
+function filtered(){
+  if(TAB==='todo') return ITEMS.filter(needs);
+  if(TAB==='upcoming') return ITEMS.filter(i=>i.event_date >= TODAY);
+  if(TAB==='recent') return ITEMS.filter(i=>i.approved_at);
+  return ITEMS;
+}
+function drawTabs(){
+  document.getElementById('tabs').innerHTML = TABS.map(([k,l])=>{
+    const n = k==='todo' ? ITEMS.filter(needs).length : null;
+    return '<button class="'+(TAB===k?'on':'')+'" onclick="TAB=\''+k+'\';draw()">'+l+(n?' ('+n+')':'')+'</button>';
+  }).join('');
+}
+
+function photoCheckHtml(it){
+  const c = it.photo_check;
+  const btn = it.photo ? '<button class="btn" onclick="runPhoto('+it.lead_id+',this)">🤖 '+(c?'Re-check':'AI compare')+'</button>' : '';
+  if(!c) return it.photo ? '<div class="box"><h3>🤖 Mockup vs decor photo</h3><div style="color:var(--gy);margin-bottom:6px">Not compared yet.</div>'+btn+'</div>' : '';
+  const diffs = c.differences || [], bad = diffs.some(d=>d.severity!=='low');
+  return '<div class="box '+(bad?'bad':'ok')+'"><h3>🤖 Mockup vs decor photo'+(c.match!=null?' — '+c.match+'% match':'')+' <small style="font-weight:400;color:var(--gy)">'+esc(c.at||'')+(it.photo_check_stale?' · new photo since, re-check':'')+'</small></h3>'
+    + (c.summary ? '<div>'+esc(c.summary)+'</div>' : '')
+    + (diffs.length ? '<ul>'+diffs.map(d=>'<li><span class="sev '+esc(d.severity)+'">'+esc((d.severity||'').toUpperCase())+'</span>'+esc(d.what)+'</li>').join('')+'</ul>' : '<div style="color:var(--gr)">No differences found.</div>')
+    + ((c.good||[]).length ? '<div style="color:var(--gy);margin-top:6px">✓ '+c.good.map(esc).join(' · ')+'</div>' : '')
+    + '<div style="margin-top:8px">'+btn+'</div></div>';
+}
+function compCheckHtml(it){
+  const c = it.comp_check;
+  const btn = '<button class="btn" onclick="runComp('+it.lead_id+',this)">🤖 '+(c?'Re-check components':'Check components')+'</button>';
+  if(!c) return '<div class="box"><h3>Decor components</h3>'
+    + (it.components.length ? '<ul>'+it.components.map(x=>'<li>'+esc(x.label)+(x.qty?' · '+esc(x.qty):'')+' — <b style="color:'+(x.by?'var(--bk)':'var(--rd)')+'">'+esc(x.by||'nobody')+'</b></li>').join('')+'</ul>' : '')
+    + '<div style="margin-top:8px">'+btn+'</div></div>';
+  const els = c.elements || [], bad = els.filter(e=>e.status!=='ok');
+  return '<div class="box '+(bad.length?'bad':'ok')+'"><h3>Decor components '+(bad.length?'— '+bad.length+' to fix':'— all covered')+' <small style="font-weight:400;color:var(--gy)">'+esc(c.at||'')+'</small></h3>'
+    + '<ul>'+bad.map(e=>'<li><b>'+esc(e.name)+'</b> — '+(e.status==='missing'?'<span style="color:var(--rd)">not on the job card</span>':'<span style="color:var(--yl)">nobody getting it</span>')+(e.note?' · '+esc(e.note):'')+'</li>').join('')
+    + els.filter(e=>e.status==='ok').map(e=>'<li style="color:var(--gy)">✓ '+esc(e.name)+(e.component?' → '+esc(e.component):'')+'</li>').join('')+'</ul>'
+    + '<div style="margin-top:8px">'+btn+' <a class="btn" href="admin.html#booking-'+it.lead_id+'">Fix on job card ↗</a></div></div>';
+}
+function itemHtml(it, open){
+  const mock = it.design[0], real = it.photo && it.photo.url;
+  const fig = (url, cap, none) => '<figure>'+(url ? '<img src="'+esc(url)+'" alt="'+esc(cap)+'" loading="lazy" onclick="zoom(this.src)">' : '<div class="none">'+none+'</div>')+'<figcaption>'+cap+'</figcaption></figure>';
+  const thumbs = it.photos.map(p=>'<div class="th">'
+      + (p.url ? (p.type==='video' ? '<video src="'+esc(p.url)+'" controls preload="none" playsinline></video>' : '<img src="'+esc(p.url)+'" alt="'+esc(p.label)+'" loading="lazy" onclick="zoom(this.src)">') : '<div class="e">waiting</div>')
+      + '<div>'+esc(p.label)+'</div>'+(p.url && !it.approved_at ? '<button onclick="retake('+it.lead_id+',\''+esc(p.slot)+'\',this)">Ask re-take</button>' : '')+'</div>').join('');
+  return '<div class="card'+(open?' open':'')+'" id="c'+it.lead_id+'">'
+    + '<div class="head" onclick="this.parentNode.classList.toggle(\'open\')"><div><div class="day">'+esc(dayLabel(it.event_date))+'</div><b>'+esc(it.title)+'</b>'
+      + '<small>#'+it.lead_id+(it.decorator?' · '+esc(it.decorator):'')+(it.sales_lead?' · sales: '+esc(it.sales_lead):'')+'</small></div>'
+      + '<div style="text-align:right">'+status(it)
+      + (it.comp_check && it.comp_check.issues ? '<div style="margin-top:4px"><span class="chip bad">'+it.comp_check.issues+' item(s) missing</span></div>' : '')
+      + (it.photo_check && it.photo_check.high ? '<div style="margin-top:4px"><span class="chip bad">'+it.photo_check.high+' big difference(s)</span></div>' : '')+'</div></div>'
+    + '<div class="body">'
+      + '<div class="cmp">'+fig(mock,'Our mockup','No decor picture on the job card')+fig(real, it.photo ? esc(it.photo.label)+' (decorator)' : 'Decorator\'s photo', 'Not sent yet')+'</div>'
+      + photoCheckHtml(it)
+      + compCheckHtml(it)
+      + (it.photos.length ? '<div class="thumbs">'+thumbs+'</div>' : '')
+      + '<div class="acts">'
+        + (it.approved_at ? '<button class="btn" onclick="approve('+it.lead_id+',false,this)">Undo approval</button><span style="align-self:center;color:var(--gy);font-size:13px">by '+esc(it.approved_by||'')+' · '+esc(it.approved_at)+'</span>'
+                          : '<button class="btn gr" '+(it.n_done?'':'disabled')+' onclick="approve('+it.lead_id+',true,this)">✓ Approve decor</button>')
+        + '<a class="btn" href="admin.html#booking-'+it.lead_id+'">Booking ↗</a><a class="btn" href="'+esc(it.link)+'" target="_blank">Decorator link ↗</a>'
+      + '</div></div></div>';
+}
+function draw(){
+  drawTabs();
+  const list = filtered(), want = location.hash.replace('#','');
+  document.getElementById('list').innerHTML = list.length
+    ? list.map(it=>itemHtml(it, String(it.lead_id)===want || list.length===1)).join('')
+    : '<div class="empty">'+(TAB==='todo' ? '🎉 Nothing to approve right now.' : 'No decor job cards here.')+'</div>';
+  if(want){ const el = document.getElementById('c'+want); if(el){ el.classList.add('hl','open'); el.scrollIntoView({block:'start'}); } }
+}
+async function load(){
+  const r = await apiCall('/api/admin/decor-approvals');
+  ITEMS = r.items || []; TODAY = r.today; AI = r.ai;
+  const want = location.hash.replace('#','');
+  if(want && !filtered().some(i=>String(i.lead_id)===want)) TAB = 'all';
+  draw();
+}
+function replace(id, patch){ const it = ITEMS.find(i=>i.lead_id===id); if(it) Object.assign(it, patch); draw(); const el=document.getElementById('c'+id); if(el) el.classList.add('open'); }
+function zoom(src){ const z = document.getElementById('zoom'); z.querySelector('img').src = src; z.style.display = 'flex'; }
+async function busy(btn, fn, label){
+  const t = btn.textContent; btn.disabled = true; if(label) btn.textContent = label;
+  try{ await fn(); }catch(e){ if(e.message!=='unauthorized') toast(e.message); }
+  finally{ btn.disabled = false; btn.textContent = t; }
+}
+function runPhoto(id, btn){ return busy(btn, async()=>{ const r = await apiCall('/api/admin/decor-job/'+id+'/check-photo', {method:'POST', body:'{}'}); replace(id, {photo_check:r, photo_check_stale:false}); toast(r.high ? '⚠ '+r.high+' big difference(s)' : '✓ Compared'); }, '🤖 Comparing… (20–40 s)'); }
+function runComp(id, btn){ return busy(btn, async()=>{ const r = await apiCall('/api/admin/decor-job/'+id+'/check-components', {method:'POST', body:'{}'}); replace(id, {comp_check:r}); toast(r.issues ? '⚠ '+r.issues+' item(s) to fix' : '✓ All covered'); }, '🤖 Checking… (20–40 s)'); }
+function approve(id, yes, btn){ return busy(btn, async()=>{ await apiCall('/api/admin/decor-job/'+id+'/approve', {method:'POST', body: JSON.stringify({approved:yes, by:getName()})}); await load(); toast(yes?'✓ Decor approved':'Approval undone'); }); }
+function retake(id, slot, btn){
+  if(!confirmRetake()) return;
+  return busy(btn, async()=>{ await apiCall('/api/admin/decor-job/'+id+'/photo/'+encodeURIComponent(slot)+'/remove', {method:'POST', body: JSON.stringify({kind:'done', by:getName()})}); await load(); toast('Box emptied — tell the decorator to send it again'); });
+}
+function confirmRetake(){ return true; }   // no browser dialogs; the decorator just re-sends that one photo
+window.addEventListener('hashchange', draw);
+if(getPw()){ document.getElementById('app').style.display='block'; load().catch(e=>{ if(e.message!=='unauthorized') document.getElementById('list').innerHTML = '<div class="empty">'+esc(e.message)+'</div>'; }); }
+else showGate();
+</script>
+</body>
+</html>

@@ -911,6 +911,7 @@ body.role-sales .admin-only{display:none!important}
     </div>
     <div class="who">
       Editing as <input type="text" id="whoName" name="ws-editor" autocomplete="off" data-lpignore="true" data-1p-ignore onchange="saveName()">
+      <a class="linkbtn admin-only" href="decor-approvals.html" target="_blank">🎈 Decor approvals</a>
       <a class="linkbtn admin-only" href="packaging.html" target="_blank">📦 Packing lists</a>
       <a class="linkbtn admin-only" href="spy-clues-admin.html" target="_blank">🕵️ Spy clues</a>
       <a class="linkbtn" href="sales-dashboard.html" target="_blank">Sales Dashboard</a>
@@ -1067,6 +1068,11 @@ body.role-sales .admin-only{display:none!important}
     <div class="log-section" id="djSection" style="display:none">
       <h3>🎈 Decorator Job Card <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">admin only</span></h3>
       <div id="djBlock"></div>
+    </div>
+    <!-- Host checklist (2026-12-05, per Shruti) — admin only; js/host-checklist-admin.js -->
+    <div class="log-section" id="hcSection" style="display:none">
+      <h3>✅ Host checklist <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">stations, who's on them, what must be there</span></h3>
+      <div id="hcBlock"></div>
     </div>
     <div class="log-section" id="teamSection" style="display:none">
       <h3>Partners &amp; Expenses <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">admin only</span></h3>
@@ -5007,6 +5013,7 @@ function renderDetail(d){
   renderInviteBlock(d);
   renderTeamBlock(d);
   if(typeof renderDecorJob === 'function') renderDecorJob(d);   // 2026-11-16 decorator job card
+  if(typeof renderHostChecklist === 'function') renderHostChecklist(d);   // 2026-12-05 host checklist
   renderFeedbackBlock(d);
   renderVenueBlock(d);
   { const ss = document.getElementById('shareSection'), sb = document.getElementById('shareBlock');
@@ -7445,7 +7452,8 @@ async function decorRefRemove(btn){
 <script src="js/profiles.js?v=20261130e"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
-<script src="js/decor-job-admin.js?v=20261202f"></script>
+<script src="js/decor-job-admin.js?v=20261205a"></script>
+<script src="js/host-checklist-admin.js?v=20261205a"></script>
 <!-- Back to top (2026-11-23, per Shruti — long booking pages) -->
 <button type="button" id="toTop" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})"
   style="position:fixed;right:18px;bottom:22px;z-index:900;width:46px;height:46px;border-radius:50%;border:none;background:#E65A96;color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px rgba(45,33,64,.25);cursor:pointer;display:none">↑</button>
