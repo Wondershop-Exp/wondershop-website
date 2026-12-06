@@ -73,6 +73,7 @@ SAFE_MIGRATIONS = [
     "095_packup_strict.sql",   # 2026-12-05 strict packup checkbox (restaurants)
     "096_decor_checks.sql",   # 2026-12-05 AI decor checks (components, photo vs mockup)
     "097_host_checklists.sql",   # 2026-12-05 host checklist page
+    "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 
 

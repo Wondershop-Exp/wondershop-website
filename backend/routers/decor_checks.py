@@ -432,6 +432,8 @@ async def approvals(days_back: int = 4, days_ahead: int = 7, x_admin_password: O
             "decorator": r.get("decorator") or "", "sales_lead": r.get("event_sales_lead") or "",
             "link": link_for(r["token"]),
             "approved_at": _to_ist_str(r.get("approved_at")), "approved_by": r.get("approved_by"),
+            "rating": r.get("rating"), "rating_comment": r.get("rating_comment") or "",
+            "rated_by": r.get("rated_by"), "rated_at": _to_ist_str(r.get("rated_at")),
             "design": [p["url"] for p in pics[:3]], "photo": real,
             "photos": [{"slot": b.get("slot"), "label": b.get("label"),
                         "url": next((_img_url(p["token"]) for p in photos if p["kind"] == "done" and p["slot"] == b.get("slot")), None),

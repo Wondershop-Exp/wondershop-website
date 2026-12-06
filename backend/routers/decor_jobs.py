@@ -1009,6 +1009,27 @@ async def admin_approve(lead_id: int, body: ApproveIn, x_admin_password: Optiona
     return await _admin_payload(lead_id, x_admin_password)
 
 
+class RatingIn(BaseModel):
+    rating: Optional[int] = None      # 1–5 stars; None clears it
+    comment: Optional[str] = ""
+    by: Optional[str] = None
+
+
+@router.post("/admin/decor-job/{lead_id}/rating")
+async def admin_rating(lead_id: int, body: RatingIn, x_admin_password: Optional[str] = Header(None)):
+    """Stars + comment on the decor (2026-12-06, per Shruti) — team only."""
+    _require_admin(x_admin_password)
+    card = await _card_by_lead(lead_id)
+    if not card:
+        raise HTTPException(status_code=404, detail="No job card yet.")
+    if body.rating is not None and not 1 <= body.rating <= 5:
+        raise HTTPException(status_code=400, detail="Rating is 1 to 5 stars.")
+    await database.execute(
+        "UPDATE decor_job_cards SET rating = :r, rating_comment = :c, rated_by = :by, rated_at = NOW() WHERE id = :id",
+        values={"id": card["id"], "r": body.rating, "c": _s(body.comment, 1000) or None, "by": _s(body.by, 80) or None})
+    return {"success": True, "rating": body.rating, "rating_comment": _s(body.comment, 1000)}
+
+
 # ─── decorator's link (no login — the token is the access) ────────────────
 
 @router.get("/decor-job/img/{token}")

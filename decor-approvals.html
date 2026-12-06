@@ -56,6 +56,15 @@ a{color:var(--pu)}
 .th img,.th video,.th .e{width:96px;height:96px;object-fit:cover;border-radius:8px;background:var(--li3);display:flex;align-items:center;justify-content:center}
 .th button{margin-top:3px;border:1px solid var(--li2);background:#fff;border-radius:6px;font-size:11px;padding:2px 6px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.rate{border:1px solid var(--li2);border-radius:12px;padding:12px;margin:14px 0 4px;background:#FCFAFF}
+.rate-h{font-weight:700;font-size:14px;margin-bottom:6px}
+.stars{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.stars button{border:none;background:none;font-size:30px;line-height:1;color:#D9D3E6;cursor:pointer;padding:0 2px}
+.stars button.on{color:#F4B400}
+.rate-l{margin-left:8px;font-size:13px;font-weight:600;color:var(--gy)}
+.rate textarea{width:100%;box-sizing:border-box;border:1px solid var(--li2);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;resize:vertical}
+.rate-f{display:flex;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.rate-f span{font-size:12.5px;color:var(--gy)}
 .btn{border:1px solid var(--li2);background:#fff;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;text-decoration:none;color:var(--bk);display:inline-block}
 .btn.pk{background:var(--pk);border-color:var(--pk);color:#fff}
 .btn.gr{background:var(--gr);border-color:var(--gr);color:#fff}
@@ -231,11 +240,35 @@ function itemHtml(it, open){
       + photoCheckHtml(it)
       + compCheckHtml(it)
       + (it.photos.length ? '<div class="thumbs">'+thumbs+'</div>' : '')
+      + rateHtml(it)
       + '<div class="acts">'
         + (it.approved_at ? '<button class="btn" onclick="approve('+it.lead_id+',false,this)">Undo approval</button><span style="align-self:center;color:var(--gy);font-size:13px">by '+esc(it.approved_by||'')+' · '+esc(it.approved_at)+'</span>'
                           : '<button class="btn gr" '+(it.n_done?'':'disabled')+' onclick="approve('+it.lead_id+',true,this)">✓ Approve decor</button>')
         + '<a class="btn" href="admin.html#booking-'+it.lead_id+'">Booking ↗</a><a class="btn" href="'+esc(it.link)+'" target="_blank">Decorator link ↗</a>'
       + '</div></div></div>';
+}
+// Rating + comments on the decor (2026-12-06, per Shruti)
+function rateHtml(it){
+  const r = it.rating || 0, id = it.lead_id;
+  return '<div class="rate" id="rt'+id+'" data-r="'+r+'"><div class="rate-h">Rate the decor</div>'
+    + '<div class="stars">'+[1,2,3,4,5].map(n=>'<button type="button" class="'+(n<=r?'on':'')+'" aria-label="'+n+' star'+(n>1?'s':'')+'" onclick="setStars('+id+','+n+')">★</button>').join('')
+      + '<span class="rate-l">'+(r?['','Poor','Below par','Okay','Good','Excellent'][r]:'Not rated')+'</span></div>'
+    + '<textarea id="rc'+id+'" rows="2" placeholder="Comments: what was good, what to improve">'+esc(it.rating_comment||'')+'</textarea>'
+    + '<div class="rate-f"><button class="btn pk" onclick="saveRating('+id+',this)">Save rating</button>'
+      + (it.rated_at ? '<span>Saved by '+esc(it.rated_by||'')+' · '+esc(it.rated_at)+'</span>' : '')+'</div></div>';
+}
+function setStars(id, n){
+  const box = document.getElementById('rt'+id); box.dataset.r = n;
+  box.querySelectorAll('.stars button').forEach((b,i)=>b.classList.toggle('on', i<n));
+  box.querySelector('.rate-l').textContent = ['','Poor','Below par','Okay','Good','Excellent'][n];
+}
+function saveRating(id, btn){
+  const box = document.getElementById('rt'+id), r = +box.dataset.r || null, c = document.getElementById('rc'+id).value.trim();
+  if(!r && !c){ toast('Pick the stars or write a comment first'); return; }
+  return busy(btn, async()=>{
+    await apiCall('/api/admin/decor-job/'+id+'/rating', {method:'POST', body: JSON.stringify({rating:r, comment:c, by:getName()})});
+    await load(); toast('✓ Rating saved');
+  });
 }
 function draw(){
   drawTabs();
