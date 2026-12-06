@@ -251,7 +251,7 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
         values={"s": start, "e": end})
     for r in ev:
         pv = r["paid_via"] or ("Paid" if r["paid"] else "Pending")
-        out.append({"source": "event", "person": (r["person_name"] or "").strip() or "(no name)",
+        out.append({"source": "event", "id": r["id"], "person": (r["person_name"] or "").strip() or "(no name)",
                     "lead_id": r["lead_id"], "event": (r["child_names"] or r["parent_name"] or "").strip(),
                     "event_date": r["event_date"].isoformat() if r["event_date"] else None,
                     "date": (r["bill_date"] or r["event_date"]).isoformat() if (r["bill_date"] or r["event_date"]) else None,
@@ -262,12 +262,33 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
                   COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via
            FROM finance_costs WHERE ym = :ym AND category <> 'owner'""", values={"ym": ym})
     for r in map(dict, oc):
-        out.append({"source": "cost", "person": (r["partner"] or "").strip() or "(no partner)",
+        out.append({"source": "cost", "id": r["id"], "person": (r["partner"] or "").strip() or "(no partner)",
                     "lead_id": None, "event": None, "event_date": None,
                     "date": r["spent_on"].isoformat() if r.get("spent_on") else None,
                     "category": r["category"], "details": r["description"], "amount": float(r["amount"] or 0),
                     "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending"})
     return {"month": ym, "rows": out}
+
+
+class EventPaidIn(BaseModel):
+    paid_via: str
+    by: Optional[str] = Field(None, max_length=80)
+
+
+@router.post("/finance/payouts/event/{row_id}/paid")
+async def set_event_payout_mode(row_id: int, body: EventPaidIn, x_admin_password: Optional[str] = Header(None)):
+    """Payouts page (2026-12-06): change how one Partners & Expenses row was paid
+    ('Pending' = unpaid). Same fields the booking's Partners & Expenses saves."""
+    _admin_only(x_admin_password)
+    from datetime import datetime
+    if body.paid_via not in PAID_VIA:
+        raise HTTPException(status_code=400, detail="Unknown payment mode.")
+    paid = body.paid_via != "Pending"
+    await database.execute(
+        "UPDATE event_team SET paid_via = :v, paid = :p, "
+        "paid_at = CASE WHEN :p THEN COALESCE(paid_at, :now) ELSE NULL END, updated_by = :by, updated_at = :now WHERE id = :id",
+        {"v": body.paid_via, "p": paid, "now": datetime.utcnow(), "by": (body.by or "Finance page")[:80], "id": row_id})
+    return {"ok": True}
 
 
 class PaidIn(BaseModel):
