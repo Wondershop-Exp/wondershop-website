@@ -3873,6 +3873,28 @@ async function importVendorCatalogue(vid, input){
   }catch(e){ if(st) st.innerHTML = '<div class="vol-miss" style="margin:0 0 10px">⚠️ '+esc(e.message)+'</div>'; }
   input.value = '';   // after the upload, so the same file can be picked again
 }
+// Decorator's average rating from decor-approvals.html (2026-12-06, per Shruti)
+function decorRatingHtml(v){
+  setTimeout(()=>loadDecorRatings(v.vendor_id), 0);
+  return '<div class="section-block" style="padding:16px 18px;margin-top:14px"><h3>⭐ Decor rating</h3><div id="vdRate" style="font-size:13px;color:var(--gy)">Loading…</div></div>';
+}
+async function loadDecorRatings(vid){
+  const el = document.getElementById('vdRate'); if(!el) return;
+  try{
+    const r = await apiCall('/api/admin/vendors/'+vid+'/decor-ratings');
+    const stars = n => '<span style="color:#F4B400;letter-spacing:1px">'+'★'.repeat(n)+'</span><span style="color:#D9D3E6;letter-spacing:1px">'+'★'.repeat(5-n)+'</span>';
+    if(!r.jobs){ el.innerHTML = 'No decor job cards with this decorator yet.'; return; }
+    el.innerHTML = '<div style="display:flex;align-items:baseline;gap:10px;color:var(--bk)">'
+        + (r.average ? '<b style="font-size:26px">'+r.average.toFixed(1)+'</b>'+stars(Math.round(r.average)) : '<b style="font-size:15px">Not rated yet</b>')
+        + '<span style="color:var(--gy)">'+r.count+' rated of '+r.jobs+' decor job'+(r.jobs>1?'s':'')+'</span></div>'
+      + (r.items.length ? '<div style="margin-top:10px;display:flex;flex-direction:column;gap:6px">'+r.items.map(i=>
+          '<div style="border-top:1px solid #F3F0F8;padding-top:6px"><div>'+(i.rating?stars(i.rating)+' ':'')
+          + '<a href="admin.html#booking-'+i.lead_id+'" style="color:var(--bk)">#'+i.lead_id+(i.child?' · '+esc(i.child):'')+'</a>'
+          + (i.event_date?' · '+esc(i.event_date):'')+(i.rated_by?' · by '+esc(i.rated_by):'')+'</div>'
+          + (i.comment?'<div style="color:var(--bk);margin-top:2px">'+esc(i.comment)+'</div>':'')+'</div>').join('')+'</div>' : '')
+      + '<div style="margin-top:8px"><a href="decor-approvals.html" target="_blank" style="font-size:12.5px">Rate decor on the approvals page ↗</a></div>';
+  }catch(e){ el.textContent = 'Could not load ratings.'; }
+}
 function vendorNotesHtml(v){
   setTimeout(()=>{ loadVendorNotes(v.vendor_id); loadVendorCards(v.vendor_id); }, 0);
   return '<div class="section-block" style="padding:16px 18px;margin-top:14px">'
@@ -4194,6 +4216,7 @@ function renderVendorForm(v){
     + (isCarnivalVendor(v) ? carnivalSectionHtml(v) : '')
     + (isHostVendor(v) ? hostSectionHtml(v) : '')
     + (isDJVendor(v) ? djSectionHtml(v) : '')
+    + (v.vendor_id && /decor/i.test(v.deals_in||'') ? decorRatingHtml(v) : '')
     + '<div class="section-block" style="padding:16px 18px;margin-top:14px">'
       + '<h3>Bank / Payment Details</h3>'
       + '<div class="status-card" style="align-items:flex-start;margin-top:10px">'+bankFieldsHtml+'</div>'

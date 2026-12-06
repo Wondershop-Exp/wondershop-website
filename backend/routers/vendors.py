@@ -244,6 +244,36 @@ async def get_vendor(vendor_id: int, x_admin_password: Optional[str] = Header(No
     return _row_out(row)
 
 
+# ─── Decor ratings (2026-12-06, per Shruti) ─────────────────────────────────
+# Average of the stars given on decor-approvals.html for the job cards where
+# this partner is the decorator (matched on name or contact name).
+@router.get("/vendors/{vendor_id}/decor-ratings")
+async def vendor_decor_ratings(vendor_id: int, x_admin_password: Optional[str] = Header(None)):
+    _require_admin(x_admin_password)
+    v = await database.fetch_one("SELECT name, primary_contact_name FROM vendor_master WHERE vendor_id = :id", {"id": vendor_id})
+    if not v:
+        raise HTTPException(status_code=404, detail="Vendor not found.")
+    names = [n.strip().lower() for n in (v["name"], v["primary_contact_name"]) if n and n.strip()]
+    if not names:
+        return {"count": 0, "average": None, "jobs": 0, "items": []}
+    try:
+        rows = await database.fetch_all(
+            """SELECT c.lead_id, c.rating, c.rating_comment, c.rated_by, c.rated_at, l.event_date, l.child_names
+                 FROM decor_job_cards c JOIN leads l ON l.lead_id = c.lead_id
+                WHERE LOWER(TRIM(COALESCE(c.decorator, ''))) = ANY(CAST(:n AS TEXT[]))
+                ORDER BY l.event_date DESC NULLS LAST""", {"n": names})
+    except Exception:
+        logger.exception(f"Vendor {vendor_id}: couldn't read decor ratings")
+        return {"count": 0, "average": None, "jobs": 0, "items": []}
+    rated = [r for r in rows if r["rating"]]
+    avg = round(sum(r["rating"] for r in rated) / len(rated), 1) if rated else None
+    items = [{"lead_id": r["lead_id"], "rating": r["rating"], "comment": r["rating_comment"] or "",
+              "rated_by": r["rated_by"], "event_date": str(r["event_date"] or ""),
+              "child": (str(r["child_names"] or "").split(",")[0] or "").strip()}
+             for r in rows if r["rating"] or r["rating_comment"]][:20]
+    return {"count": len(rated), "average": avg, "jobs": len(rows), "items": items}
+
+
 # ─── Notes (2026-10-28, per Shruti) ─────────────────────────────────────────
 # "give a comments box where I can input my thoughts so that later on I can
 # fetch them." Added here (Partners tab) or in Slack #vendor-contacts
