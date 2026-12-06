@@ -147,6 +147,8 @@ function djDraw(){
       + row('Floor / hall', inp('djFloor', d.floor, 'e.g. 3rd floor, Party Hall'))
       + row('Colours', inp('djColours', d.colours, 'e.g. Pink, lilac, gold'))
     + '</div>'
+    + '<label class="dj-check"><input type="checkbox" id="djOutdoor" '+((d.outdoor==null ? a.outdoor : d.outdoor)?'checked':'')+'> Outdoor area — ask the decorator for longer extension boards</label>'
+    + (a.location_type ? '<div class="dj-muted" style="margin:-2px 0 6px 26px">Location type on the booking: '+esc(a.location_type)+'</div>' : '')
     + row('Venue notes', '<textarea id="djVenueNotes" rows="2" placeholder="e.g. Use service lift. No tape on walls.">'+v(d.venue_notes)+'</textarea>')
 
     + '<div class="dj-h">3. Decor pictures <small>from the booking: uploaded picture, finalized design, decor dropdown, and decor-area photos from the venue form / recce. Untick any the decorator shouldn\'t get. The first ticked decor picture goes on the WhatsApp image.</small></div>'
@@ -166,7 +168,7 @@ function djDraw(){
       + (card ? '<button class="fb-btn gh" onclick="djCompCheck(this)" title="AI reads the decor picture and the quote, and lists anything missing here">🤖 Check against decor picture</button>' : '')
       + (card ? '<a class="fb-btn gh" href="decor-approvals.html#'+DJ_LEAD+'" target="_blank">Compare &amp; approve ↗</a>' : '') + '</div>'
     + compCheckHtml(DJ.comp_check)
-    + row('Custom requests from the client', '<textarea id="djCustom" rows="2" placeholder="Anything special the decorator must make">'+v(d.custom_requests)+'</textarea>')
+    + row('Custom requests from the client', '<textarea id="djCustom" rows="2" placeholder="Anything special the decorator must make">'+v(d.custom_requests || a.decor_requests || '')+'</textarea>', a.decor_requests ? 'Pre-filled from the decor remarks on the sales quote. Goes in the WhatsApp message.' : 'Goes in the WhatsApp message.')
     + '<label class="dj-check"><input type="checkbox" id="djNameNeeded" '+(d.child_name_needed?'checked':'')+' onchange="document.getElementById(\'djNameWrap\').style.display=this.checked?\'\':\'none\'"> Decorator needs the child\'s name</label>'
     + '<div class="dj-muted" style="margin:-2px 0 6px 26px">Only when they make something with the name, e.g. name lights or letters. Leave off when the name is already on the flex.</div>'
     + '<div id="djNameWrap" style="margin-left:26px;max-width:320px;'+(d.child_name_needed?'':'display:none')+'">'+row('Name to show', inp('djChildName', d.child_name, a.child_name || 'Child\'s name'))+'</div>'
@@ -291,6 +293,7 @@ function readForm(){
   d.hide_pics = Array.from(document.querySelectorAll('.dj-pic-show')).filter(c=>!c.checked).map(c=>c.dataset.url);
   d.ready_by = g('djReady').trim(); d.floor = g('djFloor').trim(); d.colours = g('djColours').trim();
   d.venue_notes = g('djVenueNotes').trim(); d.custom_requests = g('djCustom').trim();
+  if(document.getElementById('djOutdoor')) d.outdoor = document.getElementById('djOutdoor').checked;
   d.child_name_needed = !!(document.getElementById('djNameNeeded')||{}).checked; d.child_name = g('djChildName').trim();
   d.ours = g('djOurs').split(',').map(x=>x.trim()).filter(Boolean);
   d.pickup_location = g('djPickup').trim(); d.pickup_by = g('djPickupBy').trim();

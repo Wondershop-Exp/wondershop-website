@@ -142,9 +142,10 @@ function draw(){
       + (t.packup_strict ? '<div style="margin:8px 0;padding:10px 12px;background:#FDECEC;color:#9B2C2C;border-radius:10px;font-weight:700">⚠️ Strict packup — the venue must be cleared by '+esc(t.packup || 'the packup time')+'.</div>' : '');
   }
 
-  if(v.venue || v.maps || (v.venue_photos||[]).length || (v.floor_plans||[]).length){
+  if(v.venue || v.maps || v.outdoor || (v.venue_photos||[]).length || (v.floor_plans||[]).length){
     h += '<div class="card"><h2>Venue</h2>'
       + (v.venue ? '<div style="font-size:18px">'+esc(v.venue)+(v.floor ? '<br><b>'+esc(v.floor)+'</b>' : '')+'</div>' : '')
+      + (v.outdoor ? '<div class="note" style="background:#FFE9C7;font-weight:800">⚠️ Outdoor area — bring longer extension boards</div>' : '')
       + (v.venue_notes ? '<div class="note">'+esc(v.venue_notes)+'</div>' : '')
       + ((v.venue_photos||[]).length ? '<div style="font-weight:800">Where the decor goes</div>' : '')
       + (v.venue_photos||[]).map(function(p){ return (p.type === 'video'
@@ -167,7 +168,7 @@ function draw(){
     h += '</div>';
   }
   if(v.name_request) h += '<div class="req"><span>NAME</span>'+esc(v.name_request.replace(/^Child's name:\s*/, ''))+'</div>';
-  if(v.custom_requests) h += '<div class="req"><span>SPECIAL REQUEST</span>'+esc(v.custom_requests)+'</div>';
+  if(v.custom_requests) h += '<div class="req"><span>CLIENT\'S SPECIAL REQUEST</span>'+esc(v.custom_requests)+'</div>';
   h += '</div>';
 
   if((v.bring||[]).length){

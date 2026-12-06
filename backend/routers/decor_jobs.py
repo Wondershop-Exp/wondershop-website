@@ -182,6 +182,16 @@ async def _auto_from_booking(lead_id: int, pw: Optional[str]) -> dict:
         return _s(f.get("customer_choice"), 2000)
 
     venue = val("venue")
+
+    def remark(key):
+        f = fields.get(key)
+        if not f or f.get("removed"):
+            return ""
+        txt = re.sub(r"\[[^\]]{0,60}\]\s*", "", str(f.get("remarks") or ""))   # drop "[Shruti, 02/12 8PM]"
+        return _s(" ".join(x.strip() for x in txt.splitlines() if x.strip()), 800)
+
+    loc = val("location_type")
+    outdoor = bool(re.search(r"terrace|garden|lawn|turf|outdoor|open[- ]air|poolside|rooftop|ground", f"{loc} {venue}", re.I))
     out = {
         "event_date": (val("event_date") or str(d.get("event_date") or ""))[:10],
         "event_time": val("event_time"),
@@ -194,6 +204,9 @@ async def _auto_from_booking(lead_id: int, pw: Optional[str]) -> dict:
         "age": _age(val("child_ages")),
         "child_name": (_first(val("child_names")).split(" ") or [""])[0].title(),
         "kids": val("kids_count"),
+        # Client's decor requests from the sales quote (2026-12-06, per Shruti)
+        "decor_requests": remark("svc_decor"),
+        "location_type": loc, "outdoor": outdoor,
         "theme": val("theme"),
         "package": "Decor", "decor_name": "", "spec": [], "addons": [], "pictures": [],
     }
@@ -501,7 +514,7 @@ def default_data(auto: dict, decor_row: Optional[dict] = None) -> dict:
 
     return {
         "colours": "", "ready_by": "", "floor": "", "venue_notes": "",
-        "components": comps, "custom_requests": "",
+        "components": comps, "custom_requests": auto.get("decor_requests") or "",
         "child_name_needed": False, "child_name": "",
         "ours": ours, "pickup_location": "Wondershop office", "pickup_by": "",
         "stand": "", "balloons": balloons, "age_item": "Light" if age_light else "Foil balloon",
@@ -554,7 +567,8 @@ def clean_data(raw: dict) -> dict:
         # Volunteers block (2026-12-02): reporting time + team lead for the volunteer WhatsApp
         "compare_pick": _s(r.get("compare_pick"), 40),   # photo used for the mockup compare (2026-12-05)
         "vol_report": _s(r.get("vol_report"), 20), "vol_lead": _s(r.get("vol_lead"), 60),
-        "vol_lead_phone": _s(r.get("vol_lead_phone"), 20), "vol_duty": _s(r.get("vol_duty"), 60),
+        "vol_lead_phone": _s(r.get("vol_lead_phone"), 20),
+        "outdoor": None if r.get("outdoor") is None else bool(r.get("outdoor")), "vol_duty": _s(r.get("vol_duty"), 60),
         # Venue photos / floor plans ticked for the decorator (None = never picked)
         "venue_pick": None if r.get("venue_pick") is None else
                       [int(x) for x in (r.get("venue_pick") or [])[:MAX_VENUE_MEDIA] if str(x).isdigit()],
@@ -642,7 +656,9 @@ def view_of(card: dict, photos: List[dict]) -> dict:
         "pictures": pics, "venue_photos": venue_pics, "floor_plans": floor_plans,
         "components": [{"label": c["label"], "qty": c.get("qty") or "", "notes": c.get("notes") or "", "by": c.get("by") or ""}
                        for c in dt.get("components") or [] if c.get("on")],
-        "custom_requests": dt.get("custom_requests") or "", "name_request": name_req,
+        "custom_requests": dt.get("custom_requests") or a.get("decor_requests") or "", "name_request": name_req,
+        "outdoor": (bool(a.get("outdoor")) or bool(re.search(r"outdoor|terrace|garden|lawn|open[- ]air|poolside", dt.get("floor") or "", re.I)))
+                   if dt.get("outdoor") is None else bool(dt.get("outdoor")),
         "bring": bring, "ours": dt.get("ours") or [],
         "pickup_location": dt.get("pickup_location") or "", "pickup_by": dt.get("pickup_by") or "",
         "returns": dt.get("returns") or [],
@@ -677,6 +693,23 @@ def message_of(v: dict, link: str) -> str:
         L.append(f"Venue: {venue}")
     if v["maps"]:
         L.append(f"Map: {v['maps']}")
+    if v.get("outdoor"):   # 2026-12-06, per Shruti
+        L.append("*⚠️ OUTDOOR AREA — bring LONGER extension boards (power points may be far)*")
+    # Every ticked item on the job card (2026-12-05, per Shruti — the Happy
+    # Birthday LED light was only on the link and got missed).
+    items = v.get("components") or []
+    if items or v.get("colours"):
+        L += ["", "*Decor items:*"]
+        if v.get("colours"):
+            L.append(f"Colours: {v['colours']}")
+        for c in items:
+            qty = (c.get("qty") or "").strip()
+            notes = (c.get("notes") or "").strip()
+            L.append(f"• {c['label']}" + (f" × {qty}" if qty else "") + (f" ({notes})" if notes else ""))
+    if v.get("name_request"):
+        L.append(v["name_request"])
+    if v.get("custom_requests"):
+        L += ["", f"*Client's special requests:* {v['custom_requests']}"]
     if v["bring"]:
         L += ["", "You bring: " + ", ".join(v["bring"])]
     if v["ours"]:
