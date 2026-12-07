@@ -243,6 +243,25 @@ async def list_vendor_names(x_admin_password: Optional[str] = Header(None)):
     return {"names": [r["name"] for r in rows]}
 
 
+@router.get("/vendors/bank-details")
+async def vendor_bank_details(name: str = "", x_admin_password: Optional[str] = Header(None)):
+    """Bank details of a partner by name, for the 'Account details' popup on a
+    booking's Partners & expenses row (2026-12-07, per Shruti). Admin only."""
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    n = (name or "").strip()
+    if not n:
+        raise HTTPException(status_code=400, detail="Type the partner's name first.")
+    r = await database.fetch_one(
+        """SELECT vendor_id, name, primary_contact_name, primary_mobile, bank_account_holder_name, bank_name,
+                  bank_account_number, bank_ifsc_code, bank_branch_name, (cancelled_cheque_file IS NOT NULL) AS has_cheque
+           FROM vendor_master WHERE LOWER(TRIM(name)) = LOWER(:n) OR LOWER(TRIM(primary_contact_name)) = LOWER(:n)
+           ORDER BY is_active DESC, vendor_id LIMIT 1""", {"n": n})
+    if not r:
+        raise HTTPException(status_code=404, detail=f"{n} isn't in the partners list.")
+    return dict(r)
+
+
 @router.get("/vendors/{vendor_id}")
 async def get_vendor(vendor_id: int, x_admin_password: Optional[str] = Header(None)):
     _require_admin(x_admin_password)

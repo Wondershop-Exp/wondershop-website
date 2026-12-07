@@ -2162,7 +2162,40 @@ function teamRowHtml(r, i){
     + '<td style="width:100px"><input type="number" class="tm-amt" min="0" step="1" value="'+(r.amount==null?'':r.amount)+'" placeholder="₹"></td>'
     + '<td style="width:118px"><select class="tm-via" onchange="this.closest(\'tr\').classList.toggle(\'paid\', this.value!==\'Pending\')">'+viaOpts+'</select>'
     + '</td>'
+    + '<td style="width:34px"><button type="button" class="icon-btn" title="Account details" aria-label="Account details" onclick="showBankDetails(this)">🏦</button></td>'
     + '<td style="width:30px"><button type="button" class="icon-btn" title="Remove" onclick="teamRemove('+i+')">✕</button></td></tr>';
+}
+// Account details popup (2026-12-07, per Shruti): the partner's bank details
+// from the partners list, with copy buttons, for paying them.
+async function showBankDetails(btn){
+  const name = btn.closest('tr').querySelector('.tm-name').value.trim();
+  if(!name){ showToast('Type the partner name first.'); return; }
+  let r;
+  try{ r = await apiCall('/api/admin/vendors/bank-details?name='+encodeURIComponent(name)); }
+  catch(e){ if(e.message!=='unauthorized') showToast(e.message); return; }
+  const rows = [['Account holder', r.bank_account_holder_name], ['Bank', r.bank_name], ['Account number', r.bank_account_number],
+                ['IFSC', r.bank_ifsc_code], ['Branch', r.bank_branch_name], ['Phone (for UPI)', r.primary_mobile]];
+  const has = rows.slice(0,4).some(x=>x[1]);
+  let ov = document.getElementById('bankPop');
+  if(!ov){ ov = document.createElement('div'); ov.id = 'bankPop'; document.body.appendChild(ov);
+    ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:999;padding:16px';
+    ov.addEventListener('click', e=>{ if(e.target===ov) ov.remove(); }); }
+  ov.innerHTML = '<div role="dialog" aria-modal="true" aria-label="Account details" style="background:#fff;border-radius:14px;padding:18px 18px 14px;width:100%;max-width:420px;box-shadow:0 10px 40px rgba(0,0,0,.2)">'
+    + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><b style="font-size:16px">🏦 '+esc(r.name||name)+'</b><button type="button" class="icon-btn" onclick="document.getElementById(\'bankPop\').remove()" aria-label="Close">✕</button></div>'
+    + (has ? '' : '<div style="background:#FFF4DE;color:#975A16;border-radius:8px;padding:8px 10px;font-size:13px;margin-bottom:8px">No bank details on file. Ask them to fill the partner form, or add them in Partners.</div>')
+    + rows.filter(x=>x[1]).map(([k,val])=>'<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--li2)"><span style="width:120px;color:var(--gy);font-size:12.5px">'+k+'</span>'
+        + '<b style="flex:1;font-size:14px;word-break:break-all">'+esc(val)+'</b><button type="button" class="mini-btn" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(String(val)))+').then(()=>showToast(\'✓ Copied\'))">Copy</button></div>').join('')
+    + '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">'
+      + (has ? '<button type="button" class="mini-btn" onclick="navigator.clipboard.writeText('+esc(JSON.stringify(rows.filter(x=>x[1]).map(x=>x[0]+': '+x[1]).join('\n')))+').then(()=>showToast(\'✓ All details copied\'))">Copy all</button>' : '')
+      + (r.has_cheque ? '<button type="button" class="mini-btn" onclick="openCheque('+r.vendor_id+')">View cancelled cheque</button>' : '')
+    + '</div></div>';
+}
+async function openCheque(id){
+  try{
+    const res = await fetch(API+'/api/admin/vendors/'+id+'/cancelled-cheque', {headers:{'X-Admin-Password': getPw()}});
+    if(!res.ok) throw new Error('Could not open the cheque');
+    window.open(URL.createObjectURL(await res.blob()), '_blank');
+  }catch(e){ showToast(e.message); }
 }
 function readTeamRows(){
   return Array.from(document.querySelectorAll('#teamBlock tbody tr')).map(tr=>({
@@ -2188,7 +2221,7 @@ function drawTeamBlock(d){
   block.innerHTML = '<datalist id="teamJobsList">'+teamJobOptions(d).map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'
     + '<datalist id="teamCatsList">'+TEAM_CATS.map(x=>'<option value="'+esc(x)+'">').join('')+'</datalist>'
     + '<div style="font-size:12.5px;color:var(--gy);margin-bottom:8px">Every cost for this event — partners (pick from the partners list), volunteers per activity or station, and anything else like transport, printing or materials. One row per payment. Not visible to the sales team.</div>'
-    + '<div style="overflow-x:auto"><table class="team-tbl"><thead><tr><th>Partner</th><th>Category</th><th>Details</th><th>Bill date</th><th>Amount (₹)</th><th>Paid via</th><th></th></tr></thead><tbody>'
+    + '<div style="overflow-x:auto"><table class="team-tbl"><thead><tr><th>Partner</th><th>Category</th><th>Details</th><th>Bill date</th><th>Amount (₹)</th><th>Paid via</th><th></th><th></th></tr></thead><tbody>'
     + TEAM.map((r,i)=>teamRowHtml(r,i)).join('')
     + '</tbody></table></div>'
     + (TEAM.length ? '' : '<div style="font-size:12.5px;color:var(--gy);padding:6px 0">Nothing added yet.</div>')
