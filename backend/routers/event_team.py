@@ -436,6 +436,11 @@ async def refresh_invites(lead_id: int) -> dict:
 
 def schedule_refresh(lead_id: int):
     import asyncio
+    try:   # the booking's own event on contact@'s calendar (2026-12-07)
+        from routers.booking_calendar import kick
+        kick(lead_id)
+    except Exception:
+        logger.exception("couldn't schedule calendar sync")
     try:
         asyncio.get_running_loop().create_task(refresh_invites(lead_id))
     except Exception:

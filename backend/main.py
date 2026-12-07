@@ -30,10 +30,13 @@ async def lifespan(app: FastAPI):
     _pr_task = asyncio.create_task(_pr.scheduler())   # day-before team email (2026-11-29)
     from routers import decor_checks as _dc
     _dc_task = asyncio.create_task(_dc.scheduler())   # daily decor components check (2026-12-05)
+    from routers import booking_calendar as _bc
+    _bc_task = asyncio.create_task(_bc.scheduler())   # bookings on contact@ calendar (2026-12-07)
     yield
     _report_task.cancel()
     _pr_task.cancel()
     _dc_task.cancel()
+    _bc_task.cancel()
     await disconnect_db()
 
 app = FastAPI(
