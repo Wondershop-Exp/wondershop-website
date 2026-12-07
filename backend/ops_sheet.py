@@ -322,7 +322,14 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
     row("Host", [part("svc_host")], notes=notes_for("host"))
     sugg = [str(x.get("text")).strip() for x in (_j((pb or {}).get("new_activity_suggestions")) or [])
             if isinstance(x, dict) and str(x.get("text") or "").strip()]
-    row("Activities", [part("svc_activities")], notes=notes_for("activity_notes")
+    # Custom activities added on the booking / sales quote (2026-12-07, per
+    # Shruti — #… go carting + balloon shoot were missing from the ops sheet).
+    _cust = [t for t in (d.get("to_be_confirmed") or []) if t.get("kind") == "custom"
+             and str(t.get("status") or "").lower() != "removed"]
+    _cust_part = (("Custom: " + ", ".join(_e(t.get("name") or t.get("label")) + ("" if str(t.get("status") or "").lower() == "confirmed"
+                                                                                  else " <span class='hint'>(to be confirmed)</span>")
+                                          for t in _cust)), "", "", "") if _cust else None
+    row("Activities", [part("svc_activities"), _cust_part], notes=notes_for("activity_notes")
         + (["Not in our list yet (to evaluate): " + ", ".join(sugg)] if sugg else []))
     row("Music", [part("svc_dj"), part("addon_dj_lights", "Lights"), part("addon_dj_smoke", "Smoke machine")], notes=notes_for("music"))
     row("Piñata", [part("svc_pinata")], notes=notes_for("pinata_type"))

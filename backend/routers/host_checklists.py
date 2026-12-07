@@ -139,6 +139,8 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
 
     # Activities, one station each
     acts = [a.strip() for a in re.split(r",(?![^(]*\))", val("svc_activities")) if a.strip()]
+    acts += [t.get("name") for t in (d.get("to_be_confirmed") or [])   # custom activities too (2026-12-07)
+             if t.get("kind") == "custom" and str(t.get("status") or "").lower() != "removed" and t.get("name")]
     for a in acts:
         base = _base(a)
         out.append({"key": _key(a, taken), "name": re.sub(r"\s*\(.*$", "", a).strip() or a,
