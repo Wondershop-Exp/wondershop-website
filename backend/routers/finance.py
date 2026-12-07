@@ -247,26 +247,32 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
                   t.bill_date, l.event_date, l.child_names, l.parent_name, l.status
            FROM event_team t JOIN leads l ON l.lead_id = t.lead_id
            WHERE COALESCE(t.amount, 0) <> 0 AND COALESCE(l.status, '') <> 'Cancelled'
-             AND COALESCE(t.bill_date, l.event_date) >= :s AND COALESCE(t.bill_date, l.event_date) < :e""",
-        values={"s": start, "e": end})
+             AND ((COALESCE(t.bill_date, l.event_date) >= :s AND COALESCE(t.bill_date, l.event_date) < :e)
+                  -- 2026-12-07: still-unpaid payouts from earlier months carry into this month
+                  OR (COALESCE(t.bill_date, l.event_date) < :s AND COALESCE(t.bill_date, l.event_date) >= :first
+                      AND NOT t.paid AND COALESCE(t.paid_via, 'Pending') = 'Pending'))""",
+        values={"s": start, "e": end, "first": date(int(START_YM[:4]), int(START_YM[4:]), 1)})
     for r in ev:
         pv = r["paid_via"] or ("Paid" if r["paid"] else "Pending")
+        d0 = r["bill_date"] or r["event_date"]
         out.append({"source": "event", "id": r["id"], "person": (r["person_name"] or "").strip() or "(no name)",
                     "lead_id": r["lead_id"], "event": (r["child_names"] or r["parent_name"] or "").strip(),
                     "event_date": r["event_date"].isoformat() if r["event_date"] else None,
                     "date": (r["bill_date"] or r["event_date"]).isoformat() if (r["bill_date"] or r["event_date"]) else None,
                     "category": r["role"], "details": r["assigned_to"], "amount": float(r["amount"] or 0),
-                    "paid_via": pv, "paid": pv != "Pending"})
+                    "paid_via": pv, "paid": pv != "Pending", "carried": bool(d0 and d0 < start)})
     oc = await database.fetch_all(
         """SELECT id, ym, spent_on, category, partner, description, amount, paid,
                   COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via
-           FROM finance_costs WHERE ym = :ym AND category <> 'owner'""", values={"ym": ym})
+           FROM finance_costs WHERE category <> 'owner' AND (ym = :ym
+                OR (ym < :ym AND ym >= :first AND COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) = 'Pending'))""",
+        values={"ym": ym, "first": START_YM})
     for r in map(dict, oc):
         out.append({"source": "cost", "id": r["id"], "person": (r["partner"] or "").strip() or "(no partner)",
                     "lead_id": None, "event": None, "event_date": None,
-                    "date": r["spent_on"].isoformat() if r.get("spent_on") else None,
+                    "date": r["spent_on"].isoformat() if r.get("spent_on") else f"{r['ym'][:4]}-{r['ym'][4:]}-01",
                     "category": r["category"], "details": r["description"], "amount": float(r["amount"] or 0),
-                    "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending"})
+                    "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending", "carried": r["ym"] < ym})
     return {"month": ym, "rows": out}
 
 
