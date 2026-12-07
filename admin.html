@@ -995,6 +995,12 @@ body.role-sales .admin-only{display:none!important}
     <div id="vendorTableWrap" style="display:none">
       <button class="add-field-btn" style="margin:0 0 12px" onclick="window.open('vendor-onboarding.html','_blank')">+ Add partner</button>
       <button class="add-field-btn" style="margin:0 0 12px 8px" onclick="window.open('decor-rate-cards.html','_blank')">Decor rate cards</button>
+      <label style="margin:0 0 12px 8px;font-size:13px;color:var(--gy);display:inline-flex;align-items:center;gap:6px">Show
+        <select id="vendorStatusSel" onchange="try{localStorage.setItem('ws_vendor_status',this.value)}catch(e){};loadVendors(document.getElementById('searchQ').value.trim())" style="font:inherit;font-size:13px;padding:6px 8px;border:1px solid #E5E7EB;border-radius:8px;background:#fff">
+          <option value="active">Active partners</option>
+          <option value="inactive">Inactive partners</option>
+          <option value="all">All partners</option>
+        </select></label>
       <div id="vendorListWrap">
         <table class="list">
           <thead><tr>
@@ -3703,7 +3709,12 @@ async function loadVendors(q){
   if(!body) return;   // view not in the DOM yet on first paint — harmless no-op
   body.innerHTML = '<tr><td colspan="7" style="padding:16px;color:#6B7280">Loading...</td></tr>';
   try{
-    const path = '/api/admin/vendors'+(q?('?q='+encodeURIComponent(q)):'');
+    // 2026-12-07, per Shruti: active partners by default (plus anything awaiting review); dropdown for inactive / all.
+    const sel = document.getElementById('vendorStatusSel');
+    if(sel && !sel.dataset.init){ sel.dataset.init='1'; try{ const sv=localStorage.getItem('ws_vendor_status'); if(sv) sel.value=sv; }catch(e){} }
+    const st = sel ? sel.value : 'active';
+    const params = []; if(q) params.push('q='+encodeURIComponent(q)); if(st && st!=='all') params.push('status='+st);
+    const path = '/api/admin/vendors'+(params.length?('?'+params.join('&')):'');
     const d = await apiCall(path);
     const vendors = d.vendors||[];
     updateBubble('vendorBubble', d.pending_review_count||0);
@@ -3718,7 +3729,9 @@ async function loadVendors(q){
           +((v.missing||[]).length ? '<div class="vol-miss-tag" title="'+esc(v.missing.join(', '))+'">'+v.missing.length+' detail'+(v.missing.length>1?'s':'')+' missing</div>' : '')+'</td>'
         +'<td>'+esc(v.city||'—')+'</td>'
         +'<td>'+vendorOriginCellHtml(v)+'</td>'
-        +'<td>'+(v.is_active
+        +'<td>'+(v.duplicate_of_id
+            ? '<span class="status-pill status-NotInterested">Duplicate</span>'
+            : v.is_active
             ? '<span class="status-pill status-Converted">Active</span>'
             : '<span class="status-pill status-NotInterested">Inactive</span>')+'</td>'
       +'</tr>'

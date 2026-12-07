@@ -191,6 +191,7 @@ def _values_for_write(body: VendorRequest) -> dict:
 
 @router.get("/vendors")
 async def list_vendors(q: Optional[str] = None, active_only: bool = False, pending_review: bool = False,
+                        status: Optional[str] = None,
                         x_admin_password: Optional[str] = Header(None)):
     _require_admin(x_admin_password)
     where = []
@@ -206,6 +207,14 @@ async def list_vendors(q: Optional[str] = None, active_only: bool = False, pendi
         values["q"] = f"%{q}%"
     if active_only:
         where.append("is_active = TRUE")
+    # 2026-12-07, per Shruti: the Partners list shows active partners by
+    # default, with a dropdown for inactive ones. Rows waiting for review
+    # (new form / Slack submissions start inactive) stay in the default view
+    # so the review queue never disappears.
+    if status == "active":
+        where.append(f"((is_active = TRUE AND duplicate_of_id IS NULL) OR {_NEEDS_REVIEW_SQL})")
+    elif status == "inactive":
+        where.append(f"((is_active = FALSE OR duplicate_of_id IS NOT NULL) AND NOT {_NEEDS_REVIEW_SQL})")
     if pending_review:
         where.append(_NEEDS_REVIEW_SQL)
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
