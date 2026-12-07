@@ -72,7 +72,7 @@ async def live_grand_total(lead_id: int, fallback: float = 0.0) -> float:
 PAID_VIA = ["Pending", "Gpay", "Cash", "Bank transfer", "UPI (other)", "Card"]   # same as event_team
 # "owner" = money put in by the co-founders/owners (2026-10-28): not a cost - shown
 # under Financing in the cash flow, never in the P&L.
-CATEGORIES = {"man", "rent", "elec", "wifi", "tech", "mkt", "shopx", "other", "owner"}   # "tech" 2026-11-22; "sample" removed 2026-11-30 (now under Other, migration 094)
+CATEGORIES = {"man", "rent", "elec", "wifi", "tech", "mkt", "shopx", "other", "owner", "income"}   # "income" = other income (referral fees...) 2026-12-07; "tech" 2026-11-22; "sample" removed 2026-11-30 (now under Other, migration 094)
 START_YM = "202610"   # finance tracking starts Oct 2026 (per Shruti)
 
 
@@ -264,7 +264,7 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
     oc = await database.fetch_all(
         """SELECT id, ym, spent_on, category, partner, description, amount, paid,
                   COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via
-           FROM finance_costs WHERE category <> 'owner' AND (ym = :ym
+           FROM finance_costs WHERE category NOT IN ('owner', 'income') AND (ym = :ym
                 OR (ym < :ym AND ym >= :first AND COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) = 'Pending'))""",
         values={"ym": ym, "first": START_YM})
     for r in map(dict, oc):
