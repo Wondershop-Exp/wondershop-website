@@ -1636,6 +1636,7 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
         "is_booking": is_booking,
         "is_spy_booking": is_spy_booking,
         "lead_source": lead.get("lead_source"),   # editable on the booking page (2026-10-17)
+        "sales_lead": lead.get("event_sales_lead"),   # editable on the booking page (2026-12-07)
         "pending_custom_pinata": pending_custom_pinata,
         # Read-only computed status for a booking (New/Upcoming/Complete/
         # Cancelled); the raw editable pipeline status for a lead.
@@ -3462,6 +3463,31 @@ async def set_lead_source(lead_id: int, body: LeadSourceRequest, x_admin_passwor
            VALUES (:id, 'lead_source', 'Lead Source', 'field_value', :o, :n, :by, :ts)""",
         values={"id": lead_id, "o": row["lead_source"], "n": new, "by": who, "ts": datetime.utcnow()})
     return {"success": True, "lead_source": new}
+
+
+# ─── Sales lead, editable on a booking (2026-12-07, per Shruti) ─────────────
+class SalesLeadRequest(ChangedByRequest):
+    sales_lead: Optional[str] = None
+
+
+@router.post("/bookings/{lead_id}/sales-lead")
+async def set_sales_lead(lead_id: int, body: SalesLeadRequest, x_admin_password: Optional[str] = Header(None)):
+    _require_admin(x_admin_password)
+    who = (body.changed_by or "").strip()
+    if not who:
+        raise HTTPException(status_code=400, detail="changed_by is required.")
+    row = await database.fetch_one("SELECT event_sales_lead FROM leads WHERE lead_id = :id", values={"id": lead_id})
+    if not row:
+        raise HTTPException(status_code=404, detail="Not found.")
+    new = (body.sales_lead or "").strip()[:100] or None
+    if new == row["event_sales_lead"]:
+        return {"success": True, "sales_lead": new}
+    await database.execute("UPDATE leads SET event_sales_lead = :v WHERE lead_id = :id", values={"v": new, "id": lead_id})
+    await database.execute(
+        """INSERT INTO booking_change_log (lead_id, field_key, field_label, change_type, old_value, new_value, changed_by, changed_at)
+           VALUES (:id, 'event_sales_lead', 'Sales Lead', 'field_value', :o, :n, :by, :ts)""",
+        values={"id": lead_id, "o": row["event_sales_lead"], "n": new, "by": who, "ts": datetime.utcnow()})
+    return {"success": True, "sales_lead": new}
 
 
 # ─── TO BE CONFIRMED (2026-10-03, per Shruti) ───────────────────────────────
