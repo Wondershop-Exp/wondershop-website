@@ -242,12 +242,26 @@ async def _party_info(lead_id: int):
                                       values={"id": lead_id})
     except Exception:
         pass
+    ov = {}
+    try:   # times edited on the booking page win over the sales sheet's
+        ov = {r["field_key"]: r["customer_choice_override"] for r in await database.fetch_all(
+            "SELECT field_key, customer_choice_override FROM booking_field_overrides WHERE lead_id = :id "
+            "AND field_key IN ('venue_handover_time', 'packup_time')", values={"id": lead_id})}
+    except Exception:
+        pass
     vol = await _volunteer_info(lead_id)
-    # Calendar blocked from the reporting time when set (2026-12-04, per Shruti)
-    start = _hm(vol["report"]) or _hm(pb and pb["venue_handover_time"]) or _hm(lead.get("event_time")) or (10, 0)
     d0 = lead["event_date"]
-    st = datetime(d0.year, d0.month, d0.day, *start)
-    endhm = _hm(pb and pb["packup_time"])
+    # Team reports at the reporting time when set, else 1 hour before the party
+    # starts (2026-12-09, per Shruti — #1436 Sunny got 12 PM, the decorator's
+    # venue handover, for a 3:30 PM party). Handover only if there's no party time.
+    ev = _hm(lead.get("event_time"))
+    if _hm(vol["report"]):
+        st = datetime(d0.year, d0.month, d0.day, *_hm(vol["report"]))
+    elif ev:
+        st = datetime(d0.year, d0.month, d0.day, *ev) - timedelta(hours=1)
+    else:
+        st = datetime(d0.year, d0.month, d0.day, *(_hm(ov.get("venue_handover_time") or (pb and pb["venue_handover_time"])) or (10, 0)))
+    endhm = _hm(ov.get("packup_time") or (pb and pb["packup_time"]))
     en = datetime(d0.year, d0.month, d0.day, *endhm) if endhm else st + timedelta(hours=4)
     if en <= st:
         en = st + timedelta(hours=4)
@@ -472,3 +486,11 @@ def schedule_partner_invites(*names):
         asyncio.get_running_loop().create_task(invite_partner_upcoming(*names))
     except Exception:
         logger.exception("couldn't schedule partner invites")
+
+
+@router.post("/admin/event-team/{lead_id}/refresh-invites")
+async def refresh_invites_now(lead_id: int, x_admin_password: Optional[str] = Header(None)):
+    """Re-send the party's calendar invite with the current times (2026-12-09)."""
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    return await refresh_invites(lead_id)
