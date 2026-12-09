@@ -255,12 +255,22 @@ async def _party_info(lead_id: int):
     # starts (2026-12-09, per Shruti — #1436 Sunny got 12 PM, the decorator's
     # venue handover, for a 3:30 PM party). Handover only if there's no party time.
     ev = _hm(lead.get("event_time"))
-    if _hm(vol["report"]):
-        st = datetime(d0.year, d0.month, d0.day, *_hm(vol["report"]))
-    elif ev:
-        st = datetime(d0.year, d0.month, d0.day, *ev) - timedelta(hours=1)
+    ho = _hm(ov.get("venue_handover_time") or (pb and pb["venue_handover_time"]))
+    ev_dt = datetime(d0.year, d0.month, d0.day, *ev) if ev else None
+    ho_dt = datetime(d0.year, d0.month, d0.day, *ho) if ho else None
+    rep_dt = datetime(d0.year, d0.month, d0.day, *_hm(vol["report"])) if _hm(vol["report"]) else None
+    is_spy = False
+    try:
+        is_spy = bool(await database.fetch_one("SELECT 1 FROM spy_clue_jobs WHERE lead_id = :id LIMIT 1", values={"id": lead_id})) \
+            or "spy" in str(lead.get("theme") or "").lower()
+    except Exception:
+        is_spy = "spy" in str(lead.get("theme") or "").lower()
+    if rep_dt:
+        st = rep_dt
+    elif ev_dt:
+        st = ev_dt - timedelta(hours=1)
     else:
-        st = datetime(d0.year, d0.month, d0.day, *(_hm(ov.get("venue_handover_time") or (pb and pb["venue_handover_time"])) or (10, 0)))
+        st = ho_dt or datetime(d0.year, d0.month, d0.day, 10, 0)
     endhm = _hm(ov.get("packup_time") or (pb and pb["packup_time"]))
     en = datetime(d0.year, d0.month, d0.day, *endhm) if endhm else st + timedelta(hours=4)
     if en <= st:
@@ -269,6 +279,7 @@ async def _party_info(lead_id: int):
     venue = (lead.get("venue") or "").strip()
     maps = (lead.get("venue_maps_link") or "").strip()
     return {"lead": lead, "st": st, "en": en, "child": child, "venue": venue, "maps": maps,
+            "ev_dt": ev_dt, "ho_dt": ho_dt, "rep_dt": rep_dt, "is_spy": is_spy,
             "report": vol["report"], "coord": vol["coord"], "coord_phone": vol["coord_phone"],
             "title": _heading(venue, lead.get("city"), st),
             "cancelled": lead.get("status") == "Cancelled"}
@@ -319,7 +330,8 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
     """ONE calendar event per party (2026-11-29, per Shruti — "1 single invite
     to everyone"): every host / volunteer / decorator with an email plus the
     team inbox are attendees of the same event; `to` is who gets this email."""
-    import base64, time
+    import base64, re, time
+    from datetime import timedelta
     from email.message import EmailMessage
     import httpx
     from config import settings
@@ -328,13 +340,13 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
     fmt = lambda x: x.strftime("%Y%m%dT%H%M%S")
     org = settings.EMAIL_FROM or TEAM_INBOX
     location = venue + (f" — {maps}" if maps and venue else maps)
-    roster = "\n".join(f"- {c}{(' (' + d + ')') if d else ''}: {n}" for n, c, d, _e in team)
+    roster = None   # filled below, with each person's reach-by time
     coord = (info.get("coord") or "") + (f" · {info['coord_phone']}" if info.get("coord_phone") else "")
     report = info.get("report") or ""
 
-    def desc_for(with_roster, duty=""):
+    def desc_for(with_roster, duty="", reach=None):
         return (f"Wondershop party #{lead_id}.\n" + (f"Your duty: {duty}\n" if duty else "")
-                + (f"Report by: {report}\n" if report else "")
+                + (f"Please reach by: {reach.strftime('%I:%M %p').lstrip('0')}\n" if reach else "")
                 + (f"Venue: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
                 + (f"Event Coordinator: {coord}\n" if coord else "")
                 + (f"\nTeam:\n{roster}\n" if (roster and with_roster) else "") + "\nPlease keep this time free. Questions? +91 90044 35362")
@@ -351,7 +363,26 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
             out.append(f"ATTENDEE;CN={_ics_esc(n)};ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:{e}")
         return out
 
-    def ics_for(att_lines, desc):
+    def start_for(role, details=""):
+        """When each person should be there (2026-12-09, per Shruti): decorator at
+        the venue handover; host, tattoo, face painting, hair styling 1 hour
+        before the party; spy-party volunteers 1.5 hours before; other
+        volunteers at the reporting time, else 1 hour before."""
+        from datetime import timedelta as _td
+        r, d_ = (role or "").lower(), (details or "").lower()
+        ev, ho, rp = info.get("ev_dt"), info.get("ho_dt"), info.get("rep_dt")
+        if r.startswith("decor"):
+            return ho or (ev - _td(hours=2) if ev else st)
+        if not ev:
+            return rp or st
+        if "volunteer" in r and info.get("is_spy") and not re.search(r"tattoo|face|hair", d_):
+            return rp or ev - _td(minutes=90)
+        if r == "host" or re.search(r"tattoo|face paint|hair", d_):
+            return ev - _td(hours=1)
+        return rp or ev - _td(hours=1)
+
+    def ics_for(att_lines, desc, start=None):
+        start = start or st
         return "\r\n".join([
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Wondershop Experiences//Party team//EN", f"METHOD:{method}", "CALSCALE:GREGORIAN",
         "BEGIN:VTIMEZONE", "TZID:Asia/Kolkata", "BEGIN:STANDARD", "DTSTART:19700101T000000",
@@ -359,23 +390,30 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         "BEGIN:VEVENT", f"UID:wse-party-{lead_id}@wondershopexperiences.com",
         f"SEQUENCE:{seq}",
         f"DTSTAMP:{datetime.utcnow().strftime('%Y%m%dT%H%M%SZ')}",
-        f"DTSTART;TZID=Asia/Kolkata:{fmt(st)}", f"DTEND;TZID=Asia/Kolkata:{fmt(en)}",
+        f"DTSTART;TZID=Asia/Kolkata:{fmt(start)}", f"DTEND;TZID=Asia/Kolkata:{fmt(en if en > start else start + timedelta(hours=4))}",
         f"SUMMARY:{_ics_esc(info['title'])}", f"LOCATION:{_ics_esc(location)}", f"DESCRIPTION:{_ics_esc(desc)}",
         f"ORGANIZER;CN=Wondershop Experiences:mailto:{org}"] + att_lines + [
         "STATUS:" + ("CANCELLED" if method == "CANCEL" else "CONFIRMED"),
         "BEGIN:VALARM", "TRIGGER:-PT12H", "ACTION:DISPLAY", "DESCRIPTION:Party tomorrow", "END:VALARM",
         "END:VEVENT", "END:VCALENDAR", ""])
 
-    when = st.strftime("%a %d %b %Y, %I:%M %p").replace(" 0", " ") + " – " + en.strftime("%I:%M %p").lstrip("0")
+    def when_for(start):
+        return start.strftime("%a %d %b %Y, %I:%M %p").replace(" 0", " ") + " – " + en.strftime("%I:%M %p").lstrip("0")
+    roster = "\n".join(f"- {c}{(' (' + d + ')') if d else ''}: {n} · reach {start_for(c, d).strftime('%I:%M %p').lstrip('0')}"
+                       for n, c, d, _e in team)
+    team_starts = [start_for(c, d) for _n, c, d, _e in team] or [st]
+    earliest = min(team_starts + [st])
     word = "Cancelled" if method == "CANCEL" else ("Updated" if update else "Invitation")
     token = await _get_gmail_access_token()
     for email in to:
         me = next(((n, c, d) for n, c, d, e in team if e and e.lower() == email.lower()), None)
+        my_start = start_for(me[1], me[2]) if me else earliest
+        when = when_for(my_start)
         hi = f"Hi {me[0].split()[0]}," if me else "Hi team,"
         role = (f"You're on the team as {me[1]}.\n" + (f"Your duty / station: {me[2]}\n" if me[2] else "") + "\n") if me else ""
         text = (f"{hi}\n\n" + ("This party has been cancelled — the calendar event is removed.\n" if method == "CANCEL" else
                 ("The details have changed — your calendar is updated.\n\n" if update else "") + role
-                + (f"Report by: {report}\n" if report else "")
+                + f"Please reach by: {my_start.strftime('%I:%M %p').lstrip('0')}\n"
                 + f"When: {when}\n" + (f"Where: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
                 + (f"Event Coordinator: {coord}\n" if coord else "")
                 + (f"\nTeam:\n{roster}\n" if (roster and not me) else "") + "\nPlease tap Yes on the invite to confirm.")
@@ -390,10 +428,10 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         # person's copy lists only them + the team inbox; the team inbox's
         # copy lists everyone. Same event id, so it's still one event.
         if email.lower() == TEAM_INBOX.lower():
-            ics = ics_for(att_lines_for(attendees), desc_for(True))
+            ics = ics_for(att_lines_for(attendees), desc_for(True), earliest)
         else:   # names hidden too (2026-11-29, per Shruti)
             ics = ics_for(att_lines_for([(me[0] if me else email, email), ("Wondershop Experiences", TEAM_INBOX)]),
-                          desc_for(False, me[2] if me else ""))
+                          desc_for(False, me[2] if me else "", my_start), my_start)
         msg.add_alternative(ics, subtype="calendar")
         msg.get_payload()[-1].set_param("method", method)
         msg.add_attachment(ics.encode("utf-8"), maintype="application", subtype="ics", filename="invite.ics")
