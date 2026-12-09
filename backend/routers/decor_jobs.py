@@ -777,6 +777,8 @@ async def _decor_partner_row(lead_id: int) -> Optional[dict]:
 
 async def _store_photo(card: dict, kind: str, slot: str, raw: bytes, source: str, by: Optional[str]) -> dict:
     box = next((p for p in card["data"].get("photos") or [] if p.get("slot") == slot), None)
+    from image_convert import to_jpeg_if_heic
+    raw, _m = to_jpeg_if_heic(raw)   # iPhone HEIC -> JPEG (2026-12-09)
     mime = _sniff(raw)
     if kind == "done":
         want = _box_type(box)

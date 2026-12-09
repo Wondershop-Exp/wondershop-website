@@ -246,11 +246,14 @@ async def upload(vid: int, file: UploadFile = File(...), tags: str = Form(""), c
                  x_admin_password: Optional[str] = Header(None)):
     _require_admin(x_admin_password)
     await _get(vid)
+    from image_convert import is_heic, to_jpeg_if_heic   # iPhone HEIC -> JPEG (2026-12-09)
     mime = (file.content_type or "").lower()
+    data = await file.read()
+    if is_heic(data, mime, file.filename or ""):
+        data, mime = to_jpeg_if_heic(data, mime, file.filename or "")
     kind = "image" if mime.startswith("image/") else "video" if mime.startswith("video/") else None
     if not kind:
         raise HTTPException(status_code=400, detail="Please upload a photo or a video.")
-    data = await file.read()
     cap = vi.MAX_IMAGE_BYTES if kind == "image" else vi.MAX_VIDEO_BYTES
     if not data or len(data) > cap:
         raise HTTPException(status_code=413 if data else 400,

@@ -674,11 +674,14 @@ def _clean_tags(tags: str) -> list:
 @router.post("/venue-info/{token}/media")
 async def public_upload(token: str, file: UploadFile = File(...), tags: str = Form(""), caption: str = Form("")):
     row = await _by_token(token)
+    from image_convert import is_heic, to_jpeg_if_heic   # iPhone HEIC -> JPEG (2026-12-09)
     mime = (file.content_type or "").lower()
+    data = await file.read()
+    if is_heic(data, mime, file.filename or ""):
+        data, mime = to_jpeg_if_heic(data, mime, file.filename or "")
     kind = "image" if mime.startswith("image/") else "video" if mime.startswith("video/") else None
     if not kind:
         raise HTTPException(status_code=400, detail="Please upload a photo or a video.")
-    data = await file.read()
     cap = MAX_IMAGE_BYTES if kind == "image" else MAX_VIDEO_BYTES
     if len(data) > cap:
         raise HTTPException(status_code=413, detail=f"That {kind} is too large — up to {cap // (1024 * 1024)} MB please."

@@ -169,6 +169,8 @@ async def upload_ref(
         raise HTTPException(status_code=400, detail="No image was received — please choose a file and try again.")
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(status_code=400, detail="That image is too large — please keep it under 7 MB.")
+    from image_convert import to_jpeg_if_heic
+    raw, _m = to_jpeg_if_heic(raw)   # iPhone HEIC -> JPEG (2026-12-09)
     kind = _sniff(raw)
     if not kind:
         raise HTTPException(status_code=400, detail="Please upload a JPG, PNG or WEBP image.")
@@ -390,6 +392,8 @@ async def upload_activity_photo(lead_id: int, image: UploadFile = File(...),
         raise HTTPException(status_code=400, detail="No image was received — please choose a file and try again.")
     if len(raw) > MAX_FILE_BYTES:
         raise HTTPException(status_code=400, detail="That image is too large — please keep it under 7 MB.")
+    from image_convert import to_jpeg_if_heic
+    raw, _m = to_jpeg_if_heic(raw)   # iPhone HEIC -> JPEG (2026-12-09)
     kind = _sniff(raw)
     if not kind:
         raise HTTPException(status_code=400, detail="Please upload a JPG, PNG or WEBP image.")
