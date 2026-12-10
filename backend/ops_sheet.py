@@ -365,13 +365,64 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
 
     # Who is doing what (Partners & Expenses, admin only — no amounts).
     if is_admin and team:
+        # WhatsApp message per partner with their own ready time (2026-12-10, per
+        # Shruti): default 30 min before the party; date, day, time, venue, venue
+        # type and Maps — no kids count. Copy button; hidden when printed.
+        from routers.event_team import _hm
+        _ev = _hm(val("event_time"))
+        def _t12(h, m):
+            return f"{h % 12 or 12}:{m:02d} {'AM' if h < 12 else 'PM'}"
+        ready_default = ""
+        if _ev:
+            _mins = _ev[0] * 60 + _ev[1] - 30
+            ready_default = _t12((_mins // 60) % 24, _mins % 60)
+        try:
+            _area = __import__("event_naming").area_of(val("venue"), val("city"))
+        except Exception:
+            _area = ""
+        _d = val("event_date")
+        try:
+            _dd = datetime.strptime(_d[:10], "%Y-%m-%d")
+            _n = _dd.day
+            _day = _dd.strftime("%a") + f", {_n}{'th' if 11 <= _n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(_n % 10, 'th')} " + _dd.strftime("%b")
+        except (TypeError, ValueError):
+            _day = _d or ""
+        msg_info = {"day": _day, "time": t12("event_time") or "", "venue": val("venue") or "", "maps": val("venue_maps_link") or "",
+                    "vtype": val("location_type") or "", "area": _area,
+                    "child": ((val("child_names") or "").split(",")[0].strip().split(" ")[0].title()),
+                    "age": (val("child_ages") or "").split(",")[0].strip()}
         trs = []
-        for r in team:
+        for i, r in enumerate(team):
             ph = phones.get(r["partner"].strip().lower())
             trs.append(f"<tr><td class='lbl'>{_e(r.get('category') or '—')}</td><td>{_e(r['partner'])}</td>"
-                       f"<td>{_e(r.get('details') or '')}</td><td class='ph'>{_e(ph or '')}</td></tr>")
+                       f"<td>{_e(r.get('details') or '')}</td><td class='ph'>{_e(ph or '')}</td>"
+                       f"<td class='noprint msgc'><input class='rt' id='rt{i}' value='{_e(ready_default)}' placeholder='Ready by' aria-label='Ready by'>"
+                       f"<button type='button' onclick='copyMsg({i})'>📋 Copy message</button></td></tr>")
+        team_js = [{"job": r.get("category") or "", "name": r["partner"], "details": r.get("details") or ""} for r in team]
         out.append("<h2>Team — who is doing what</h2><table class='grid'><thead><tr><th>Job</th><th>Partner</th>"
-                   "<th>Details</th><th>Phone</th></tr></thead><tbody>" + "".join(trs) + "</tbody></table>")
+                   "<th>Details</th><th>Phone</th><th class='noprint msgc'>Ready by · message</th></tr></thead><tbody>" + "".join(trs) + "</tbody></table>"
+                   + "<script>var WS_MSG=" + json.dumps(msg_info).replace("</", "<\\/") + ",WS_TEAM=" + json.dumps(team_js).replace("</", "<\\/") + ";"
+                   + r"""
+function ordAge(a){var n=parseInt(a,10);if(!n)return a;var s=(n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th');return n+s;}
+function copyMsg(i){
+  var m=WS_MSG,t=WS_TEAM[i],ready=(document.getElementById('rt'+i).value||'').trim();
+  var first=(t.name||'').trim().split(/\s+/)[0];
+  var head='*Event confirmed: '+m.day+(m.area?' | '+m.area:'')+(m.time?' | '+m.time.replace(/\s+/g,''):'')+'*';
+  var L=[head,'Hi '+first+'! 👋',''];
+  if(m.child) L.push('🎂 '+m.child+"'s"+(m.age?' '+ordAge(m.age):'')+' birthday');
+  L.push('📅 '+m.day+(m.time?' · party starts '+m.time:''));
+  if(ready) L.push('⏰ Please be ready by *'+ready+'*');
+  L.push('🎯 Your job: '+(t.job||'')+(t.details?' – '+t.details:''));
+  if(m.venue) L.push('📍 '+m.venue);
+  if(m.vtype) L.push('🏠 Venue type: '+m.vtype);
+  if(m.maps) L.push('','*Maps Link*: '+m.maps);
+  L.push('','Please reply 👍 to confirm.');
+  var txt=L.join('\n');
+  function done(){var b=document.querySelectorAll('.msgc button')[i];if(b){var o=b.textContent;b.textContent='✓ Copied';setTimeout(function(){b.textContent=o;},1500);}}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(txt).then(done,function(){fb(txt);done();});}else{fb(txt);done();}
+}
+function fb(txt){var a=document.createElement('textarea');a.value=txt;document.body.appendChild(a);a.select();try{document.execCommand('copy');}catch(e){}a.remove();}
+</script>""")
     elif is_admin:
         out.append("<h2>Team — who is doing what</h2><p class='muted'>No partners added yet — add them in "
                    "Partners &amp; Expenses on the booking page.</p>")
@@ -499,6 +550,8 @@ tr{break-inside:avoid}
 .pack{background:#FBF9FF;border:1px solid #EDE6FA;border-radius:8px;padding:8px 10px}
 .lnk{font-size:11.5px;color:#5B4F70;margin-top:3px;word-break:break-all}
 .ph{white-space:nowrap}
+.msgc{white-space:nowrap}.msgc .rt{width:84px;padding:4px 6px;border:1px solid #D8CFEA;border-radius:6px;font:inherit;font-size:12px;margin-right:4px}
+.msgc button{padding:4px 8px;border:1px solid #D8CFEA;border-radius:6px;background:#fff;font:inherit;font-size:12px;cursor:pointer}
 .svc td:nth-child(1){width:15%}.svc td:nth-child(3){width:20%}.svc td:nth-child(4){width:24%}
 thead{display:table-header-group}
 /* Print (2026-11-20, per Shruti — "the ops sheet should be print friendly"):

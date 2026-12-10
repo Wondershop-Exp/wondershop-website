@@ -163,6 +163,8 @@ def ops_pdf(page_html: str) -> Optional[bytes]:
         return None
     h = page_html.replace("₹", "Rs. ").replace("☑", "[x]").replace("☐", "[ ]").replace("✓", "OK")
     h = _re.sub(r"<div class='bar'>.*?</div>", "", h, flags=_re.S)
+    h = _re.sub(r"<t[dh] class='noprint[^']*'>.*?</t[dh]>", "", h, flags=_re.S)   # message buttons (2026-12-10)
+    h = _re.sub(r"<script>.*?</script>", "", h, flags=_re.S)
     h = _re.sub("[\U0001F300-\U0001FAFF\u2600-\u27BF\uFE0F]", "", h)
     h = h.replace("</style>", "body{font-family:Helvetica;font-size:9.5pt;padding:0}.kvi span{padding-right:6px}"
                               "table{width:100%}td,th{vertical-align:top}</style>", 1)
