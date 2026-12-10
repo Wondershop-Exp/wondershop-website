@@ -93,11 +93,12 @@ SOURCES = {
     "stall":     ("Stall",              None),
     "website":   ("Website",            None),
     "chatgpt":   ("ChatGpt",            None),   # 2026-10-23
+    "ai":        ("AI",                 None),   # 2026-12-10: Gemini, Perplexity, Claude, "AI search"…
     "wagroup":   ("WhatsApp Group Enquiry", None),   # 2026-11-14
 }
 _HELP_LABELS = [("ad", "Instagram ad"), ("dm", "Instagram DM"), ("broadcast", "WhatsApp broadcast"),
                 ("facebook", "Facebook"), ("google", "Google"), ("referral", "Referral (referred by …)"),
-                ("repeat", "Repeat"), ("wsr", "WSR Repeat"), ("stall", "Stall"), ("website", "Website"), ("chatgpt", "ChatGpt"),
+                ("repeat", "Repeat"), ("wsr", "WSR Repeat"), ("stall", "Stall"), ("website", "Website"), ("chatgpt", "ChatGpt"), ("ai", "AI"),
                 ("wagroup", "WhatsApp group")]
 
 
@@ -125,6 +126,8 @@ _SOURCE_RULES = [   # first match wins
     ("referral",  r"referr?al|\breferred\b|\bref\b|\breference\b|recommended by"),
     ("stall",     r"\bstall\b|exhibition|\bflea\b|pop-?up"),
     ("website",   r"\bwebsite\b|\bweb\b|build-?a-?birthday|\bbuilder\b"),
+    ("chatgpt",   r"chat\s*-?gpt|\bgpt\b|open\s*ai"),
+    ("ai",        r"\bai\b(?!\s*-?\s*sens)|\ba\.i\.?|artificial intelligence|\bgemini\b|perplexity|\bclaude\b|\bcopilot\b|\bllm\b"),
 ]
 REFERRER_RE = re.compile(r"(?:referred|referral|reference|recommended|ref)\b\s*(?:by|from|of)?\s*[:\-–]?\s*"
                          r"([A-Za-z][A-Za-z .']{1,40}?)\s*(?=$|[,;()\-–—|]|\s+(?:for|wants|looking|needs|and)\b)", re.I)

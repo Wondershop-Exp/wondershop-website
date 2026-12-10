@@ -96,7 +96,7 @@ function setupFY(){const ks=allMonths().map(m=>m.ym);if(!ks.length)ks.push('2026
  $('#fy').value=prev||String(fys[0]);$('#gen').textContent='from Bookings + costs entered here'}
 // 2026-10-16 — marketing costs carry a lead source; payment mode as on bookings.
 const PAY_MODES=['Pending','Gpay','Cash','Bank transfer','UPI (other)','Card'];
-let LEAD_SOURCES=['Instagram','Facebook','Google','Repeat','WSR Repeat','Stall','Referral','Website','WhatsApp Broadcast','ChatGpt','WhatsApp Group Enquiry','Brand / general']   // replaced on load from /finance/lead-sources (the Sales Quotation list);
+let LEAD_SOURCES=['Instagram','Facebook','Google','Repeat','WSR Repeat','Stall','Referral','Website','WhatsApp Broadcast','ChatGpt','AI','WhatsApp Group Enquiry','Brand / general']   // replaced on load from /finance/lead-sources (the Sales Quotation list);
 const LS_RULES=[[/facebook|instagram|meta|aisensy/i,'Instagram'],[/google/i,'Google'],[/wonderfest/i,'Wonderfest Feb 2026'],[/rotary/i,'Powai Rotary Christmas Stall 2025']];
 const defLS=p=>{for(const [rx,s] of LS_RULES)if(rx.test(p||''))return s;return ''};
 const todayIST=()=>new Date(Date.now()+5.5*3600e3).toISOString().slice(0,10);
