@@ -881,14 +881,20 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
     # gap wins so Grand Total never sits above the sales quote total.
     if _lq:
         _gap = round(sum(a - _lq.get(line_key(l), a) for l, a in items), 2)
+        # A line quoted ABOVE its list price raises that line's MRP to the
+        # quote (2026-12-12, per Shruti — #1357: decor ₹11k + main-door flex +
+        # sunboard, transport for a far venue). The special discount (stored
+        # discount minus the old item gap) is kept as it was.
+        if any(_lq.get(line_key(l), a) > a + 0.005 for l, a in items):
+            special = max(0.0, round(discount_amt - max(0.0, _gap), 2))
+            items = [(l, max(a, _lq.get(line_key(l), a))) for l, a in items]
+            total_mrp = round(sum(a for _l, a in items), 2)
+            _gap = round(sum(a - _lq.get(line_key(l), a) for l, a in items), 2)
+            discount_amt = round(min(_gap + special, total_mrp), 2)
+            pct = round((discount_amt / total_mrp * 100.0), 2) if total_mrp else 0.0
         if _gap > discount_amt:
             discount_amt = round(min(_gap, total_mrp), 2)
             pct = round((discount_amt / total_mrp * 100.0), 2) if total_mrp else 0.0
-        # Quotes ABOVE the list prices overall (2026-12-12, per Shruti — #1357:
-        # ₹40,000 of quotes − ₹500 special showed ₹38,000): add the excess, so
-        # Grand Total = sales quote total − special discount.
-        if _gap < 0:
-            quote_adj = max(quote_adj, round(-_gap, 2))
     grand_total = max(0.0, round(total_mrp - discount_amt + extra_total + quote_adj, 2))
 
     return {
