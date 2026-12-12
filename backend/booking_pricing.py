@@ -891,7 +891,9 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         # sunboard, transport for a far venue). The special discount (stored
         # discount minus the old item gap) is kept as it was.
         if any(_lq.get(line_key(l), a) > a + 0.005 for l, a in items):
-            special = max(0.0, round(discount_amt - max(0.0, _gap), 2))
+            # the item gap the booking page shows = the lines quoted BELOW list
+            _below = round(sum(max(0.0, a - _lq.get(line_key(l), a)) for l, a in items), 2)
+            special = max(0.0, round(discount_amt - _below, 2))
             items = [(l, max(a, _lq.get(line_key(l), a))) for l, a in items]
             total_mrp = round(sum(a for _l, a in items), 2)
             _gap = round(sum(a - _lq.get(line_key(l), a) for l, a in items), 2)
