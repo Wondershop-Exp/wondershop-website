@@ -179,8 +179,13 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
         if nm and pr <= 0:
             # no price yet = "To be confirmed"; ₹0 = Included (2026-11-30)
             tbc = _raw in (None, "")
+            # a standard add-on typed as a custom item (e.g. "Cutouts" at ₹0):
+            # strike its list price (2026-12-12, per Shruti)
+            from booking_pricing import DECOR_ADDONS as _DA
+            _std = next((p for _k, n, p in _DA if n.lower() == nm.lower()), None)
             lines.append({"name": f"Add-on: {nm}", "details": [], "image": _dcp.get(nm),
-                          "price": None if tbc else 0.0, **({"price_text": "To be confirmed"} if tbc else {})})
+                          "price": None if tbc else 0.0, **({"price_text": "To be confirmed"} if tbc else {}),
+                          **({"strike": float(_std)} if (_std and not tbc) else {})})
     # Finalized design picked on the booking (2026-11-15, per Shruti): its
     # name under the decor line, and its photo when it's a catalogue design.
     _dz = cust_val("addon_decor_design")
