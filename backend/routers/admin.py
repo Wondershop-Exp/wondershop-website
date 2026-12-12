@@ -1671,6 +1671,7 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
                      "total_mrp": pricing["total_mrp"], "discount_pct": pricing["discount_pct"],
                      "discount_amt": pricing["discount_amt"], "extra_items": pricing["extra_items"],
                      "quote_adjustment": pricing.get("quote_adjustment") or 0,
+                     "quote_adjustment_manual": pricing.get("quote_adjustment_manual") or 0,
                      "items": pricing["items"], "unpriced": pricing["unpriced"],
                      "line_quotes_set": pricing.get("line_quotes_set", False),
                      "gifts_separate": pricing.get("gifts_separate"),
