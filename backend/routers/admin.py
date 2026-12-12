@@ -446,7 +446,7 @@ PINATA_OPTIONS = [
 EINVITE_OPTIONS = [_opt(x) for x in [
     # "Custom Design" (2026-10-14, per Shruti — "most of the cases we make
     # custom invites"): ₹1,000 like the website; on the To be confirmed card.
-    "No selection", "Custom Design", "Video + Reminder", "Art Party", "Frozen (Elsa)", "Frozen (Anna)", "Ramayana", "Little Singham",
+    "No selection", "Custom Design", "Video Invite", "Art Party", "Frozen (Elsa)", "Frozen (Anna)", "Ramayana", "Little Singham",
     "Spy × K-Pop", "Spy Detective", "Spy Party (Classic)", "Spy Squad", "Unicorn",
     "Superhero (3D)", "Superhero (Pop Art)", "Football × Spy Mission", "Football × Spy Mission (Alt)",
     "Harry Potter", "Imposter Mission", "Imposter Mission (Alt)", "K-Pop Idol Collage", "K-Pop Bestie",
@@ -2105,7 +2105,7 @@ def _compute_ideal_subtotal(req: dict, activities: list, kids_count: Optional[in
     total += _cost_plus_addons("pinata_type", cat.PINATA_TIER_PRICES.get(pinata_cc) if pinata_cc else None)
     total += _cost_plus_addons("photographer", cat.PHOTO_TIER_PRICES.get(photo_cc) if photo_cc else None)
     ei = _req("einvite_type")
-    total += _cost_plus_addons("einvite_type", cat.EINVITE_TIER_PRICES.get(ei.get("selected")))
+    total += _cost_plus_addons("einvite_type", cat.EINVITE_TIER_PRICES.get(ei.get("selected")) or cat.EINVITE_TIER_PRICES_OLD.get(ei.get("selected")))
     total += _cost_plus_addons("save_the_date")
 
     # Any other requirements category this function doesn't special-case
@@ -2403,7 +2403,7 @@ async def _copy_sales_data_to_admin_overrides(lead_id: int, who: str) -> None:
     if "svc_einvite" not in already:
         tier = ei.get("selected")
         if tier:
-            standard = cat.EINVITE_TIER_PRICES.get(tier)
+            standard = cat.EINVITE_TIER_PRICES.get(tier) or cat.EINVITE_TIER_PRICES_OLD.get(tier)
             cost = ei.get("cost")
             remark = None
             if standard is not None and cost is not None:

@@ -178,8 +178,8 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
         if nm and pr <= 0:
             # no price yet = "To be confirmed"; ₹0 = Included (2026-11-30)
             tbc = _raw in (None, "")
-            lines.append({"name": f"Add-on: {nm}", "details": [], "image": _dcp.get(nm), "price": None,
-                          "price_text": "To be confirmed" if tbc else "Included"})
+            lines.append({"name": f"Add-on: {nm}", "details": [], "image": _dcp.get(nm),
+                          "price": None if tbc else 0.0, **({"price_text": "To be confirmed"} if tbc else {})})
     # Finalized design picked on the booking (2026-11-15, per Shruti): its
     # name under the decor line, and its photo when it's a catalogue design.
     _dz = cust_val("addon_decor_design")
@@ -374,10 +374,13 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
     _q_gap = round(sum(float(i["amount"] or 0) - float(i["quote"] if i.get("quote") is not None else (i["amount"] or 0))
                        for i in (P.get("items") or [])), 2)
     total_mrp = round(total_mrp - _q_gap, 2)
+    # Only a hand-typed adjustment hides line prices; item quotes above their
+    # list price just show at their quote (2026-12-12, per Shruti — #1357).
+    _manual_adj = float(P.get("quote_adjustment_manual", P.get("quote_adjustment")) or 0)
     # Quoted above the list prices (2026-10-09, per Shruti — travel / hidden
     # costs): the client sees the total only — no list prices per line and
     # no separate charge for the difference.
-    if float(P.get("quote_adjustment") or 0) > 0.5:
+    if _manual_adj > 0.5:
         for s in sections:
             if s.get("billed_separately"):
                 continue
@@ -389,12 +392,12 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
                 # no list rates either ("15 kids × ₹1,500 per child")
                 ln["details"] = [re.sub(r"\s*×\s*(~~)?₹[\d,.]+(~~)?(\s*₹[\d,.]+)?\s*per child", "", x) if isinstance(x, str) else x
                                  for x in (ln.get("details") or [])]
-        total_mrp += float(P.get("quote_adjustment") or 0)
+        total_mrp += _manual_adj
     extra_total = round(sum(a for _l, a in extras), 2)
     grand = _money(val("bill_grand_total"))
     discount = max(0.0, float(P.get("discount_amt") or 0) - max(0.0, _q_gap))
     subtotal = round(total_mrp + extra_total, 2)
-    _show_gap = round(max(0.0, _q_gap), 2) if not float(P.get("quote_adjustment") or 0) > 0.5 else 0.0
+    _show_gap = round(max(0.0, _q_gap), 2) if not _manual_adj > 0.5 else 0.0
     if grand is None:
         grand = round(subtotal - discount, 2)
     # Advance / balance on the party bill (2026-10-25, per Shruti).
@@ -472,7 +475,7 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
             # Total savings vs list prices (2026-11-20, per Shruti): item-wise
             # sales-quote discounts + any special discount on the total.
             "savings": round(max(0.0, float(P.get("total_mrp") or 0) + extra_total - grand), 2)
-                       if not float(P.get("quote_adjustment") or 0) > 0.5 else 0,
+                       if not _manual_adj > 0.5 else 0,
         },
         "extra_terms": cust_val("terms_conditions"),
         # Payment box (bank details + UPI QR) only until the advance is paid (2026-10-16).

@@ -128,7 +128,7 @@ def einvite_price(name: Optional[str]) -> float:
     if name and name.strip().lower().startswith("custom"):
         return float(cat.EINVITE_CUSTOM_PRICE)   # website's Custom Design tier
     if name and "video" in name.lower():
-        return float(cat.EINVITE_TIER_PRICES["Video + Reminder"])
+        return float(cat.EINVITE_TIER_PRICES["Video Invite"])
     return float(cat.EINVITE_TIER_PRICES.get(name or "", EINVITE_FLAT_CHARGE))
 
 # Admin dropdown label  <->  builder key for Gift Packaging.
@@ -672,7 +672,7 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
     if einvite and einvite != "No selection":
         # 2026-10-05, per Shruti — Video + Reminder is ₹2,000 (the sales
         # panel's and the homepage packages' price), not the flat ₹500.
-        add(f"E-Invite: {einvite}", einvite_price(einvite))
+        add("E-Invite: " + einvite.replace("Video + Reminder", "Video Invite"), einvite_price(einvite))
     # 2026-10-01, per Shruti — Save the Date picked in the sales panel was
     # missing from the booking's Total MRP. Copied across as e.g. "Yes (₹0)"
     # (the sales quote, informational); priced at its list price here.
@@ -872,6 +872,7 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         quote_adj = max(0.0, float(str(_resolved(cur, "bill_quote_adjustment", removed) or 0).replace(",", "")))
     except ValueError:
         quote_adj = 0.0
+    quote_adj_manual = quote_adj   # typed by hand (travel / hidden costs)
     _lq = line_quotes(cur, removed)
     _lq.update(_custom_quotes)   # custom activity: TBC card price = sales quote
     # 2026-11-04, per Shruti: Grand Total = sum of the sales quotes (minus any
@@ -897,6 +898,7 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         "extra_total": extra_total,
         "grand_total": grand_total,
         "quote_adjustment": round(quote_adj, 2),
+        "quote_adjustment_manual": round(quote_adj_manual, 2),
         "items": [{"label": l, "amount": a, "key": line_key(l), "field": field_for_label(l),
                    "quote": _lq.get(line_key(l), a)} for l, a in items],
         "line_quotes_set": bool(_lq),

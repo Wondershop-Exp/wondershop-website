@@ -74,6 +74,7 @@ SAFE_MIGRATIONS = [
     "096_decor_checks.sql",   # 2026-12-05 AI decor checks (components, photo vs mockup)
     "097_host_checklists.sql",   # 2026-12-05 host checklist page
     "098_booking_calendar.sql",   # 2026-12-07 bookings on contact@ Google Calendar
+    "099_video_invite_rename.sql",   # 2026-12-12 Video + Reminder -> Video Invite
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 
