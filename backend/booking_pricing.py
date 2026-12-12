@@ -883,6 +883,11 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         if _gap > discount_amt:
             discount_amt = round(min(_gap, total_mrp), 2)
             pct = round((discount_amt / total_mrp * 100.0), 2) if total_mrp else 0.0
+        # Quotes ABOVE the list prices overall (2026-12-12, per Shruti — #1357:
+        # ₹40,000 of quotes − ₹500 special showed ₹38,000): add the excess, so
+        # Grand Total = sales quote total − special discount.
+        if _gap < 0:
+            quote_adj = max(quote_adj, round(-_gap, 2))
     grand_total = max(0.0, round(total_mrp - discount_amt + extra_total + quote_adj, 2))
 
     return {
