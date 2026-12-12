@@ -2039,6 +2039,16 @@ function tbcHtml(d){
     + '<div class="tbc-sub">Price-on-request activities and custom designs. Enter the price quoted to the client (Save price) — it is added to the Total MRP — then Mark confirmed once the vendor confirms.</div>'
     + rows + '</div>';
 }
+// Remove a custom activity from the Activities section (2026-12-12, per Shruti)
+async function removeCustomAct(key, btn){
+  const who = getName();
+  if(!who){ showToast('⚠ Set "Editing as" name at the top first.'); highlightWhoName(); return; }
+  if(btn) btn.disabled = true;
+  try{
+    await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/tbc', {method:'POST', body: JSON.stringify({changed_by: who, key, status: 'removed'})});
+    showToast('✓ Custom activity removed'); await loadDetail();
+  }catch(e){ if(btn) btn.disabled = false; if(e.message!=='unauthorized') showToast('⚠ '+e.message); }
+}
 async function tbcRemove(i){
   const t = TBC_ITEMS[i]; if(!t) return;
   const who = getName();
@@ -5319,6 +5329,7 @@ function customActsHtml(){
       + ' <small style="color:var(--gy)">'+(t.per_child?'per child · ':'flat · ')+(t.status==='confirmed'?'confirmed':'to be confirmed')+'</small></span>'
       + '<span style="font-size:12.5px;color:var(--gy)">MRP '+(m==null?'—':_inr(m))+'</span>'
       + '<span style="font-size:12.5px">Sales quote '+box+'</span>'
+      + (CURRENT_DETAIL.locked ? '' : '<button type="button" class="icon-btn" title="Remove this custom activity" aria-label="Remove '+esc(t.name)+'" onclick="removeCustomAct(\''+esc(t.key)+'\', this)">✕</button>')
       + (m!=null && q!=null && q<m ? '<span class="lq-off">−'+_inr(m-q)+'</span>' : '')
       + '</div>';
   }).join('') + customActAddHtml() + '</div>';
