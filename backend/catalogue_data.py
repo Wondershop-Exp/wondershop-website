@@ -613,10 +613,30 @@ ENGAGEMENT_BANDS = [(10, 14500, 18500), (20, 35000, 42000), (30, 35000, 46000), 
 _ENGAGEMENT_ACTS = {"eng90": 90, "eng120": 120, "90 Min Sports Engagement": 90, "120 Min Sports Engagement": 120}
 
 
+SPY_HUNT_MIN = 25000
+
+
+def hp_table_price(kids) -> float:
+    """Harry Potter table setup (decor add-on, 2026-12-12, per Shruti):
+    ₹5,000 for up to 16 kids, + ₹999 for every 4 kids more."""
+    import math
+    try:
+        k = int(float(kids or 0))
+    except (TypeError, ValueError):
+        k = 0
+    return float(5000 + 999 * math.ceil(max(0, k - 16) / 4))
+
+
 def banded_activity_price(id_or_name, kids) -> Optional[float]:
     """Headcount-band price for a Sports Engagement activity (by id or name,
     "(…)" suffix ignored), else None — callers fall back to the normal price."""
     key = re.sub(r"\s*\(.*\)\s*$", "", str(id_or_name or "").strip())
+    if key in ("Spy Treasure Hunt", "a28"):   # minimum ₹25,000 (2026-12-12, per Shruti)
+        try:
+            k = max(1, int(float(kids or 0)))
+        except (TypeError, ValueError):
+            k = 1
+        return float(SPY_HUNT_MIN) if k * 1500 < SPY_HUNT_MIN else None
     dur = _ENGAGEMENT_ACTS.get(key)
     if not dur:
         return None

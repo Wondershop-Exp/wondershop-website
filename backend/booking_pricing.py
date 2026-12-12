@@ -84,6 +84,9 @@ DECOR_ADDONS = [
     ("addon_decor_welcome", "Welcome Arch + Welcome Board", 3000),   # 2026-11-01 — Science Luxury decor
     ("addon_decor_welcome_board", "Welcome Board", 1000),   # 2026-11-13 — Classic / Premium
     ("addon_decor_welcome_arch", "Welcome Arch", 1750),     # 2026-11-13 — Classic / Premium / Luxury
+    # Harry Potter decor add-ons (2026-12-12, per Shruti)
+    ("addon_decor_hp_platform", "Platform 9¾ Entrance", 2500),
+    ("addon_decor_hp_table", "Harry Potter Table Setup", 5000),   # ₹5,000 up to 16 kids + ₹999 per 4 more
 ]
 DECOR_ADDON_LABEL = "{} (decor add-on)"
 
@@ -651,6 +654,8 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         add("Smoke machine", DJ_SMOKE_PRICE)
     for key, name, price in DECOR_ADDONS:
         if _resolved(cur, key, removed) == "Yes":
+            if key == "addon_decor_hp_table":
+                price = cat.hp_table_price(_resolved(cur, "kids_count", removed) or lead.get("kids_count"))
             add(DECOR_ADDON_LABEL.format(name), price)
     for name, price in custom_decor_items(cur, removed):   # custom decor items (2026-11-13)
         add(DECOR_ADDON_LABEL.format(name), price)

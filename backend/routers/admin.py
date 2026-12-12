@@ -242,6 +242,8 @@ FIELD_CATALOG = [
     {"key": "addon_decor_welcome",    "label": "Decor: Welcome Arch + Welcome Board", "section": "Add-ons"},   # 2026-11-01, Rs 3,000
     {"key": "addon_decor_welcome_board", "label": "Decor: Welcome Board", "section": "Add-ons"},   # 2026-11-13, Rs 1,000
     {"key": "addon_decor_welcome_arch",  "label": "Decor: Welcome Arch",  "section": "Add-ons"},   # 2026-11-13, Rs 1,750
+    {"key": "addon_decor_hp_platform",   "label": "Decor: Platform 9¾ Entrance", "section": "Add-ons"},   # 2026-12-12, Rs 2,500 (Harry Potter)
+    {"key": "addon_decor_hp_table",      "label": "Decor: Harry Potter Table Setup", "section": "Add-ons"},   # 2026-12-12, Rs 5,000 up to 16 kids
     {"key": "addon_decor_custom",        "label": "Decor: Custom items",  "section": "Add-ons", "admin_only": True},
     {"key": "addon_tshirt_setup",        "label": "Live T-shirt printing: setup cost", "section": "Add-ons", "admin_only": True},   # 2026-11-20, ₹
     {"key": "host_profiles",             "label": "Host profile (client page)", "section": "Add-ons", "admin_only": True},   # 2026-11-30, comma ids from js/profiles.js

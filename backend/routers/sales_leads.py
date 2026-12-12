@@ -98,12 +98,17 @@ from catalogue_data import rental_desc   # tables & chairs on rent (2026-10-25)
 
 DECOR_ADDONS = [{"name": "Cake Table", "price": 1500, "tiers": ["Classic", "Premium"]},
                 {"name": "Age Light", "price": 1500, "tiers": ["Classic", "Premium"]},
-                {"name": "Cutouts", "price": 1500, "tiers": ["Classic"]},
+                # standard add-on on every tier (2026-12-12, per Shruti)
+                {"name": "Cutouts", "price": 1500, "tiers": ["Classic", "Premium", "Luxury", "Signature"]},
                 # 2026-11-01, per Shruti — offered with Science Luxury decor (Luxury tier).
                 {"name": "Welcome Arch + Welcome Board", "price": 3000, "tiers": ["Luxury"]},
                 # 2026-11-13, per Shruti — for the tiers that don't include them.
                 {"name": "Welcome Board", "price": 1000, "tiers": ["Classic", "Premium"]},
-                {"name": "Welcome Arch", "price": 1750, "tiers": ["Classic", "Premium", "Luxury"]}]
+                {"name": "Welcome Arch", "price": 1750, "tiers": ["Classic", "Premium", "Luxury"]},
+                # Harry Potter only (2026-12-12, per Shruti)
+                {"name": "Platform 9¾ Entrance", "price": 2500, "tiers": ["Classic", "Premium", "Luxury", "Signature"], "theme": "harry"},
+                {"name": "Harry Potter Table Setup", "price": 5000, "tiers": ["Classic", "Premium", "Luxury", "Signature"], "theme": "harry",
+                 "note": "up to 16 kids, + ₹999 per 4 more"}]
 # Photographer tier cards in builder.html display "Classic Package" /
 # "Premium Package" / "Signature Package" — not the bare tier word.
 PHOTO_LABELS = {"Classic": "Classic Package", "Premium": "Premium Package", "Signature": "Signature Package"}
@@ -554,7 +559,11 @@ def _list_breakdown(requirements: dict, activities: list, kids_count: Optional[i
         line("decor", "Decor", d.get("cost"), _own if _own is not None else cat_price(C["decor_tiers"], "name", d.get("selected")))
     for a in d.get("addons") or []:   # decor add-ons (2026-10-24)
         if a and a.get("name"):
-            line("decor_addon", a.get("name"), a.get("price"), cat_price(DECOR_ADDONS, "name", a.get("name")))
+            _cp = cat_price(DECOR_ADDONS, "name", a.get("name"))
+            if a.get("name") == "Harry Potter Table Setup":
+                from catalogue_data import hp_table_price
+                _cp = hp_table_price(kids_count)
+            line("decor_addon", a.get("name"), a.get("price"), _cp)
     h = sel("host")
     spy_by = spy_host_included_by(activities)
     if num(h.get("cost")) is not None:
@@ -643,6 +652,9 @@ def _list_breakdown(requirements: dict, activities: list, kids_count: Optional[i
         if band:
             if q_unit is not None and cat_a and cat_a.get("price") and q_unit == float(cat_a["price"]):
                 q_unit = None
+            # Spy hunt minimum (2026-12-12): a per-child quote stays per child
+            if q_unit is not None and q_unit < 5000 and str(a.get("name") or "").startswith("Spy Treasure Hunt"):
+                q_unit = q_unit * (own_qty if own_qty is not None else kids)
             flat, mult, c_unit = True, 1, band
         items.append({
             "key": "activity", "label": a.get("name"), "no_mrp": False,
@@ -687,7 +699,8 @@ def _estimate_total(requirements: dict, activities: list, kids_count: Optional[i
             qty = None
         band = banded_activity_price(a.get("id") or a.get("name"), qty if qty is not None else kids_count) \
             or banded_activity_price(a.get("name"), qty if qty is not None else kids_count)
-        if band and (not price or price == engagement_from_price(a.get("id") or a.get("name")) or price == engagement_from_price(a.get("name"))):
+        if band and (not price or price == engagement_from_price(a.get("id") or a.get("name")) or price == engagement_from_price(a.get("name"))
+                     or (str(a.get("name") or "").startswith("Spy Treasure Hunt") and price == 1500)):
             total += band
         elif a.get("flat"):
             total += price
