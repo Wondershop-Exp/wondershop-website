@@ -79,28 +79,45 @@
   .hp-owl{display:block;width:150px;height:auto;margin:-8px auto 4px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.55))}
   html.hp .hat-icon{filter:none}
   /* ── Harry Potter parties (2026-12-13, per Shruti): parchment look on her
-     castle template (img/icons/hp-hogwarts-bg.jpg). The invite card becomes
-     the poster: details in the sky between the HOGWARTS banner and the castle.
-     Sizes are in cqw so the layout scales with the poster's width. ── */
-  html.hp .hero{background:#e9dcc5;padding:0 0 34px}
+     castle template, everything on ONE screen (no scroll) — "Wizard
+     Registration" is the next screen. The template is split into three
+     layers so it fits any phone height: banner on top (hp-top.webp), castle
+     at the bottom (hp-bottom.webp), cloudy sky stretched in between
+     (hp-sky.jpg). Text sizes use --u, which shrinks on short screens. ── */
+  html.hp .hero{container-type:size;height:100vh;height:100svh;padding:0;background:#e1d0b6;overflow:hidden}
   html.hp .hero::before, html.hp .hero::after, html.hp .ws-badge{display:none}
   html.hp .arch{
-    container-type:inline-size;
-    width:min(100%,480px);aspect-ratio:1/2;max-width:none;margin:0 auto;
-    padding:calc(min(100vw,480px) * .41) calc(min(100vw,480px) * .07) 0;border:none;   /* spacing follows the poster width, not the screen */border-radius:0;box-shadow:none;
-    background:url(img/icons/hp-hogwarts-bg.jpg) top center/100% 100% no-repeat;
+    --W:min(100cqw,480px);
+    --u:min(calc(var(--W) / 100), calc(1cqh * .6));
+    width:var(--W);height:100%;max-width:none;margin:0 auto;box-sizing:border-box;
+    padding:calc(var(--W) * .27) calc(var(--W) * .05) calc(var(--W) * .42);border:none;
+    display:flex;flex-direction:column;align-items:center;   /* text centred between banner and castle */border-radius:0;box-shadow:none;
+    background:url(img/icons/hp-top.webp) center top/100% auto no-repeat,
+               url(img/icons/hp-bottom.webp) center bottom/100% auto no-repeat,
+               url(img/icons/hp-sky.jpg) center/100% 100% no-repeat, #e1d0b6;
   }
   html.hp .arch .stamp{display:none}
-  html.hp .hat-icon{filter:none;margin:0}
-  html.hp .hp-owl{width:25cqw;margin:0 auto 1cqw;filter:drop-shadow(0 2px 6px rgba(60,40,20,.35))}
-  html.hp .attn{font-family:'Cinzel',serif;color:var(--neon);font-size:4cqw;letter-spacing:.2cqw;margin-bottom:1.5cqw}
-  html.hp .assign{font-size:3.5cqw;line-height:1.5;margin:0 auto 2cqw;max-width:78cqw}
-  html.hp .agent-name-big{font-family:'Cinzel',serif;font-weight:700;font-size:12.5cqw;letter-spacing:.3cqw;color:var(--magenta);text-shadow:0 1px 0 rgba(255,255,255,.5)}
-  html.hp .quest-line{font-size:3.9cqw;margin:1cqw 0 3.5cqw}
-  html.hp .mission-details-label{font-size:3.2cqw;margin-bottom:1cqw}
-  html.hp .mission-line{font-size:3.4cqw;line-height:1.6}
-  html.hp .venue-block{margin:1.5cqw 0 0}
-  html.hp .cta-btn{box-shadow:0 4px 14px rgba(90,20,20,.3)}
+  html.hp .hat-icon{filter:none;margin:auto 0 0}
+  html.hp .details-panel{margin-bottom:auto}
+  html.hp .hp-owl{width:calc(var(--u) * 19);margin:0 auto var(--u);filter:drop-shadow(0 2px 6px rgba(60,40,20,.35))}
+  html.hp .attn{font-family:'Cinzel',serif;color:var(--neon);font-size:calc(var(--u) * 4);letter-spacing:.2px;margin-bottom:calc(var(--u) * 1.2)}
+  html.hp .assign{font-size:calc(var(--u) * 3.4);line-height:1.45;margin:0 auto calc(var(--u) * 1.6);max-width:calc(var(--u) * 80)}
+  html.hp .agent-name-big{font-family:'Cinzel',serif;font-weight:700;font-size:calc(var(--u) * 12);letter-spacing:1px;color:var(--magenta);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  html.hp .quest-line{font-size:calc(var(--u) * 3.7);margin:var(--u) 0 calc(var(--u) * 3)}
+  html.hp .mission-details-label{font-size:calc(var(--u) * 3);margin-bottom:calc(var(--u) * .8)}
+  html.hp .mission-line{font-size:calc(var(--u) * 3.3);line-height:1.5}
+  html.hp #dateLineOut, html.hp #timeLineOut{display:inline}
+  html.hp #timeLineOut::before{content:"  ·  "}
+  html.hp .venue-block{margin:calc(var(--u) * 1.2) 0 0}
+  html.hp .venue-block > .mission-line:first-child{display:none}   /* "Venue:" goes in front of the address instead */
+  html.hp #venueLinesOut{line-height:1.4}
+  /* Details on a soft parchment panel so a long address stays readable over the castle */
+  html.hp .details-panel{display:inline-block;width:calc(var(--W) * .9);box-sizing:border-box;padding:calc(var(--u) * 2.2) calc(var(--u) * 3.5) calc(var(--u) * 2.5);border-radius:calc(var(--u) * 4);
+    background:rgba(240,230,210,.86);box-shadow:0 0 calc(var(--u) * 6) calc(var(--u) * 3) rgba(240,230,210,.55);
+    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px)}
+  html.hp .hero > .cta-btn{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));margin:0;white-space:nowrap;z-index:2}
+  html.hp .sticky-cta-bar{display:none !important}   /* the button is on the screen already */
+  html.hp .cta-btn{box-shadow:0 4px 14px rgba(40,10,10,.45)}
   html.hp .form-title{font-family:'Cinzel',serif;font-weight:700;letter-spacing:1px;text-shadow:none}
   html.hp .success-screen h2{font-family:'Cinzel',serif}
   html.hp input[type="text"], html.hp input[type="tel"], html.hp input[type="date"], html.hp select, html.hp .file-drop{background:rgba(255,255,255,.45)}
@@ -507,6 +524,7 @@
     <div class="agent-name-big" id="childNameOut">—</div>
     <div class="quest-line" id="questLineOut">on their birthday quest</div>
 
+    <div class="details-panel">
     <div class="mission-details-label">Party Details</div>
     <div class="mission-line" id="dateLineOut">Date: —</div>
     <div class="mission-line" id="timeLineOut">Drop off: — | Pick up: —</div>
@@ -524,6 +542,7 @@
     <div class="venue-block">
       <div class="mission-line">Venue</div>
       <div class="mission-line" id="venueLinesOut"></div>
+    </div>
     </div>
 
   </div>
@@ -679,6 +698,18 @@
   // 2026-12-13, per Shruti -- Harry Potter parties use Hogwarts wording
   // instead of spy wording (data-hp / data-hp-html on each piece of text).
   var HP = false;
+  // Harry Potter page: keep the address to 2 lines by shrinking its text a
+  // little when it's long (never cut off).
+  function fitVenue(){
+    var el = document.getElementById('venueLinesOut'); if (!el || !el.textContent) return;
+    el.style.fontSize = '';
+    var size = parseFloat(getComputedStyle(el).fontSize), min = size * 0.8;
+    function lines(){ return Math.round(el.getBoundingClientRect().height / (parseFloat(getComputedStyle(el).fontSize) * 1.4)); }
+    while (lines() > 2 && size > min) { size -= 0.5; el.style.fontSize = size + 'px'; }
+    if (lines() > 2) el.style.fontSize = '';   // very long address: 3 readable lines beat 2 tiny ones
+  }
+  window.addEventListener('resize', function(){ if (HP) fitVenue(); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function(){ if (HP) fitVenue(); });
   function applyHpWording(){
     HP = true;
     document.documentElement.classList.add('hp');
@@ -757,9 +788,10 @@
         // lines (like the old hand-typed 3-line address did) instead of
         // one long run-on line — still just the real venue string, no
         // per-party hand-editing needed.
-        document.getElementById('venueLinesOut').innerHTML = d.venue
-          ? d.venue.split(',').map(function(s){ return s.trim(); }).filter(Boolean).map(esc).join('<br>')
-          : '';
+        var venueParts = d.venue ? d.venue.split(',').map(function(s){ return s.trim(); }).filter(Boolean) : [];
+        // Harry Potter page: address flows as normal text (fewer lines over the castle)
+        document.getElementById('venueLinesOut').innerHTML = HP ? (venueParts.length ? 'Venue: ' + esc(venueParts.join(', ')) : '') : venueParts.map(esc).join('<br>');
+        if (HP) fitVenue();
 
         // 2026-09-23, per Shruti — optional per-event T-Shirt Size
         // question ("for some spy registration, we might need to ask
