@@ -87,7 +87,7 @@
   html.hp .arch{
     container-type:inline-size;
     width:min(100%,480px);aspect-ratio:1/2;max-width:none;margin:0 auto;
-    padding:41% 7% 0;border:none;border-radius:0;box-shadow:none;
+    padding:calc(min(100vw,480px) * .41) calc(min(100vw,480px) * .07) 0;border:none;   /* spacing follows the poster width, not the screen */border-radius:0;box-shadow:none;
     background:url(img/icons/hp-hogwarts-bg.jpg) top center/100% 100% no-repeat;
   }
   html.hp .arch .stamp{display:none}
