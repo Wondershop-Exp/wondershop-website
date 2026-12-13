@@ -46,6 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;borde
   <div class="card">
     <h2>Booking</h2>
     <select id="bk"><option>Loading confirmed bookings…</option></select>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="showAll" style="width:auto;margin:0">Show all parties (not only Spy &amp; Harry Potter)</label>
     <div id="bkInfo" class="grid" style="margin-top:12px"></div>
   </div>
 
@@ -113,14 +114,20 @@ $("#pw").addEventListener("keydown",e=>{if(e.key==="Enter")$("#pwBtn").click()})
 
 let rows=[],cur=null,audio=[],teams=[];
 function fmtDate(d){if(!d)return"no date";const x=new Date(d+"T00:00:00");return x.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}
-function label(r){return["#"+r.lead_id,r.parent_name||"—",r.child_names||"—",[r.child_ages,r.child_genders].filter(Boolean).join("/")||"—",r.venue||r.city||"—",fmtDate(r.event_date)].join("  -  ")}
+function label(r){return["#"+r.lead_id,r.theme||"—",r.parent_name||"—",r.child_names||"—",[r.child_ages,r.child_genders].filter(Boolean).join("/")||"—",r.venue||r.city||"—",fmtDate(r.event_date)].join("  -  ")}
 async function boot(){if(!pw()){showLogin("");return}
-  try{const j=await api("/api/admin/bookings?kind=booking&sort=event_date&dir=asc");rows=(j.rows||[]).filter(r=>r.status!=="Cancelled")}catch(e){return}
+  try{const j=await api("/api/admin/bookings?kind=booking&sort=event_date&dir=asc");allRows=(j.rows||[]).filter(r=>r.status!=="Cancelled")}catch(e){return}
+  fillBookings()}
+// 2026-12-13, per Shruti: "only show options with spy or harry potter, not all parties"
+let allRows=[];const SORT_THEMES=/spy|harry|potter|hogwarts|wizard|007/i;
+$("#showAll").onchange=()=>fillBookings();
+function fillBookings(){const q=new URLSearchParams(location.search).get("lead_id");
+  rows=$("#showAll").checked?allRows:allRows.filter(r=>SORT_THEMES.test(r.theme||"")||String(r.lead_id)===q);
   const today=new Date().toISOString().slice(0,10);
   const up=rows.filter(r=>r.event_date&&r.event_date>=today).sort((a,b)=>a.event_date<b.event_date?-1:1),past=rows.filter(r=>!(r.event_date&&r.event_date>=today));
   const o=r=>`<option value="${r.lead_id}">${esc(label(r))}</option>`;
   $("#bk").innerHTML=`<option value="">— Select a confirmed booking —</option>`+(up.length?`<optgroup label="Upcoming">${up.map(o).join("")}</optgroup>`:"")+(past.length?`<optgroup label="Past / no date">${past.map(o).join("")}</optgroup>`:"");
-  const q=new URLSearchParams(location.search).get("lead_id");if(q){$("#bk").value=q;load(q)}}
+  if(q){$("#bk").value=q;if(!cur||String(cur.booking.lead_id)!==q)load(q)}}
 $("#bk").onchange=e=>{if(e.target.value){history.replaceState(null,"","?lead_id="+e.target.value);load(e.target.value)}};
 
 async function load(id){let j;try{j=await api("/api/admin/sorting-hat/"+id)}catch(e){$("#bkInfo").innerHTML=`<p class="warn">${esc(e.message)}</p>`;return}
