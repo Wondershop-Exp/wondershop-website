@@ -75,6 +75,7 @@ SAFE_MIGRATIONS = [
     "097_host_checklists.sql",   # 2026-12-05 host checklist page
     "098_booking_calendar.sql",   # 2026-12-07 bookings on contact@ Google Calendar
     "099_video_invite_rename.sql",   # 2026-12-12 Video + Reminder -> Video Invite
+    "100_status_followed_up_no_response.sql",   # 2026-12-13 new lead status
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 
