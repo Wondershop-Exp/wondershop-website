@@ -174,6 +174,31 @@ def _pronoun(genders_str: Optional[str]) -> str:
     return "his" if g == "Boy" else "her" if g == "Girl" else "their"
 
 
+_HP_WORDS = ("harry", "potter", "hogwarts", "wizard")
+
+
+async def _theme_kind(lead_id: int, lead_theme: Optional[str]) -> str:
+    """'hp' for Harry Potter parties, else 'spy' (2026-12-13, per Shruti --
+    "for all harry potter themes, please change the language from spy to
+    harry potter terminology"). Reads the booking's Theme as admin last set
+    it (booking_field_overrides) and falls back to leads.theme."""
+    texts = [lead_theme or ""]
+    try:
+        o = await database.fetch_one(
+            """SELECT customer_choice_override, assigned_value FROM booking_field_overrides
+               WHERE lead_id = :id AND field_key = 'theme' AND NOT removed""", values={"id": lead_id})
+        if o:
+            texts = [o["customer_choice_override"] or "", o["assigned_value"] or ""] + texts
+    except Exception:
+        pass
+    for t in texts:
+        low = t.strip().lower()
+        if not low:
+            continue
+        return "hp" if (low == "hp" or any(w in low for w in _HP_WORDS)) else "spy"
+    return "spy"
+
+
 async def _ensure_page(lead_id: int) -> str:
     """Return this booking's share_token, creating its registration page row
     (with no invite) the first time. 404 if the booking doesn't exist."""
@@ -576,6 +601,7 @@ async def get_party_info(token: str):
                   srp.tshirt_size_enabled, srp.tshirt_size_options,
                   (srp.tshirt_chart_image IS NOT NULL) AS has_tshirt_chart,
                   srp.child_gender_override,
+                  srp.lead_id, l.theme,
                   l.child_names, l.child_ages, l.child_genders,
                   l.event_date, l.event_time, l.venue,
                   l.venue_contact_name, l.venue_contact_phone
@@ -599,6 +625,7 @@ async def get_party_info(token: str):
 
     return {
         "child_name": _clean(row.get("child_names")) or "Agent",
+        "theme_kind": await _theme_kind(row["lead_id"], row.get("theme")),
         "mission_label": _mission_label(row),
         # 2026-09-23, per Shruti — "on her 10th birthday quest" style
         # phrasing, restored from the booking's own real data (age/gender)
@@ -791,7 +818,7 @@ async def get_host_registrations(host_token: str):
     answer never leave the backend."""
     host_token = _clean(host_token)
     row = await database.fetch_one(
-        """SELECT srp.share_token, srp.tshirt_size_enabled,
+        """SELECT srp.share_token, srp.tshirt_size_enabled, srp.lead_id, l.theme,
                   l.child_names, l.event_date, l.event_time, l.venue
            FROM spy_registration_pages srp
            JOIN leads l ON l.lead_id = srp.lead_id
@@ -844,6 +871,7 @@ async def get_host_registrations(host_token: str):
         "event_time_display": _format_time(row.get("event_time")),
         "venue": _clean(row.get("venue")),
         "show_tshirt": show_tshirt,
+        "theme_kind": await _theme_kind(row["lead_id"], row.get("theme")),
         "registrations": out,
     }
 

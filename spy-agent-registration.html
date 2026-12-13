@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="ws-loading">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Party Registration — Wondershop Experiences</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Cinzel:wght@600;700&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
   /* Colours: these defaults (purple neon) are used until/unless the
      booking's uploaded invite loads — then applyInvitePalette() below
@@ -32,6 +32,15 @@
     --gold:#f4a932;
   }
   *{box-sizing:border-box;margin:0;padding:0}
+  /* 2026-12-13, per Shruti -- "on opening, it shows purple and then the
+     icard color. can you not do purple first." Nothing is shown (plain
+     dark screen + small spinner) until this party's own colours are in. */
+  html.ws-loading, html.ws-loading body{background:#0b0b0e !important}
+  html.ws-loading body > *:not(#wsLoader){visibility:hidden}
+  #wsLoader{display:none}
+  html.ws-loading #wsLoader{display:block;position:fixed;top:50%;left:50%;width:34px;height:34px;margin:-17px 0 0 -17px;
+    border:3px solid rgba(255,255,255,.14);border-top-color:rgba(255,255,255,.6);border-radius:50%;animation:wsSpin .8s linear infinite}
+  @keyframes wsSpin{to{transform:rotate(360deg)}}
   body{
     background:var(--bg-deep);
     color:var(--ink);
@@ -66,6 +75,37 @@
     text-transform:uppercase;
     margin-bottom:18px;
   }
+  /* Harry Potter parties: castle silhouette behind the invite card, owl on top. */
+  .hp-owl{display:block;width:150px;height:auto;margin:-8px auto 4px;filter:drop-shadow(0 4px 14px rgba(0,0,0,.55))}
+  html.hp .hat-icon{filter:none}
+  /* ── Harry Potter parties (2026-12-13, per Shruti): parchment look on her
+     castle template (img/icons/hp-hogwarts-bg.jpg). The invite card becomes
+     the poster: details in the sky between the HOGWARTS banner and the castle.
+     Sizes are in cqw so the layout scales with the poster's width. ── */
+  html.hp .hero{background:#e9dcc5;padding:0 0 34px}
+  html.hp .hero::before, html.hp .hero::after, html.hp .ws-badge{display:none}
+  html.hp .arch{
+    container-type:inline-size;
+    width:min(100%,480px);aspect-ratio:1/2;max-width:none;margin:0 auto;
+    padding:41% 7% 0;border:none;border-radius:0;box-shadow:none;
+    background:url(img/icons/hp-hogwarts-bg.jpg) top center/100% 100% no-repeat;
+  }
+  html.hp .arch .stamp{display:none}
+  html.hp .hat-icon{filter:none;margin:0}
+  html.hp .hp-owl{width:25cqw;margin:0 auto 1cqw;filter:drop-shadow(0 2px 6px rgba(60,40,20,.35))}
+  html.hp .attn{font-family:'Cinzel',serif;color:var(--neon);font-size:4cqw;letter-spacing:.2cqw;margin-bottom:1.5cqw}
+  html.hp .assign{font-size:3.5cqw;line-height:1.5;margin:0 auto 2cqw;max-width:78cqw}
+  html.hp .agent-name-big{font-family:'Cinzel',serif;font-weight:700;font-size:12.5cqw;letter-spacing:.3cqw;color:var(--magenta);text-shadow:0 1px 0 rgba(255,255,255,.5)}
+  html.hp .quest-line{font-size:3.9cqw;margin:1cqw 0 3.5cqw}
+  html.hp .mission-details-label{font-size:3.2cqw;margin-bottom:1cqw}
+  html.hp .mission-line{font-size:3.4cqw;line-height:1.6}
+  html.hp .venue-block{margin:1.5cqw 0 0}
+  html.hp .cta-btn{box-shadow:0 4px 14px rgba(90,20,20,.3)}
+  html.hp .form-title{font-family:'Cinzel',serif;font-weight:700;letter-spacing:1px;text-shadow:none}
+  html.hp .success-screen h2{font-family:'Cinzel',serif}
+  html.hp input[type="text"], html.hp input[type="tel"], html.hp input[type="date"], html.hp select, html.hp .file-drop{background:rgba(255,255,255,.45)}
+  html.hp input[type="date"]{color-scheme:light}
+  html.hp .intro-card, html.hp .guidelines-card, html.hp .privacy-card{background:rgba(255,255,255,.3)}
   .arch{
     position:relative;
     max-width:480px;
@@ -433,8 +473,9 @@
 <!-- Always-visible CTA — see the .sticky-cta-bar comment above. Hidden
      automatically on the success/invalid-link screens via JS below,
      since there's nothing left to register at that point. -->
+<div id="wsLoader" aria-label="Loading"></div>
 <div class="sticky-cta-bar" id="stickyCtaBar">
-  <a href="#registerForm" class="cta-btn">✨ Register Your Child</a>
+  <a href="#registerForm" class="cta-btn" data-hp="🪄 Register Your Wizard">✨ Register Your Child</a>
 </div>
 
 <!-- ══════════════════════════════════════════════════════════════
@@ -459,10 +500,10 @@
   <img id="inviteImg" class="invite-photo" style="display:none" alt="Party invite">
 
   <div class="arch" id="codedInvite">
-    <div class="hat-icon">🔍</div>
+    <div class="hat-icon" data-hp-html="&lt;img class=&quot;hp-owl&quot; src=&quot;img/icons/hp-owl-letter.png&quot; alt=&quot;Owl carrying a letter&quot;&gt;">🔍</div>
     <div class="stamp">TOP SECRET</div>
-    <div class="attn">Psst&hellip; you&rsquo;re invited!</div>
-    <div class="assign">You&rsquo;ve been chosen for a top-secret mission to celebrate</div>
+    <div class="attn" data-hp="An owl has arrived for you!">Psst&hellip; you&rsquo;re invited!</div>
+    <div class="assign" data-hp="You have been accepted into Hogwarts to celebrate">You&rsquo;ve been chosen for a top-secret mission to celebrate</div>
     <div class="agent-name-big" id="childNameOut">—</div>
     <div class="quest-line" id="questLineOut">on their birthday quest</div>
 
@@ -487,15 +528,15 @@
 
   </div>
 
-  <a href="#registerForm" class="cta-btn">✨ Register Your Child</a>
+  <a href="#registerForm" class="cta-btn" data-hp="🪄 Register Your Wizard">✨ Register Your Child</a>
 </section>
 
 <section class="form-section" id="registerForm">
   <div class="form-wrap">
-    <div class="form-title">Player Registration</div>
+    <div class="form-title" data-hp="Wizard Registration">Player Registration</div>
     <div class="form-subtitle" id="formSubtitleOut">Registration Form</div>
 
-    <div class="intro-card">
+    <div class="intro-card" data-hp-html="Every young witch and wizard must be registered before they can enter Hogwarts! Please fill in your child&rsquo;s details below &mdash; we use them to get everything ready for the magic, from name tags to Hogwarts i-cards.&lt;br&gt;&lt;br&gt;Please make sure the details are accurate. Once registered, your child is all set &mdash; the Hogwarts Express awaits!">
       Every player needs to be registered before the big day! Please fill in your child&rsquo;s
       details below &mdash; we use them to get everything ready for the game, from name tags to
       i-cards.
@@ -510,7 +551,7 @@
         <li>Your child should be <b>facing the camera directly</b></li>
         <li>The face should be <b>clearly visible and centered</b></li>
         <li>Only <b>one photo per child</b></li>
-        <li>Ensure the image is <b>clear and high quality</b> (no blur, no disguises&hellip; yet 😉)</li>
+        <li data-hp-html="Ensure the image is &lt;b&gt;clear and high quality&lt;/b&gt; (no blur, no invisibility cloaks 😉)">Ensure the image is <b>clear and high quality</b> (no blur, no disguises&hellip; yet 😉)</li>
       </ul>
     </div>
 
@@ -574,7 +615,7 @@
 
 <div class="success-screen" id="successScreen" style="display:none">
   <div class="big-check">🎉</div>
-  <h2>You&rsquo;re All Set!</h2>
+  <h2 data-hp="Welcome to Hogwarts!">You&rsquo;re All Set!</h2>
   <p id="successTextOut">Your child&rsquo;s registration has been received. We&rsquo;ll be in touch
     with any further details before the big day.</p>
 </div>
@@ -626,7 +667,35 @@
   // ══════════════════════════════════════════════════════════════
   var TOKEN = new URLSearchParams(window.location.search).get('t');
 
+  // Page stays hidden (html.ws-loading) until this party's colours are in.
+  var revealed = false;
+  function reveal(){ if (revealed) return; revealed = true; document.documentElement.classList.remove('ws-loading'); }
+  setTimeout(reveal, 4000);   // never keep anyone waiting on a slow image
+  function applyVars(v){ Object.keys(v).forEach(function(k){ document.documentElement.style.setProperty(k, v[k]); }); }
+  var PAL_KEY = 'wsPal:' + TOKEN;
+  // A repeat visit paints this party's colours at once (saved from last time).
+  try { var saved = JSON.parse(localStorage.getItem(PAL_KEY) || 'null'); if (saved) applyVars(saved); } catch (e) {}
+
+  // 2026-12-13, per Shruti -- Harry Potter parties use Hogwarts wording
+  // instead of spy wording (data-hp / data-hp-html on each piece of text).
+  var HP = false;
+  function applyHpWording(){
+    HP = true;
+    document.documentElement.classList.add('hp');
+    document.querySelectorAll('[data-hp]').forEach(function(el){ el.textContent = el.getAttribute('data-hp'); });
+    document.querySelectorAll('[data-hp-html]').forEach(function(el){ el.innerHTML = el.getAttribute('data-hp-html'); });
+  }
+  // Used when an HP party has no invite to take colours from: Gryffindor
+  // gold + scarlet on a dark background, instead of the spy purple.
+  var HP_PALETTE = {   // parchment + burgundy ink (Harry Potter template)
+    '--bg-deep':'#ece1cb', '--bg-deep-rgb':'236,225,203', '--bg-mid':'#e6d8bd', '--hero-1':'#e9dcc5', '--hero-2':'#e9dcc5',
+    '--form-end':'#e2d2b2', '--neon':'#7a1f1f', '--neon-rgb':'122,31,31', '--neon-bright':'#7a1f1f',
+    '--magenta':'#8b2323', '--magenta-rgb':'139,35,35', '--grad-end':'#5a1414',
+    '--ink':'#3a2a1a', '--ink-dim':'#5b4630', '--faint':'#8a7458', '--footer':'#8a7458', '--gold':'#8a5a12'
+  };
+
   function showInvalidLink(){
+    reveal();
     document.getElementById('hero').style.display = 'none';
     document.getElementById('registerForm').style.display = 'none';
     document.getElementById('invalidLinkScreen').style.display = 'block';
@@ -645,7 +714,8 @@
         var d = res.data;
 
         // ── Populate the coded invite / mission header from the backend's response ──
-        document.title = 'Party Registration — ' + d.child_name + "'s Birthday";
+        if (d.theme_kind === 'hp') applyHpWording();
+        document.title = (HP ? 'Hogwarts Registration — ' : 'Party Registration — ') + d.child_name + "'s Birthday";
         document.getElementById('childNameOut').textContent = d.child_name.toUpperCase();
         // 2026-09-23, per Shruti — restore the "On Her 10th Birthday Quest"
         // style line (real data now, from age_ordinal/child_pronoun —
@@ -654,9 +724,10 @@
         // 2026-10-29 — her/his from the booking's gender (or the admin's
         // Boy/Girl override), also when the age isn't on file.
         var pron = d.child_pronoun || 'their';
+        var questWord = HP ? 'Magical Birthday' : 'Birthday Quest';
         document.getElementById('questLineOut').textContent = d.age_ordinal
-          ? ('On ' + pron.charAt(0).toUpperCase() + pron.slice(1) + ' ' + d.age_ordinal + ' Birthday Quest')
-          : ('on ' + pron + ' birthday quest');
+          ? ('On ' + pron.charAt(0).toUpperCase() + pron.slice(1) + ' ' + d.age_ordinal + ' ' + questWord)
+          : ('on ' + pron + ' ' + questWord.toLowerCase());
         document.getElementById('dateLineOut').textContent = d.event_date_display ? ('Date: ' + d.event_date_display) : '';
         // 2026-09-23, per Shruti — "party time - replace with Drop off
         // time / cannot see pickup time": this line now shows the real
@@ -714,9 +785,20 @@
         document.getElementById('formSubtitleOut').textContent = 'Registration Form for ' + d.mission_label;
         // Match the page's colours to this party's uploaded invite
         // (2026-10-10, per Shruti — "choose colours as per the invite").
-        if (d.has_invite && d.invite_image_url) applyInvitePalette(API_BASE + d.invite_image_url);
+        if (HP) {
+          applyVars(HP_PALETTE);
+          try { localStorage.setItem(PAL_KEY, JSON.stringify(HP_PALETTE)); } catch (e) {}
+          reveal();
+        } else if (d.has_invite && d.invite_image_url) {
+          applyInvitePalette(API_BASE + d.invite_image_url);   // reveals when done
+        } else {
+          var noInvitePal = HP ? HP_PALETTE : null;
+          if (noInvitePal) applyVars(noInvitePal);
+          try { noInvitePal ? localStorage.setItem(PAL_KEY, JSON.stringify(noInvitePal)) : localStorage.removeItem(PAL_KEY); } catch (e) {}
+          reveal();
+        }
         document.getElementById('successTextOut').textContent =
-          "Your child's registration for " + d.child_name + "'s party has been received. We'll be in touch with any further details before the big day.";
+          "Your child's registration for " + d.child_name + "'s party has been received. " + (HP ? "See you at Platform 9¾ — we'll owl you any further details before the big day." : "We'll be in touch with any further details before the big day.");
 
         // 2026-09-23, per Shruti — "I'll prefer let's use the design you
         // made than the invite, as the invite already will go as an image
@@ -818,14 +900,16 @@
         var u = URL.createObjectURL(blob), img = new Image();
         img.onload = function(){
           try {
-            var pal = invitePalette(img);
-            if (pal) Object.keys(pal).forEach(function(k){ document.documentElement.style.setProperty(k, pal[k]); });
+            var pal = invitePalette(img) || (HP ? HP_PALETTE : null);
+            if (pal) { applyVars(pal); try { localStorage.setItem(PAL_KEY, JSON.stringify(pal)); } catch (e) {} }
           } catch (e) { /* keep the default colours */ }
           URL.revokeObjectURL(u);
+          reveal();
         };
+        img.onerror = function(){ if (HP) applyVars(HP_PALETTE); reveal(); };
         img.src = u;
       })
-      .catch(function(){ /* keep the default colours */ });
+      .catch(function(){ if (HP) applyVars(HP_PALETTE); reveal(); });
   }
   window.__invitePalette = invitePalette;   // used by tests only
 

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="ws-loading">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -25,6 +25,8 @@
     --ink:#f4ecff; --ink-dim:#c9b8e8; --faint:#8a7aa8;
   }
   *{box-sizing:border-box;margin:0;padding:0}
+  html.ws-loading .stamp, html.ws-loading h1{visibility:hidden}   /* until we know spy vs Harry Potter */
+  html.hp{--neon:#e3b23c;--neon-rgb:227,178,60;--magenta:#c8323c;--grad-end:#7f1d1d;--bg-mid:#1f120b;--bg-deep:#0d0806;--card:#1c120b;--line:rgba(227,178,60,.25)}
   body{background:radial-gradient(ellipse at top, var(--bg-mid) 0%, var(--bg-deep) 60%) fixed;background-color:var(--bg-deep);
        color:var(--ink);font-family:'Poppins',sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
   .wrap{max-width:640px;margin:0 auto;padding:28px 16px 48px}
@@ -73,7 +75,7 @@
 <div class="wrap">
   <div class="brand">A Wondershop Experiences Event</div>
   <div class="head">
-    <div class="stamp">TOP SECRET</div>
+    <div class="stamp" id="stamp">TOP SECRET</div>
     <h1 id="title">Agent Registrations</h1>
     <div class="meta" id="meta"></div>
   </div>
@@ -88,7 +90,7 @@
   var API_BASE = 'https://wondershop-website-production.up.railway.app';
   var token = new URLSearchParams(location.search).get('h') || '';
   var content = document.getElementById('content');
-  var ALL = [], SHOW_TSHIRT = false;
+  var ALL = [], SHOW_TSHIRT = false, WORD = 'Agent';   // 'Wizard' for Harry Potter parties (2026-12-13)
 
   function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
   function fmtWhen(s){
@@ -106,7 +108,7 @@
       return !q || (r.agent_name + ' ' + r.parent_name).toLowerCase().indexOf(q) !== -1;
     });
     var list = document.getElementById('list');
-    if(!ALL.length){ list.innerHTML = '<div class="msg">No agents have registered yet.<br>Check back once the registration link has gone out.</div>'; return; }
+    if(!ALL.length){ list.innerHTML = '<div class="msg">No ' + WORD.toLowerCase() + 's have registered yet.<br>Check back once the registration link has gone out.</div>'; return; }
     if(!rows.length){ list.innerHTML = '<div class="msg">No one matches &ldquo;' + esc(q) + '&rdquo;.</div>'; return; }
     list.innerHTML = rows.map(function(r){
       var ph = r.photo_thumb
@@ -132,7 +134,7 @@
             .map(function(k){ return '<span class="chip">' + esc(k) + ' &times; <b>' + counts[k] + '</b></span>'; }).join('')
         + '</div></div>';
     }
-    content.innerHTML = '<div class="stats"><div class="stat"><div class="n">' + ALL.length + '</div><div class="l">Agent' + (ALL.length === 1 ? '' : 's') + ' registered</div></div>' + tally + '</div>'
+    content.innerHTML = '<div class="stats"><div class="stat"><div class="n">' + ALL.length + '</div><div class="l">' + WORD + (ALL.length === 1 ? '' : 's') + ' registered</div></div>' + tally + '</div>'
       + (ALL.length > 5 ? '<div class="tools"><input id="q" type="search" placeholder="Search by child or parent name" autocomplete="off"><button class="btn" id="refresh">Refresh</button></div>'
                         : '<div class="tools" style="justify-content:flex-end"><button class="btn" id="refresh" style="padding:10px 14px">Refresh</button></div>')
       + '<div class="list" id="list"></div>';
@@ -141,7 +143,7 @@
     render();
   }
 
-  function fail(text){ content.innerHTML = '<div class="msg err">' + esc(text) + '</div>'; }
+  function fail(text){ document.documentElement.classList.remove('ws-loading'); content.innerHTML = '<div class="msg err">' + esc(text) + '</div>'; }
 
   function load(){
     if(!token){ fail('This link is incomplete — please use the link exactly as the Wondershop team shared it.'); return; }
@@ -150,8 +152,10 @@
       .then(function(res){
         if(!res.ok){ fail(res.d.detail || 'Could not load registrations — please try again.'); return; }
         var d = res.d;
-        document.title = d.child_name + "'s Agents — Wondershop Experiences";
-        document.getElementById('title').textContent = d.child_name + "'s Agents";
+        if (d.theme_kind === 'hp') { WORD = 'Wizard'; document.documentElement.classList.add('hp'); document.getElementById('stamp').textContent = 'HOGWARTS'; }
+        document.documentElement.classList.remove('ws-loading');
+        document.title = d.child_name + "'s " + WORD + "s — Wondershop Experiences";
+        document.getElementById('title').textContent = d.child_name + "'s " + WORD + "s";
         document.getElementById('meta').textContent = [d.event_date_display, d.event_time_display, d.venue].filter(Boolean).join(' · ');
         SHOW_TSHIRT = !!d.show_tshirt;
         ALL = d.registrations || [];
