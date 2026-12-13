@@ -74,6 +74,8 @@ async function boot(){if(!getPw()){showGate();return}
   DATA=null;META=null;COSTS=c;setupFY();render()}catch(e){if(e.message!=='auth')$('#app').innerHTML='<div class="card neg">'+e.message+'</div>'}}
 const $=s=>document.querySelector(s);
 const inr=v=>{if(v==null||isNaN(v))return'–';const n=Math.round(v),s=Math.abs(n).toLocaleString('en-IN');return(n<0?'-₹':'₹')+s};
+// Chart labels in the Indian system (2026-12-13): ₹18,450 · ₹3.41 L · ₹1.25 Cr
+const ind=v=>{const a=Math.abs(v),sg=v<0?'-':'';if(a>=1e7)return sg+'₹'+(a/1e7).toFixed(2).replace(/\.?0+$/,'')+' Cr';if(a>=1e5)return sg+'₹'+(a/1e5).toFixed(2).replace(/\.?0+$/,'')+' L';return sg+'₹'+Math.round(a).toLocaleString('en-IN')};
 const lakh=v=>(v<0?'-':'')+'₹'+(Math.abs(v)/1e5).toFixed(2)+'L';
 const pct=v=>isFinite(v)?(v*100).toFixed(0)+'%':'–';
 const cls=v=>v<0?'neg':'';
@@ -116,9 +118,9 @@ function months(){const v=$('#fy').value;let ms=allMonths().filter(m=>m.net||m.c
 const sum=(ms,f)=>ms.reduce((a,m)=>a+(typeof f==='function'?f(m):m[f]),0);
 
 function kpis(list){return `<div class="kpis">${list.map(([l,v,s,c])=>`<div class="kpi"><div class="l">${l}</div><div class="v ${c||''}">${v}</div><div class="s">${s||''}</div></div>`).join('')}</div>`}
-function bars(ms,f,fmt){const vals=ms.map(f);const mx=Math.max(1,...vals.map(Math.abs));const hasNeg=vals.some(v=>v<0);
+function bars(ms,f,fmt,growth){const vals=ms.map(f);const gr=i=>{if(!growth||i===0)return '';const p=vals[i-1],c=vals[i];if(!p)return '';const g=(c-p)/Math.abs(p)*100;return `<div class="val" style="font-weight:600;color:${g>=0?'var(--pos)':'var(--neg)'}">${g>=0?'▲':'▼'} ${Math.abs(g).toFixed(0)}%</div>`};const mx=Math.max(1,...vals.map(Math.abs));const hasNeg=vals.some(v=>v<0);
  return `<div class="chartwrap"><div class="bars">${ms.map((m,i)=>{const v=vals[i],h=Math.abs(v)/mx*85;
- const top=`<div style="height:${hasNeg?50:100}%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%">${v>=0?`<div class="val">${fmt(v)}</div><div class="bar" style="height:${h}%"></div>`:''}</div>`;
+ const top=`<div style="height:${hasNeg?50:100}%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;width:100%">${v>=0?`${gr(i)}<div class="val">${fmt(v)}</div><div class="bar" style="height:${h}%"></div>`:''}</div>`;
  const bot=hasNeg?`<div style="height:50%;display:flex;flex-direction:column;align-items:center;width:100%">${v<0?`<div class="bar n" style="height:${h}%"></div><div class="val">${fmt(v)}</div>`:''}</div>`:'';
  return `<div class="c" title="${lbl(m.ym)}: ${inr(v)}">${top}${bot}<div class="lab">${lbl(m.ym)}</div></div>`}).join('')}</div></div>`}
 // cost as % of that period's revenue, in brackets (2026-10-28)
@@ -156,7 +158,7 @@ const V={
 overview(ms){const net=sum(ms,'net'),gm=sum(ms,'gm'),eb=sum(ms,'ebitda'),cash=sum(ms,'netCash'),fte=+$('#fte').value||1;
  const evs=useBook()?BOOK.filter(b=>ms.some(m=>m.ym===b.ym)&&b.cost>0).map(b=>({rev:b.revenue,gm:b.revenue-b.cost})):(DATA?DATA.events:[]).filter(e=>ms.some(m=>m.ym===e.ym)&&e.vendor+e.mat>0);const egm=evs.reduce((a,e)=>a+e.gm,0)/Math.max(1,evs.reduce((a,e)=>a+e.rev,0));
  return kpis([['Net sales',lakh(net),ms.length+' months'],['Gross margin',pct(gm/net),inr(gm)],['EBITDA',lakh(eb),pct(eb/net)+' of net sales',cls(eb)],['Net cash flow',lakh(cash),'operating, excl. owner funding',cls(cash)],['Event GM%',pct(egm),evs.length+' costed events'],['Revenue / FTE / month',inr(net/ms.length/fte),fte+' FTE']])
- +`<div class="grid2"><div class="card"><h2>Monthly EBITDA</h2>${bars(ms,m=>m.ebitda,v=>Math.round(v/1000)+'k')}</div><div class="card"><h2>Net sales</h2>${bars(ms,m=>m.net,v=>Math.round(v/1000)+'k')}</div></div>`
+ +`<div class="grid2"><div class="card"><h2>Monthly EBITDA</h2>${bars(ms,m=>m.ebitda,ind)}</div><div class="card"><h2>Net sales <span style="font-weight:400;font-size:12px;color:var(--mute)">· growth vs previous month</span></h2>${bars(ms,m=>m.net,ind,true)}</div></div>`
  +`<div class="card"><h2>Sales by channel</h2>${channelTable(ms)}</div>`},
 pl(ms){return `<div class="card"><h2>Profit & Loss</h2><p class="note">Revenue = birthday bookings (event month) + other income entered on the Other costs tab (referral fees etc.). Event costs = Partners &amp; Expenses on each booking. Everything else = costs entered on the Other costs tab. <span class="est">*</span> = includes an estimate or a cost you added on the Other costs tab.</p>`+table(ms,[
  
@@ -165,12 +167,12 @@ pl(ms){return `<div class="card"><h2>Profit & Loss</h2><p class="note">Revenue =
  {l:'Total direct costs',share:1,f:m=>m.direct,b:1},{l:'Gross margin',f:m=>m.gm,b:1},{l:'GM %',f:m=>m.gm/m.net,pct:1,tot:x=>sum(x,'gm')/sum(x,'net')},
  {sec:'Operating expenses'},{l:'Marketing & ads',share:1,f:m=>m.mkt,e:m=>m.manual.mkt,k:'mkt',sub:costSub('mkt')},{sec:'Fixed costs'},{l:'Manpower',share:1,f:m=>m.man,e:m=>m.manual.man,k:'man',sub:costSub('man')},{l:'Rent',share:1,f:m=>m.rent,e:m=>m.estimated.rent||m.manual.rent,k:'rent',sub:costSub('rent')},{l:'Electricity',share:1,f:m=>m.elec,e:m=>m.estimated.elec||m.manual.elec,k:'elec',sub:costSub('elec')},{l:'Wifi & mobile',share:1,f:m=>m.wifi,e:m=>m.estimated.wifi||m.manual.wifi,k:'wifi',sub:costSub('wifi')},{l:'Tech cost',share:1,f:m=>m.tech||0,e:m=>m.manual.tech,k:'tech',sub:costSub('tech')},{l:'Shop expenses',share:1,f:m=>m.shopx,e:m=>m.manual.shopx,k:'shopx',sub:costSub('shopx')},{l:'Other (transport, cleaning, misc.)',share:1,f:m=>m.other,k:'other',sub:costSub('other')},{l:'Total fixed costs',share:1,f:m=>m.fixed,b:1},
  {l:'EBITDA',f:m=>m.ebitda,b:1},{l:'EBITDA %',f:m=>m.ebitda/m.net,pct:1,tot:x=>sum(x,'ebitda')/sum(x,'net')}])+'</div>'},
-ebitda(ms){return `<div class="card"><h2>Monthly EBITDA</h2>${bars(ms,m=>m.ebitda,v=>Math.round(v/1000)+'k')}</div><div class="card"><h2>EBITDA bridge</h2>`+table(ms,[
+ebitda(ms){return `<div class="card"><h2>Monthly EBITDA</h2>${bars(ms,m=>m.ebitda,ind)}</div><div class="card"><h2>EBITDA bridge</h2>`+table(ms,[
  {l:'Gross margin',f:m=>m.gm},{l:'– Marketing',f:m=>-m.mkt},{l:'– Fixed costs',f:m=>-m.fixed},{l:'EBITDA',f:m=>m.ebitda,b:1},{l:'EBITDA %',f:m=>m.ebitda/m.net,pct:1,tot:x=>sum(x,'ebitda')/sum(x,'net')},
  {l:'Fixed costs % of sales',f:m=>m.fixed/m.net,pct:1,tot:x=>sum(x,'fixed')/sum(x,'net')},{l:'Marketing % of sales',f:m=>m.mkt/m.net,pct:1,tot:x=>sum(x,'mkt')/sum(x,'net')},
  {l:'Break-even net sales',f:m=>(m.mkt+m.fixed)/Math.max(.01,m.gm/m.net)}])+'<p class="note" style="margin-top:10px">Break-even = net sales needed that month to cover marketing + fixed costs at that month\'s GM%.</p></div>'},
 cash(ms){let run=0;const cum=ms.map(m=>run+=m.netCash);
- return `<div class="card"><h2>Monthly net cash flow</h2>${bars(ms,m=>m.netCash,v=>Math.round(v/1000)+'k')}</div><div class="card"><h2>Cash flow statement</h2><p class="note">Cash in = sales actually collected (excludes Pending, Internal Settle, Writeoff). Cash out = Purchase Group bills marked paid, incl. inventory & furniture. Bills marked Pending/Partial are shown as payables.</p>`+table(ms,[
+ return `<div class="card"><h2>Monthly net cash flow</h2>${bars(ms,m=>m.netCash,ind)}</div><div class="card"><h2>Cash flow statement</h2><p class="note">Cash in = sales actually collected (excludes Pending, Internal Settle, Writeoff). Cash out = Purchase Group bills marked paid, incl. inventory & furniture. Bills marked Pending/Partial are shown as payables.</p>`+table(ms,[
  {sec:'Operating'},{l:'Cash collected from customers',f:m=>m.cashIn},{l:'Paid to suppliers & expenses',f:m=>-(m.cashOut)},{l:'Net operating cash',f:m=>m.netCash,b:1},
  {l:'Cumulative',f:(m,i)=>cum[ms.indexOf(m)],tot:()=>null},
  {sec:'Financing'},{l:'Owner funds transferred in',f:m=>m.ownerIn},
@@ -184,7 +186,7 @@ events(ms){const evs=(DATA?DATA.events:[]).filter(e=>ms.some(m=>m.ym===e.ym)&&!(
  return (useBook()?kpis([['Birthday bookings',bks.length,bkC.length+' with costs logged'],['Booking revenue',lakh(bks.reduce((a,b)=>a+b.revenue,0))],['Birthday GM% (costed)',pct(bkGm/bkRev),inr(bkGm)],['Costs still unpaid',inr(bks.reduce((a,b)=>a+b.cost_unpaid,0))]]):'')+bkHtml
  +''},
 team(ms){const fte=+$('#fte').value||1;return kpis([['FTEs',fte,'set at top'],['Avg revenue / FTE / month',inr(sum(ms,'net')/ms.length/fte)],['Avg GM / FTE / month',inr(sum(ms,'gm')/ms.length/fte)],['Manpower % of net sales',pct(sum(ms,'man')/sum(ms,'net'))]])
- +`<div class="card"><h2>Revenue per full-time employee</h2>${bars(ms,m=>m.net/fte,v=>Math.round(v/1000)+'k')}`+table(ms,[{l:'Net sales',f:m=>m.net},{l:'Revenue per FTE',f:m=>m.net/fte,b:1},{l:'Gross margin per FTE',f:m=>m.gm/fte},{l:'Manpower cost',f:m=>m.man},{l:'Revenue per ₹1 of manpower',f:m=>m.man?m.net/m.man:0,tot:x=>sum(x,'net')/sum(x,'man')}])+'<p class="note" style="margin-top:10px">Team: sales (₹21k + incentives), admin (₹15k), cleaner (₹1.5k, part-time) → default 2 FTE. Change it above if the team changes.</p></div>'}
+ +`<div class="card"><h2>Revenue per full-time employee</h2>${bars(ms,m=>m.net/fte,ind)}`+table(ms,[{l:'Net sales',f:m=>m.net},{l:'Revenue per FTE',f:m=>m.net/fte,b:1},{l:'Gross margin per FTE',f:m=>m.gm/fte},{l:'Manpower cost',f:m=>m.man},{l:'Revenue per ₹1 of manpower',f:m=>m.man?m.net/m.man:0,tot:x=>sum(x,'net')/sum(x,'man')}])+'<p class="note" style="margin-top:10px">Team: sales (₹21k + incentives), admin (₹15k), cleaner (₹1.5k, part-time) → default 2 FTE. Change it above if the team changes.</p></div>'}
 };
 
 // ─── Payouts (2026-12-05, per Shruti) ───────────────────────────────────────
