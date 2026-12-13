@@ -150,7 +150,7 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
     for nm in ("Cake Table", "Age Light", "Cutouts", "Welcome Arch + Welcome Board", "Welcome Board", "Welcome Arch",
                "Platform 9¾ Entrance", "Harry Potter Table Setup"):
         for label, amt in take(nm + " (decor add-on)"):
-            lines.append({"name": f"Add-on: {nm}", "details": [], "image": None, "price": amt})
+            lines.append({"name": f"Add-on: {nm}", "details": [], "image": cat.DECOR_ADDON_IMAGES.get(nm), "price": amt})
             _strike(lines, label, amt)
     try:
         _dcl = json.loads(cust_val("addon_decor_custom") or "[]")

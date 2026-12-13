@@ -616,6 +616,12 @@ _ENGAGEMENT_ACTS = {"eng90": 90, "eng120": 120, "90 Min Sports Engagement": 90, 
 SPY_HUNT_MIN = 25000
 
 
+# Photos for decor add-ons on the sales quote / party plan PDFs (2026-12-13).
+DECOR_ADDON_IMAGES = {
+    "Harry Potter Table Setup": "img/Decor/hp-table-setup-1.jpg",
+}
+
+
 def hp_table_price(kids) -> float:
     """Harry Potter table setup (decor add-on, 2026-12-12, per Shruti):
     ₹5,000 for up to 16 kids, + ₹999 for every 4 kids more."""

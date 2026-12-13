@@ -1875,7 +1875,7 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
     from catalogue_data import (
         DECOR_TIER_META, PHOTO_TIER_FEATURES, HOST_TIER_IMAGES, MUSIC_IMAGES, PHOTO_IMAGES,
         PINATA_NAME_TO_ID, resolve_pinata_image, resolve_activity_image,
-        resolve_decor_image_by_name, resolve_gift_image_by_name,
+        resolve_decor_image_by_name, resolve_gift_image_by_name, DECOR_ADDON_IMAGES,
         decor_image_is_reference, DECOR_REFERENCE_NOTE,
     )
     from quotation_builder import inr, SECTION_ICONS, MASCOT_PATH
@@ -1952,7 +1952,8 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
                  for a in (r("decor").get("addons") or []) if isinstance(a, dict) and a.get("photo_token")}
     for it in by_key.get("decor_addon") or []:   # Cake Table / Age Light / Cutouts (2026-10-24)
         # custom decor item photo (2026-11-21, per Shruti)
-        lines.append(priced(it, f"Add-on: {it['label']}", None, _dc_photo.get(str(it.get("label") or "").strip())))
+        lines.append(priced(it, f"Add-on: {it['label']}", None, _dc_photo.get(str(it.get("label") or "").strip())
+                            or DECOR_ADDON_IMAGES.get(str(it.get("label") or "").strip())))
     # Decor options to choose from (2026-10-08, per Shruti) — each with its
     # photo, price and inclusions; NOT in the Estimated Total (only the decor
     # picked above is). Link to decor-options.html for bigger photos.
