@@ -59,6 +59,7 @@ window.WSShare = (function(){
   }
   function partyLink(o){
     var q = [];
+    if(o.plan) q.push('p=' + o.plan);   // the whole party plan (2026-12-14)
     if(o.decor) q.push('o=' + encodeURIComponent(o.decor));
     if((o.hosts || []).length) q.push('h=' + o.hosts.join(','));
     if((o.acts || []).length) q.push('a=' + o.acts.join(','));
@@ -80,7 +81,7 @@ window.WSShare = (function(){
     var msg = 'Hi' + (first ? ' ' + first : '') + '! Here’s your party plan — decor, host, shows and return gifts, with photos and videos 🎉\n' + url;
     var ph = String(o.phone || '').replace(/\D/g, ''); if(ph.length === 10) ph = '91' + ph;
     var btn = 'border:none;border-radius:99px;padding:7px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-block';
-    var bits = [];
+    var bits = o.plan ? ['the full party plan (decor, activities, host, music, gifts…)'] : [];
     if(o.decor) bits.push(o.decor.split(',').length + ' decor option' + (o.decor.split(',').length > 1 ? 's' : ''));
     if((o.hosts || []).length) bits.push(o.hosts.length + ' host');
     if((o.acts || []).length) bits.push(o.acts.length + ' show' + (o.acts.length > 1 ? 's' : ''));

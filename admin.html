@@ -5120,7 +5120,7 @@ function renderDetail(d){
         .concat((d.to_be_confirmed||[]).filter(t=>t.kind==='custom' && t.status!=='removed').map(t=>t.name));
       const _aq = n => { const it = (P_.items||[]).find(i=>String(i.label||'').toLowerCase().startsWith('activity: '+n.toLowerCase())); return it ? Number(it.quote==null?it.amount:it.quote) : null; };
       const others = WSShare.otherActs ? WSShare.otherActs(_an.map(n=>({n, p:_aq(n)}))) : [];
-      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(_an), others, gifts, phone: fv('phone'), name: fv('parent_name')});
+      sb.innerHTML = WSShare.bar({plan: d.party_token, hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(_an), others, gifts, phone: fv('phone'), name: fv('parent_name')});
       ss.style.display = d.locked ? 'none' : 'block'; } }
   // Return Gift Order sits inside Billing & Rewards (2026-10-25, per Shruti).
   document.getElementById('giftOrderBlock').innerHTML = '';
@@ -7569,7 +7569,7 @@ async function decorRefRemove(btn){
   [300, 1000, 2500].forEach(function(ms){ setTimeout(function(){ if(!typed && q.value){ q.value = ''; if(typeof doSearch==='function' && document.getElementById('app') && getComputedStyle(document.getElementById('app')).display!=='none') doSearch(); } }, ms); });
 })();
 </script>
-<script src="js/profiles.js?v=20261130e"></script>
+<script src="js/profiles.js?v=20261214a"></script>
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 <script src="js/decor-job-admin.js?v=20261206a"></script>

@@ -57,6 +57,15 @@ li{font-size:14.5px;padding-left:24px;position:relative}
 .pane{display:none}.pane.on{display:block}
 .pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:18px;margin-top:20px}
 .pc{background:#fff;border:1px solid var(--li2);border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(108,74,182,.07);display:flex;flex-direction:column}
+.ps{margin:22px 0 8px;font-family:var(--fd);font-size:22px;color:var(--pu)}
+.pl{display:flex;gap:14px;align-items:center;background:#fff;border:1px solid #EDE6FA;border-radius:14px;padding:12px;margin-bottom:10px}
+.pl img{width:96px;height:96px;object-fit:cover;border-radius:10px;flex:none;cursor:zoom-in}
+.pl .pm{flex:1;min-width:0}.pl .pnm{font-weight:700;font-size:16px}.pl .pd{font-size:13.5px;color:var(--gy);margin-top:3px;line-height:1.4}
+.pl .pp{text-align:right;white-space:nowrap;font-weight:700;font-size:17px}.pl .pp s{display:block;font-weight:400;font-size:13px;color:var(--gy)}
+.pl .pp small{display:block;font-weight:700;font-size:12.5px;color:var(--pu)}
+.pl a{color:var(--pk);font-weight:700;font-size:13.5px}
+.ptot{background:#fff;border:2px solid var(--pk);border-radius:14px;padding:14px 16px;margin-top:16px;display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:18px}
+@media(max-width:640px){.pl img{width:72px;height:72px}.pl .pp{font-size:15px}}
 .pc .pi{background:linear-gradient(135deg,#F5F0FF,#FDEBF3);height:230px;display:flex;align-items:flex-end;justify-content:center}
 .pc .pi img{max-width:100%;max-height:230px;object-fit:contain}
 .pc .pb{padding:16px 18px 18px;display:flex;flex-direction:column;gap:6px;flex:1}
@@ -71,6 +80,8 @@ li{font-size:14.5px;padding-left:24px;position:relative}
 <div class="wrap">
   <h1 id="h1">Your party picks</h1>
   <div class="tabs" id="tabs"></div>
+  <!-- Full party plan (2026-12-14, per Shruti): ?p=<lead>.<sig> — every section with prices -->
+  <div class="pane" id="pane-plan"><div id="planBody"><div class="msg">Loading your party plan…</div></div></div>
   <div class="pane" id="pane-decor">
   <p class="sub">Here are the decor designs we picked for your party, with everything that's included in each. Tell your Party Experience Lead which one you'd like.</p>
   <div id="list"><div class="msg">Loading your decor options…</div></div>
@@ -82,7 +93,7 @@ li{font-size:14.5px;padding-left:24px;position:relative}
   <div class="pane" id="pane-acts"><p class="sub">The shows and activities we recommend — tap one to see videos, photos and what's included.</p><div class="pgrid" id="actList"></div></div>
   <div style="text-align:center"><a class="cta" href="https://wa.me/919004435362" target="_blank" rel="noopener">💬 Chat with us on WhatsApp</a></div>
 </div>
-<script src="js/profiles.js?v=20261130e"></script>
+<script src="js/profiles.js?v=20261214a"></script>
 <script>
 const API = 'https://wondershop-website-production.up.railway.app';
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
@@ -98,6 +109,34 @@ function card(o, i){
     + '<div class="exc"><h3>Not included</h3>'+list(o.excluded,'exc')+'</div></div>'
     + ((o.needed||[]).length ? '<div class="need"><b>Needed from you:</b> '+o.needed.map(esc).join(' · ')+'</div>' : '')
     + '</div></div>';
+}
+// Full party plan (2026-12-14): every section of the quote / party plan with prices
+async function loadPlan(tok){
+  const el = document.getElementById('planBody');
+  const [id, sig] = String(tok).split('.');
+  try{
+    const r = await fetch(API + '/api/party-page/' + encodeURIComponent(id) + '/' + encodeURIComponent(sig||''));
+    const d = await r.json();
+    if(!r.ok) throw new Error(d.detail || 'Could not load');
+    const ICON = {Decor:'🎈', Activities:'✨', Host:'🎤', Music:'🎵', Photographer:'📸', Invites:'💌', 'Piñata':'🪅', 'Return gifts':'🎁', Gifts:'🎁', Cake:'🎂', Other:'➕'};
+    const price = ln => ln.price!=null ? (ln.strike ? '<s>'+inr(ln.strike)+'</s>' : '')+inr(ln.price)+(ln.price_text?'<small>'+esc(ln.price_text)+'</small>':'')
+                      : (ln.price_text ? '<small>'+esc(ln.price_text)+'</small>' : '');
+    let h = (d.details||[]).length ? '<div class="note" style="margin-top:0">'+d.details.map(x=>'<b>'+esc(x[0])+':</b> '+esc(x[1])).join(' · ')+'</div>' : '';
+    (d.sections||[]).forEach(s=>{
+      h += '<div class="ps">'+(ICON[s.label]||'•')+' '+esc(s.label)+'</div>';
+      s.lines.forEach(ln=>{
+        h += '<div class="pl">'+(ln.image ? '<img src="'+esc(ln.image)+'" alt="'+esc(ln.name)+'" loading="lazy" onclick="window.open(this.src,\'_blank\')">' : '')
+          + '<div class="pm"><div class="pnm">'+esc(ln.name)+'</div>'
+          + (ln.details||[]).map(x=>'<div class="pd">'+esc(x)+'</div>').join('')
+          + (ln.link ? '<div class="pd"><a href="'+esc(ln.link.url)+'" target="_blank" rel="noopener">'+esc(ln.link.text||'See more ↗')+'</a></div>' : '')
+          + '</div><div class="pp">'+price(ln)+'</div></div>';
+      });
+    });
+    if(d.total!=null) h += '<div class="ptot"><span>'+(d.booked?'Party total':'Estimated total')+'</span><span>'+inr(d.total)+'</span></div>'
+      + (d.savings>0 ? '<div class="note">You save '+inr(d.savings)+' on our list prices.</div>' : '')
+      + (d.gift_total>0 ? '<div class="note">Return gifts are billed separately: '+inr(d.gift_total)+'.</div>' : '');
+    el.innerHTML = h || '<div class="msg">Your party plan is being prepared.</div>';
+  }catch(e){ el.innerHTML = '<div class="msg">'+esc(e.message||'Couldn\'t load your party plan')+' — please ask your Party Experience Lead.</div>'; }
 }
 function pick(t){
   const opt = t.closest('.opt');
@@ -117,7 +156,8 @@ function showTab(k){
   const pickL = (list, ids) => (ids||'').split(',').map(i=>list.find(x=>x.id===i.trim())).filter(Boolean);
   const hosts = pickL(P.hosts, q.get('h')), acts = pickL(P.activities, q.get('a'));
   const tabs = [];
-  if(q.get('o')) tabs.push(['decor','🎈 Decor']);
+  if(q.get('p')){ tabs.push(['plan','📋 Party plan']); loadPlan(q.get('p')); }
+  if(q.get('o')) tabs.push(['decor','🎈 Decor options']);
   if(hosts.length){ tabs.push(['hosts','🎤 Hosts']); document.getElementById('hostList').innerHTML = hosts.map(pcard).join(''); }
   // every other activity on the quote (2026-12-14): x = "name~total price|…"
   const others = (q.get('x')||'').split('|').map(s=>{ const [n,p] = s.split('~'); return n ? {n, p: p===''||p==null ? null : Number(p)} : null; }).filter(Boolean);
@@ -156,7 +196,7 @@ function showTab(k){
   }
   if(!tabs.length) tabs.push(['decor','🎈 Decor']);
   document.getElementById('tabs').innerHTML = tabs.length > 1 ? tabs.map(t=>'<button class="tab" data-t="'+t[0]+'" onclick="showTab(\''+t[0]+'\')">'+t[1]+'</button>').join('') : '';
-  document.getElementById('h1').textContent = tabs.length === 1 ? ({decor:'Your decor options', hosts:'Your hosts', acts:'Your activities & shows', gifts:'Your return gifts'})[tabs[0][0]] : 'Your party picks';
+  document.getElementById('h1').textContent = tabs.length === 1 ? ({plan:'Your party plan', decor:'Your decor options', hosts:'Your hosts', acts:'Your activities & shows', gifts:'Your return gifts'})[tabs[0][0]] : 'Your party picks';
   showTab(tabs[0][0]);
 })();
 (async ()=>{

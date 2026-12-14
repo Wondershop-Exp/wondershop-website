@@ -899,6 +899,7 @@ async def _full_detail(lead_row) -> dict:
 
     out = {
         "lead_id": lead["lead_id"],
+        "party_token": __import__("routers.party_page", fromlist=["party_token"]).party_token(lead["lead_id"]),   # 2026-12-14
         "client_name": lead.get("parent_name"),
         # 2026-10-12 — where the lead came from (Instagram ads via AiSensy).
         "lead_source": lead.get("lead_source"),
@@ -2299,7 +2300,8 @@ def _quotation_data(d: dict, issued_at_utc: datetime) -> tuple:
             [_dt(x) for x in (r("decor_options").get("ids") or []) if isinstance(x, str)],
             r("host").get("profiles") or [],
             [a.get("name") for a in (d.get("activities") or [])],
-            [(g.get("name"), g.get("quantity"), g.get("price")) for g in (r("return_gifts").get("selected_gifts") or []) if isinstance(g, dict)])
+            [(g.get("name"), g.get("quantity"), g.get("price")) for g in (r("return_gifts").get("selected_gifts") or []) if isinstance(g, dict)],
+            plan=d.get("party_token"))
     except Exception:
         logger.exception("party page link failed")
     paths = [MASCOT_PATH] + list(SECTION_ICONS.values())

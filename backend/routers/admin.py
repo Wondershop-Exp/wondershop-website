@@ -1639,6 +1639,7 @@ async def get_booking_detail(lead_id: int, x_admin_password: Optional[str] = Hea
         "is_booking": is_booking,
         "is_spy_booking": is_spy_booking,
         "lead_source": lead.get("lead_source"),   # editable on the booking page (2026-10-17)
+        "party_token": __import__("routers.party_page", fromlist=["party_token"]).party_token(lead["lead_id"]),   # full digital party page (2026-12-14)
         "sales_lead": lead.get("event_sales_lead"),   # editable on the booking page (2026-12-07)
         "pending_custom_pinata": pending_custom_pinata,
         # Read-only computed status for a booking (New/Upcoming/Complete/

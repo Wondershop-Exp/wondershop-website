@@ -517,7 +517,8 @@ async def booking_quotation_data(lead_id: int, pw: Optional[str], by: Optional[s
             _gifts.append((_n, int(_m.group(2)) if _m else 0, _gq.get(_n)))
         data["party_page_url"] = cat.party_page_url(
             None, [h for h in (cust_val("host_profiles") or "").split(",") if h],
-            [a.strip() for a in (cust_val("svc_activities") or "").split(",")], _gifts)
+            [a.strip() for a in (cust_val("svc_activities") or "").split(",")], _gifts,
+            plan=d.get("party_token"))
     except Exception:
         logger.exception("party page link failed")
     return data, paths

@@ -1168,12 +1168,14 @@ def host_profile_lines(ids) -> list:
     return out
 
 
-def party_page_url(decor_tokens=None, host_ids=None, activity_names=None, gifts=None):
+def party_page_url(decor_tokens=None, host_ids=None, activity_names=None, gifts=None, plan=None):
     """The digital party page link (decor-options.html — same format as
     js/profiles.js WSShare.partyLink), for the quote PDF / party plan
     (2026-11-30, per Shruti). gifts = [(name, qty, unit price or None)]."""
     from urllib.parse import quote
     q = []
+    if plan:   # the whole party plan (2026-12-14): p=<lead id>.<sig>
+        q.append("p=" + plan)
     if decor_tokens:
         q.append("o=" + quote(",".join(decor_tokens), safe=",:"))
     hosts = [h for h in (host_ids or []) if h in HOST_PROFILES]
