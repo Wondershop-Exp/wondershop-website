@@ -5116,7 +5116,11 @@ function renderDetail(d){
       (P_.gift_items||[]).forEach(g=>{ if(g.name) gq[g.name] = g.quote_unit; });
       (P_.items||[]).forEach(i=>{ const m = /^Gift: (.+) × (\d+)$/.exec(i.label||''); if(m && gq[m[1]]==null) gq[m[1]] = Number(i.quote)/Number(m[2]); });
       const gifts = String(fv('svc_gifts')).split(',').map(x=>x.trim()).filter(Boolean).map(x=>{ const m = /^(.*?)\s*x(\d+)$/i.exec(x); const n = m?m[1].trim():x; return {n, q: m?Number(m[2]):0, p: gq[n]!=null ? gq[n] : null}; });
-      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(String(fv('svc_activities')).split(',').map(x=>x.trim())), gifts, phone: fv('phone'), name: fv('parent_name')});
+      const _an = String(fv('svc_activities')).split(',').map(x=>x.replace(/\s+x\d+$/i,'').trim()).filter(Boolean)
+        .concat((d.to_be_confirmed||[]).filter(t=>t.kind==='custom' && t.status!=='removed').map(t=>t.name));
+      const _aq = n => { const it = (P_.items||[]).find(i=>String(i.label||'').toLowerCase().startsWith('activity: '+n.toLowerCase())); return it ? Number(it.quote==null?it.amount:it.quote) : null; };
+      const others = WSShare.otherActs ? WSShare.otherActs(_an.map(n=>({n, p:_aq(n)}))) : [];
+      sb.innerHTML = WSShare.bar({hosts: String(fv('host_profiles')).split(',').filter(Boolean), acts: WSShare.actIds(_an), others, gifts, phone: fv('phone'), name: fv('parent_name')});
       ss.style.display = d.locked ? 'none' : 'block'; } }
   // Return Gift Order sits inside Billing & Rewards (2026-10-25, per Shruti).
   document.getElementById('giftOrderBlock').innerHTML = '';

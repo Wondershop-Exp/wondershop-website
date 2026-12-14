@@ -119,7 +119,22 @@ function showTab(k){
   const tabs = [];
   if(q.get('o')) tabs.push(['decor','🎈 Decor']);
   if(hosts.length){ tabs.push(['hosts','🎤 Hosts']); document.getElementById('hostList').innerHTML = hosts.map(pcard).join(''); }
-  if(acts.length){ tabs.push(['acts','✨ Activities']); document.getElementById('actList').innerHTML = acts.map(pcard).join(''); }
+  // every other activity on the quote (2026-12-14): x = "name~total price|…"
+  const others = (q.get('x')||'').split('|').map(s=>{ const [n,p] = s.split('~'); return n ? {n, p: p===''||p==null ? null : Number(p)} : null; }).filter(Boolean);
+  if(acts.length || others.length){
+    tabs.push(['acts','✨ Activities']);
+    document.getElementById('actList').innerHTML = acts.map(pcard).join('');
+    if(others.length) fetch(API + '/api/activity-info/public?n=' + encodeURIComponent(others.map(a=>a.n).join('|'))).then(r=>r.json()).catch(()=>({items:[]})).then(d=>{
+      const info = {}; (d.items||[]).forEach(x=>info[x.name.toLowerCase()] = x);
+      document.getElementById('actList').insertAdjacentHTML('beforeend', others.map(a=>{
+        const x = info[a.n.toLowerCase()] || {};
+        return '<div class="pc"><div class="pi" style="align-items:center;background:#fff">'+(x.image?'<img src="'+esc(x.image)+'" alt="'+esc(a.n)+'" loading="lazy" style="cursor:zoom-in" onclick="window.open(this.src,\'_blank\')">':'<div style="font-size:54px">✨</div>')+'</div>'
+          + '<div class="pb"><div class="pn" style="font-size:18px">'+esc(a.n)+'</div>'
+          + (a.p!=null ? '<div class="pt">'+inr(a.p)+'</div>' : '')
+          + (x.note ? '<div class="pt" style="margin-top:4px">'+esc(x.note)+'</div>' : '') + '</div></div>';
+      }).join(''));
+    });
+  }
   // Return gifts (2026-11-30): g = "name~qty~unit price|…"
   const gifts = (q.get('g')||'').split('|').map(x=>{ const [n,qt,p] = x.split('~'); return n ? {n, q: Number(qt)||0, p: p===''||p==null ? null : Number(p)} : null; }).filter(Boolean);
   if(gifts.length){

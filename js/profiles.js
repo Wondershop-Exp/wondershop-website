@@ -37,6 +37,8 @@ window.WSShare = (function(){
     var n = String(name || '').toLowerCase();
     return P.activities.find(function(x){ var k = x.name.toLowerCase().replace(/ show$/, ''); return n.indexOf(x.name.toLowerCase()) >= 0 || (k.length > 4 && n.indexOf(k) >= 0); }) || null;
   }
+  // Activities without a show page (2026-12-14)
+  function otherActs(list){ return (list || []).filter(function(a){ return a && a.n && !actFor(a.n); }); }
   function actIds(names){ var out = []; (names || []).forEach(function(n){ var a = actFor(n); if(a && out.indexOf(a.id) < 0) out.push(a.id); }); return out; }
   // Host profile chips for the Host section; onToggle is a global function name called with (id, checked).
   function hostChips(selected, onToggle, locked){
@@ -60,6 +62,9 @@ window.WSShare = (function(){
     if(o.decor) q.push('o=' + encodeURIComponent(o.decor));
     if((o.hosts || []).length) q.push('h=' + o.hosts.join(','));
     if((o.acts || []).length) q.push('a=' + o.acts.join(','));
+    // every other activity (2026-12-14): "name~total price" joined by |
+    var x = (o.others || []).filter(function(a){ return a && a.n; }).map(function(a){ return a.n + (a.p != null ? '~' + Math.round(a.p) : ''); });
+    if(x.length) q.push('x=' + encodeURIComponent(x.join('|')));
     // return gifts: "name~qty~unit price" joined by | (2026-11-30)
     var g = (o.gifts || []).filter(function(x){ return x && x.n; }).map(function(x){ return [x.n, x.q || '', x.p == null ? '' : Math.round(x.p)].join('~'); });
     if(g.length) q.push('g=' + encodeURIComponent(g.join('|')));
@@ -79,6 +84,7 @@ window.WSShare = (function(){
     if(o.decor) bits.push(o.decor.split(',').length + ' decor option' + (o.decor.split(',').length > 1 ? 's' : ''));
     if((o.hosts || []).length) bits.push(o.hosts.length + ' host');
     if((o.acts || []).length) bits.push(o.acts.length + ' show' + (o.acts.length > 1 ? 's' : ''));
+    if((o.others || []).length) bits.push(o.others.length + ' activit' + (o.others.length > 1 ? 'ies' : 'y'));
     if((o.gifts || []).length) bits.push(o.gifts.length + ' return gift' + (o.gifts.length > 1 ? 's' : ''));
     return '<div style="border:1px dashed #C9B8EA;border-radius:12px;padding:12px 14px;background:#FBF9FF">' + head
       + '<div style="font-size:12.5px;color:#6B6280;margin:4px 0 8px">Includes ' + bits.join(' · ') + '.</div>'
@@ -86,5 +92,5 @@ window.WSShare = (function(){
       + '<button type="button" style="' + btn + ';background:#EDE6FA;color:#2D2140" onclick="navigator.clipboard.writeText(' + esc(JSON.stringify(url)) + ');this.textContent=\'Copied ✓\'">Copy link</button>'
       + '<a href="https://wa.me/' + ph + '?text=' + encodeURIComponent(msg) + '" target="_blank" rel="noopener" style="' + btn + ';background:#25D366;color:#fff">WhatsApp</a></div></div>';
   }
-  return {actFor: actFor, actIds: actIds, hostChips: hostChips, actLinks: actLinks, partyLink: partyLink, bar: bar};
+  return {actFor: actFor, actIds: actIds, otherActs: otherActs, hostChips: hostChips, actLinks: actLinks, partyLink: partyLink, bar: bar};
 })();

@@ -362,6 +362,23 @@ async def public_gift_info(n: Optional[str] = None):
     return {"items": out}
 
 
+@router.get("/activity-info/public")
+async def public_activity_info(n: Optional[str] = None):
+    """Photo + list price for activity names (decor-options.html Activities tab,
+    2026-12-14 — every activity on the quote, not only the shows)."""
+    import catalogue_data as cat
+    site = cat.SITE_BASE_URL.rstrip("/")
+    by = {a[1].lower(): a for a in cat.ACTIVITIES}
+    out = []
+    for name in [x.strip() for x in (n or "").split("|") if x.strip()][:30]:
+        a = by.get(name.lower())
+        img = cat.resolve_activity_image(a[0] if a else None, name)
+        out.append({"name": name, "image": (img if str(img or "").startswith("http") else f"{site}/{img}") if img else None,
+                    "price": (a[2] or None) if a else None, "flat": bool(a[3]) if a else None,
+                    "note": cat.activity_venue_note(a[0] if a else None, name)})
+    return {"items": out}
+
+
 # ─── Custom-activity reference photos (2026-10-08, per Shruti) ───────────
 # "for the custom activities, give an option to upload a reference photo
 # which will come up in the pdf as well". Table: activity_ref_images

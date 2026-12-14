@@ -2616,7 +2616,9 @@ function digitalPartyBar(){
   if(!window.WSShare) return '';
   const decor = decorOptIds().map(id=>{ const q = decorOptQuote(id); return q!=null ? id+':'+Math.round(q) : id; }).join(',');
   const gifts = (req('return_gifts').selected_gifts||[]).filter(g=>g && g.name).map(g=>({n:g.name, q:Number(g.quantity)||0, p: g.price==null||g.price==='' ? null : Number(g.price)}));
-  return WSShare.bar({decor, hosts: req('host').profiles||[], acts: WSShare.actIds((DATA.activities||[]).map(a=>a.name)), gifts, phone: DATA.phone, name: DATA.parent_name});
+  const others = WSShare.otherActs ? WSShare.otherActs((DATA.activities||[]).map(a=>{
+    const p = actEffPrice(a); return {n: a.name, p: p==null||p==='' ? null : Number(p) * ((a.flat || engBandPrice(a)!=null) ? 1 : actQty(a))}; })) : [];
+  return WSShare.bar({decor, hosts: req('host').profiles||[], acts: WSShare.actIds((DATA.activities||[]).map(a=>a.name)), others, gifts, phone: DATA.phone, name: DATA.parent_name});
 }
 function reqHostRow(){
   const r = req('host');

@@ -1186,6 +1186,11 @@ def party_page_url(decor_tokens=None, host_ids=None, activity_names=None, gifts=
                 acts.append(sid)
     if acts:
         q.append("a=" + ",".join(acts))
+    # every other activity too (2026-12-14, per Shruti): x = "name|name"
+    others = [str(n).strip() for n in (activity_names or []) if str(n or "").strip()
+              and not any(key.lower() in str(n).lower() for key, _p, _s in SHOW_PAGES)]
+    if others:
+        q.append("x=" + quote("|".join(dict.fromkeys(others)), safe=""))
     g = ["~".join([str(n), str(int(qt or 0) or ""), "" if p is None else str(int(round(float(p))))]) for n, qt, p in (gifts or []) if n]
     if g:
         q.append("g=" + quote("|".join(g), safe=""))
