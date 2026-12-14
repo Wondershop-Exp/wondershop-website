@@ -752,13 +752,19 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         if _pbq > 0:
             add(f"Piñata bags ({_pbq} kids × ₹{PINATA_BAG_PRICE})", PINATA_BAG_PRICE * _pbq)
     _ts_setup = money(_resolved(cur, "addon_tshirt_setup", removed))
+    # only while T-shirt printing is still on the party (2026-12-14, per Shruti — #127)
+    _ts_on = bool(re.search(r"t-?\s?shirt", " ".join(str(_resolved(cur, k, removed) or "") for k in ("svc_activities", "svc_gifts")), re.I)) \
+        or any(re.search(r"t-?\s?shirt", str((v or {}).get("name") or ""), re.I) for k, v in tbc_state(lead or {}).items()
+               if k.startswith("custom:") and isinstance(v, dict) and not v.get("removed"))
+    if not _ts_on:
+        _ts_setup = None
     if _ts_setup:
         add("T-shirt printing setup cost", _ts_setup)
 
     # To-be-confirmed items with a price ops has confirmed (see
     # to_be_confirmed()) replace their unpriced / list-price line.
     _custom_quotes: dict = {}
-    _ts_field = money(_resolved(cur, "addon_tshirt_setup", removed))
+    _ts_field = _ts_setup
     for t in to_be_confirmed(cur, removed, snap, lead):
         # the T-shirt setup cost field replaces a "… T-shirt … setup …" custom activity (2026-11-20)
         if _ts_field and t["kind"] == "custom" and re.search(r"t-?\s?shirt.*setup", str(t.get("name") or ""), re.I):
