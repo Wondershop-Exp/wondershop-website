@@ -73,6 +73,13 @@ td input{width:100%}
 .mt th,.mt td{border:1px solid #D6CDE6;text-align:center;padding:6px 10px;font-size:14px;white-space:nowrap}
 .mt th{background:#ECE8F2;color:var(--bk);text-transform:none;letter-spacing:0;font-size:14px}
 .mt td.tm{text-align:left;font-weight:800;background:#F6F4F9}
+/* Room-name matrix fits the screen with no sideways scroll (2026-12-17, per Shruti -
+   "single page without scroll, so that I can take a screenshot and give it for print"):
+   equal columns, long room names wrap onto two lines. */
+#mtName{table-layout:fixed;width:100%}
+#mtName th:first-child, #mtName td.tm{width:105px}
+#mtName th, #mtName td{white-space:normal;overflow-wrap:break-word;line-height:1.3;padding:8px 6px;font-size:13.5px}
+#mtName td.tm{white-space:nowrap}
 .mt select{padding:6px 28px 6px 12px;font-weight:800;width:68px;background-position:right 10px center}
 .mt td.bad select,.mt td.bad{background:var(--badbg);color:var(--bad)}
 select.badsel{border-color:var(--bad);background-color:var(--badbg)}
