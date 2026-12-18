@@ -550,6 +550,10 @@ async def _earnings(leads, who: str, d0: date, d1: date, today: date) -> dict:
             return date.fromisoformat(str(v)[:10]) if v else None
         except ValueError:
             return None
+    # every party in the month, upcoming ones too (2026-12-18, per Shruti —
+    # Sadia / Disha / Ekta were missing because the period ended today)
+    import calendar
+    d1 = d1.replace(day=calendar.monthrange(d1.year, d1.month)[1])
     conv = [d for d in leads if d["converted"] and d["rep"] == who and _ev(d) and d0 <= _ev(d) <= d1]
     conv.sort(key=lambda d: (_ev(d), str(d["converted_on"] or "")))
     lines, total = [], 0.0
