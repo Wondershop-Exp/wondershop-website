@@ -181,8 +181,7 @@ def ops_pdf(page_html: str) -> Optional[bytes]:
 
 @router.post("/admin/bookings/{lead_id}/team-reminder")
 async def send_now(lead_id: int, x_admin_password: Optional[str] = Header(None)):
-    if _require_admin(x_admin_password) != "admin":
-        raise HTTPException(status_code=403, detail="Admins only.")
+    _require_admin(x_admin_password)   # sales team too (2026-12-18, per Shruti)
     try:
         return await build_and_send(lead_id)
     except HTTPException:
