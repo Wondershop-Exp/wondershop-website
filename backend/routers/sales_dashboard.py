@@ -555,7 +555,8 @@ async def _earnings(leads, who: str, d0: date, d1: date, today: date) -> dict:
     import calendar
     d1 = d1.replace(day=calendar.monthrange(d1.year, d1.month)[1])
     conv = [d for d in leads if d["converted"] and d["rep"] == who and _ev(d) and d0 <= _ev(d) <= d1]
-    conv.sort(key=lambda d: (_ev(d), str(d["converted_on"] or "")))
+    # slab order = conversion date (2026-12-18, per Shruti)
+    conv.sort(key=lambda d: (str(d["converted_on"] or "9999"), _ev(d)))
     lines, total = [], 0.0
     adj = {}
     if conv:
@@ -571,6 +572,7 @@ async def _earnings(leads, who: str, d0: date, d1: date, today: date) -> dict:
         total += c
         lines.append({"lead_id": d["lead_id"], "name": d["parent_name"], "value": d["revenue"], "base": base,
                       "event_date": _ev(d).isoformat() if _ev(d) else None,
+                      "converted_on": _ist_date(d["converted_on"]).isoformat() if _ist_date(d["converted_on"]) else None,
                       "adjusted": bool(a and a["commission_base"] is not None),
                       "note": (a["commission_note"] if a else None), "set_by": (a["commission_set_by"] if a else None),
                       "rate_pct": rate * 100, "commission": c})
