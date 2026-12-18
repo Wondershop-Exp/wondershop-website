@@ -285,7 +285,9 @@ function earningsHtml(E){
   let o = '<div class="card" id="earnCard"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px;align-items:baseline"><h2>Your earnings <img src="img/brand-mascots/shape-5.png" alt="" class="wsc-wiggle" style="height:34px;vertical-align:middle"><img src="img/brand-mascots/kid-jump-1.png" alt="" class="wsc-wiggle" style="height:38px;vertical-align:middle;animation-delay:.4s"></h2>'
     + '<span class="note">Bookings with their event in this period · volunteering at events in this period</span></div>'
     + '<div class="kpis">'
-    +   '<div class="kpi" style="background:#F1FAF4;border-color:#CDEBD8"><span class="l">Total earned</span><span class="v" style="color:var(--gr)">'+money(E.total_earnings)+'</span><span class="s">commission + volunteering</span></div>'
+    // Total earned = the whole payout (2026-12-18, per Shruti): salary + commissions + volunteering + expenses
+    +   '<div class="kpi" style="background:#F1FAF4;border-color:#CDEBD8"><span class="l">Total earned</span><span class="v" style="color:var(--gr)">'+money(E.payout_total!=null?E.payout_total:E.total_earnings)+'</span><span class="s">salary + commissions + volunteering'+(((E.expenses||{}).total)?' + expenses':'')+'</span></div>'
+    +   '<div class="kpi"><span class="l">Base salary</span><span class="v">'+money((E.base_salary||{}).total||0)+'</span><span class="s">'+(((E.base_salary||{}).months||[]).length||0)+' month'+((((E.base_salary||{}).months||[]).length===1)?'':'s')+'</span></div>'
     +   '<div class="kpi"><span class="l">Sales commission</span><span class="v">'+money(E.commission)+'</span><span class="s">on '+E.bookings+' booking'+(E.bookings===1?'':'s')+' worth '+money(rev)+'</span></div>'
     +   '<div class="kpi"><span class="l">Volunteering</span><span class="v">'+money(E.volunteer.total)+'</span><span class="s">'+E.volunteer.events+' event'+(E.volunteer.events===1?'':'s')+' · '+money(E.volunteer.paid)+' paid · '+money(E.volunteer.pending)+' pending</span></div>'
     + '</div>';
@@ -308,6 +310,7 @@ function earningsHtml(E){
             : money(l.base))
         + (l.adjusted?'<div class="note" style="color:var(--pkd)">Adjusted'+(l.set_by?' by '+esc(l.set_by):'')+(l.note&&!isAdmin?': '+esc(l.note):'')+'</div>':'')
         + '</td><td>'+l.rate_pct+'%</td><td><b>'+money(l.commission)+'</b></td></tr>').join('')
+      + '<tr style="border-top:2px solid var(--line)"><td></td><td colspan="'+(isAdmin?6:6)+'" style="font-weight:700">Total commissions earned</td><td><b>'+money(E.commission)+'</b></td></tr>'
       + '</tbody></table></div>';
   }
   // motivation
