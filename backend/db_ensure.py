@@ -76,6 +76,7 @@ SAFE_MIGRATIONS = [
     "098_booking_calendar.sql",   # 2026-12-07 bookings on contact@ Google Calendar
     "099_video_invite_rename.sql",   # 2026-12-12 Video + Reminder -> Video Invite
     "100_status_followed_up_no_response.sql",   # 2026-12-13 new lead status
+    "101_finance_reimbursed_to.sql",   # 2026-12-18 + Other costs: Reimbursed to
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 

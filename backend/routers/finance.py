@@ -117,7 +117,7 @@ class SnapshotIn(BaseModel):
 async def list_costs(x_admin_password: Optional[str] = Header(None)):
     _admin_only(x_admin_password)
     rows = await database.fetch_all(
-        "SELECT id, ym, spent_on, category, partner, lead_source, description, amount, paid, COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via, created_by, created_on "
+        "SELECT id, ym, spent_on, category, partner, COALESCE(reimbursed_to, partner) AS reimbursed_to, lead_source, description, amount, paid, COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via, created_by, created_on "
         "FROM finance_costs ORDER BY COALESCE(spent_on, to_date(ym || '01', 'YYYYMMDD')) DESC, id DESC")
     return [{**dict(r), "amount": float(r["amount"]), "created_on": r["created_on"].isoformat(),
              "spent_on": r["spent_on"].isoformat() if r["spent_on"] else None} for r in rows]
@@ -144,11 +144,12 @@ async def add_cost(body: CostIn, x_admin_password: Optional[str] = Header(None))
     if body.paid_via not in PAID_VIA:
         raise HTTPException(status_code=400, detail="Unknown payment mode.")
     new_id = await database.execute(
-        "INSERT INTO finance_costs (ym, spent_on, category, partner, lead_source, description, amount, paid, paid_via, created_by) "
-        "VALUES (:ym, :so, :c, :pt, :ls, :d, :a, :p, :pv, :by) RETURNING id",
+        "INSERT INTO finance_costs (ym, spent_on, category, partner, reimbursed_to, lead_source, description, amount, paid, paid_via, created_by) "
+        "VALUES (:ym, :so, :c, :pt, :rt, :ls, :d, :a, :p, :pv, :by) RETURNING id",
         {"ym": body.ym, "so": spent_on,
          "ls": ((body.lead_source or "").strip() or default_lead_source(body.partner)) if body.category == "mkt" else None,
-         "c": body.category, "pt": (body.partner or "").strip() or None, "d": (body.description or "").strip() or None,
+         "c": body.category, "pt": (body.partner or "").strip() or None,
+         "rt": (body.reimbursed_to or "").strip() or (body.partner or "").strip() or None, "d": (body.description or "").strip() or None,
          "a": body.amount, "p": body.paid_via != "Pending", "pv": body.paid_via, "by": (body.by or "").strip() or None})
     return {"id": new_id}
 
@@ -262,7 +263,7 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
                     "category": r["role"], "details": r["assigned_to"], "amount": float(r["amount"] or 0),
                     "paid_via": pv, "paid": pv != "Pending", "carried": bool(d0 and d0 < start)})
     oc = await database.fetch_all(
-        """SELECT id, ym, spent_on, category, partner, description, amount, paid,
+        """SELECT id, ym, spent_on, category, partner, COALESCE(reimbursed_to, partner) AS reimbursed_to, description, amount, paid,
                   COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) AS paid_via
            FROM finance_costs WHERE category NOT IN ('owner', 'income') AND (ym = :ym
                 OR (ym < :ym AND ym >= :first AND COALESCE(paid_via, CASE WHEN paid THEN 'Paid' ELSE 'Pending' END) = 'Pending'))""",
@@ -271,7 +272,9 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
         out.append({"source": "cost", "id": r["id"], "person": (r["partner"] or "").strip() or "(no partner)",
                     "lead_id": None, "event": None, "event_date": None,
                     "date": r["spent_on"].isoformat() if r.get("spent_on") else f"{r['ym'][:4]}-{r['ym'][4:]}-01",
-                    "category": r["category"], "details": r["description"], "amount": float(r["amount"] or 0),
+                    "category": r["category"], "details": r["description"]
+                    + (f" (reimbursed to {r['reimbursed_to']})" if r.get("reimbursed_to") and r["reimbursed_to"] != r.get("partner") else ""),
+                    "amount": float(r["amount"] or 0),
                     "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending", "carried": r["ym"] < ym})
     return {"month": ym, "rows": out}
 
@@ -294,6 +297,19 @@ async def set_event_payout_mode(row_id: int, body: EventPaidIn, x_admin_password
         "UPDATE event_team SET paid_via = :v, paid = :p, "
         "paid_at = CASE WHEN :p THEN COALESCE(paid_at, :now) ELSE NULL END, updated_by = :by, updated_at = :now WHERE id = :id",
         {"v": body.paid_via, "p": paid, "now": datetime.utcnow(), "by": (body.by or "Finance page")[:80], "id": row_id})
+    return {"ok": True}
+
+
+class ReimbIn(BaseModel):
+    reimbursed_to: Optional[str] = Field(None, max_length=200)
+
+
+@router.post("/finance/costs/{cost_id}/reimbursed-to")
+async def set_cost_reimbursed_to(cost_id: int, body: ReimbIn, x_admin_password: Optional[str] = Header(None)):
+    """+ Other costs (2026-12-18): who the money actually went to. Blank = the partner."""
+    _admin_only(x_admin_password)
+    await database.execute("UPDATE finance_costs SET reimbursed_to = :r WHERE id = :id",
+                           {"r": (body.reimbursed_to or "").strip() or None, "id": cost_id})
     return {"ok": True}
 
 
