@@ -1,6 +1,6 @@
 // Sorting Hat offline cache. Bump VERSION when index.html changes.
-const VERSION = "sh-v18";
-const CORE = ["./", "index.html", "manifest.json", "icon.png", "hat.png", "houses/gryffindor-wide.jpg", "houses/hufflepuff-wide.jpg", "houses/ravenclaw-wide.jpg", "houses/slytherin-wide.jpg",
+const VERSION = "sh-v21";
+const CORE = ["./", "index.html", "manifest.json", "icon.png", "hat.png", "forces/bg-iaf.jpg", "forces/bg-army.jpg", "forces/bg-navy.jpg", "forces/bg-sf.jpg", "forces/char-iaf.webp", "forces/char-army.webp", "forces/char-navy.webp", "forces/char-sf.webp", "houses/gryffindor-wide.jpg", "houses/hufflepuff-wide.jpg", "houses/ravenclaw-wide.jpg", "houses/slytherin-wide.jpg",
   "audio/gryffindor-1.m4a", "audio/gryffindor-2.m4a", "audio/hufflepuff-1.m4a", "audio/hufflepuff-2.m4a",
   "audio/slytherin-1.m4a", "audio/slytherin-2.m4a", "audio/birthday-gryffindor.m4a", "audio/cheer.m4a",
   "audio/ravenclaw-1.m4a", "audio/ravenclaw-2.m4a"];

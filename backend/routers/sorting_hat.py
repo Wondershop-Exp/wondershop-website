@@ -111,6 +111,9 @@ class Setup(BaseModel):
     # picks the child's name and the ceremony announces their own house.
     preassigned: bool = False
     roster: List[RosterKid] = []
+    # 2026-12-19, per Shruti — "let the user select the theme for sorting on the
+    # admin page": "hp" (Harry Potter houses) or "forces" (Indian Armed Forces).
+    theme: str = "hp"
 
 
 @router.post("/admin/sorting-hat/{lead_id}")
@@ -125,6 +128,7 @@ async def admin_save(lead_id: int, body: Setup, x_admin_password: Optional[str] 
         if not body.roster or any(not 0 <= k.team < len(body.teams) for k in body.roster):
             raise HTTPException(400, "Every child in the list needs one of the teams.")
     cfg = {"teams": [t.dict() for t in body.teams], "ask_names": body.ask_names, "kids": body.kids,
+           "theme": body.theme if body.theme in ("hp", "forces") else "hp",
            "preassigned": body.preassigned,
            "roster": [{"name": k.name.strip()[:60], "team": k.team, "bday": k.bday} for k in body.roster] if body.preassigned else []}
     ev = await database.fetch_one("SELECT code FROM sorting_hat_events WHERE lead_id=:id", values={"id": lead_id})

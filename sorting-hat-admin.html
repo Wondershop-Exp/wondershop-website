@@ -46,7 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;borde
   <div class="card">
     <h2>Booking</h2>
     <select id="bk"><option>Loading confirmed bookings…</option></select>
-    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="showAll" style="width:auto;margin:0">Show all parties (not only Spy &amp; Harry Potter)</label>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="showAll" style="width:auto;margin:0">Show all parties (not only those with Spy in the activities)</label>
     <div id="bkInfo" class="grid" style="margin-top:12px"></div>
   </div>
 
@@ -58,6 +58,11 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;borde
 
     <div class="card">
       <h2>Teams</h2>
+      <div class="row" style="margin-bottom:12px;gap:18px;align-items:center">
+        <b style="color:#5a3a12">Theme:</b>
+        <label style="display:flex;gap:6px;align-items:center;font-size:16px"><input type="radio" name="theme" id="themeHP" style="width:auto;margin:0" checked>🎩 Harry Potter houses</label>
+        <label style="display:flex;gap:6px;align-items:center;font-size:16px"><input type="radio" name="theme" id="themeForces" style="width:auto;margin:0">🇮🇳 Indian Armed Forces</label>
+      </div>
       <div class="row" style="margin-bottom:12px;gap:18px">
         <label style="display:flex;gap:6px;align-items:center;font-size:16px"><input type="radio" name="mode" id="modeRandom" style="width:auto;margin:0" checked>The Hat decides (random)</label>
         <label style="display:flex;gap:6px;align-items:center;font-size:16px"><input type="radio" name="mode" id="modePre" style="width:auto;margin:0">Houses already decided</label>
@@ -77,7 +82,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;borde
       <p style="font-size:13px;margin:8px 0 0">Number of children comes from the booking; change it here if the guest list changed. It's only used for this setup.</p>
       <div id="teams"></div>
       <label id="askNamesRow" style="margin-top:14px;display:flex;gap:8px;align-items:center"><input type="checkbox" id="askNames" style="width:auto;margin:0">Volunteer types each child's name before sorting (shows on the reveal and in the tablet's log)</label>
-      <p style="font-size:13px;margin:10px 0 0"><b>Audio:</b> All four houses (Gryffindor, Hufflepuff, Ravenclaw, Slytherin) use Wondershop's built-in Sorting Hat recordings automatically (2 each), and the birthday child gets the special birthday recording when they're in Gryffindor. Upload clips here only to replace them for this party (mp3, m4a, wav · under 7 MB). Any other house (e.g. Phoenixwing) has its name called out by the tablet's own voice, then a cheer.</p>
+      <p style="font-size:13px;margin:10px 0 0"><b>Audio:</b> <i>Harry Potter theme:</i> All four houses (Gryffindor, Hufflepuff, Ravenclaw, Slytherin) use Wondershop's built-in Sorting Hat recordings automatically (2 each), and the birthday child gets the special birthday recording when they're in Gryffindor. Upload clips here only to replace them for this party (mp3, m4a, wav · under 7 MB). Any other house (e.g. Phoenixwing) has its name called out by the tablet's own voice, then a cheer. <i>Indian Armed Forces theme:</i> each force is announced by the tablet's voice with applause, and the sorting starts and ends with "Jai Hind!" (until recorded voices are added).</p>
       <div class="row" style="margin-top:16px;justify-content:center"><button class="btn big" id="save">Save setup</button></div>
       <div id="saveMsg" style="text-align:center;margin-top:8px"></div>
     </div>
@@ -97,6 +102,12 @@ const API="https://wondershop-website-production.up.railway.app";
 const APP_URL=location.origin+"/tools/sorting-hat-3ce877ff/";
 const PALETTE=[["Gryffindor","#7f0909"],["Hufflepuff","#e3a813"],["Ravenclaw","#1f3a93"],["Slytherin","#1a6b38"],["Team 5","#5b2a86"],["Team 6","#6b6b6b"],["Team 7","#d9620f"],["Team 8","#3fa7c4"]];
 const HOUSE_ORDER=["gryffindor","hufflepuff","ravenclaw","slytherin"];
+// 2026-12-19 — Indian Armed Forces theme: the services' own colours
+const FORCES=[["Indian Air Force","#2e5eaa","iaf"],["Indian Army","#3f6b3a","army"],["Indian Navy","#ffffff","navy"],["Indian Special Forces","#c8202a","sf"]];
+const FORCE_COLOR=Object.fromEntries(FORCES.map(f=>[f[2],f[1]])),FORCE_NAME=Object.fromEntries(FORCES.map(f=>[f[2],f[0]]));
+function forceKey(n){const s=String(n||"").toLowerCase().replace(/[^a-z]/g,"");if(/airforce|^iaf/.test(s))return"iaf";if(/navy|naval/.test(s))return"navy";if(/special|^sf$|para|commando|marcos|garud/.test(s))return"sf";if(/army/.test(s))return"army";return""}
+function theme(){return $("#themeForces").checked?"forces":"hp"}
+function defaultTeams(th){return th==="forces"?FORCES.map(f=>({name:f[0],color:f[1],cap:0,audio:[]})):[0,1,2,3].map(i=>({name:PALETTE[i][0],color:PALETTE[i][1],cap:0,audio:[]}))}
 function houseKey(n){const s=String(n||"").toLowerCase().replace(/[^a-z]/g,"");if(/^gr[iy]ff?[iy]n?dor/.test(s))return"gryffindor";if(/^huff?le?puff?/.test(s))return"hufflepuff";if(/^slyth/.test(s))return"slytherin";if(/^ravenc/.test(s))return"ravenclaw";return s}
 let roster=[];
 const $=s=>document.querySelector(s);
@@ -119,10 +130,11 @@ async function boot(){if(!pw()){showLogin("");return}
   try{const j=await api("/api/admin/bookings?kind=booking&sort=event_date&dir=asc");allRows=(j.rows||[]).filter(r=>r.status!=="Cancelled")}catch(e){return}
   fillBookings()}
 // 2026-12-13, per Shruti: "only show options with spy or harry potter, not all parties"
-let allRows=[];const SORT_THEMES=/spy|harry|potter|hogwarts|wizard|007/i;
+// 2026-12-19, per Shruti: "only list parties who have spy listed in the activities" (is_spy comes from the bookings list)
+let allRows=[];
 $("#showAll").onchange=()=>fillBookings();
 function fillBookings(){const q=new URLSearchParams(location.search).get("lead_id");
-  rows=$("#showAll").checked?allRows:allRows.filter(r=>SORT_THEMES.test(r.theme||"")||String(r.lead_id)===q);
+  rows=$("#showAll").checked?allRows:allRows.filter(r=>r.is_spy||String(r.lead_id)===q);
   const today=new Date().toISOString().slice(0,10);
   const up=rows.filter(r=>r.event_date&&r.event_date>=today).sort((a,b)=>a.event_date<b.event_date?-1:1),past=rows.filter(r=>!(r.event_date&&r.event_date>=today));
   const o=r=>`<option value="${r.lead_id}">${esc(label(r))}</option>`;
@@ -135,7 +147,8 @@ async function load(id){let j;try{j=await api("/api/admin/sorting-hat/"+id)}catc
   $("#bkInfo").innerHTML=[["Client",b.parent_name],["Birthday child",b.child_names],["Age / gender",[b.child_ages,b.child_genders].filter(Boolean).join(" / ")],["Location",[b.venue,b.city].filter(Boolean).join(", ")],["Date",fmtDate(b.event_date)],["Kids (booking)",b.kids_count]].map(([k,v])=>`<div class="kv"><b>${k}</b>${esc(v||"—")}</div>`).join("");
   const cfg=j.event?j.event.config:null;
   $("#kids").value=(cfg&&cfg.kids)||b.kids_count||"";
-  teams=cfg&&cfg.teams?cfg.teams.map(t=>({...t,audio:(t.audio||[]).filter(a=>audio.some(x=>x.id===a))})):[0,1,2,3].map(i=>({name:PALETTE[i][0],color:PALETTE[i][1],cap:0,audio:[]}));
+  $("#themeForces").checked=!!(cfg&&cfg.theme==="forces");$("#themeHP").checked=!$("#themeForces").checked;
+  teams=cfg&&cfg.teams?cfg.teams.map(t=>({...t,audio:(t.audio||[]).filter(a=>audio.some(x=>x.id===a))})):defaultTeams(theme());
   if(!cfg&&b.kids_count)evenSplit();
   $("#askNames").checked=!!(cfg&&cfg.ask_names);$("#nteams").value=teams.length;
   roster=(cfg&&cfg.roster)||[];$("#modePre").checked=!!(cfg&&cfg.preassigned);$("#modeRandom").checked=!$("#modePre").checked;
@@ -143,13 +156,19 @@ async function load(id){let j;try{j=await api("/api/admin/sorting-hat/"+id)}catc
   $("#main").classList.remove("hidden");setMode();renderCode();renderTeams()}
 function isPre(){return $("#modePre").checked}
 function setMode(){const pre=isPre();$("#rosterBox").classList.toggle("hidden",!pre);$("#randomBits").classList.toggle("hidden",pre);$("#askNamesRow").classList.toggle("hidden",pre);if(pre)parseRoster();renderTeams()}
-$("#modePre").onchange=setMode;$("#modeRandom").onchange=setMode;
+$("#modePre").onchange=setMode;
+function switchTheme(){const th=theme(),defs=defaultTeams(th),other=defaultTeams(th==="forces"?"hp":"forces").map(t=>t.name.toLowerCase());
+  const looksDefault=teams.every(t=>other.includes(t.name.toLowerCase())||/^team \d+$/i.test(t.name));
+  if(looksDefault){teams=defs.slice(0,Math.max(2,Math.min(defs.length,teams.length)));while(teams.length<defs.length&&teams.length<4)teams.push(defs[teams.length]);
+    if(!isPre())evenSplit();$("#nteams").value=teams.length}
+  if(isPre())parseRoster();renderTeams()}
+$("#themeHP").onchange=switchTheme;$("#themeForces").onchange=switchTheme;$("#modeRandom").onchange=setMode;
 function parseRoster(){const lines=$("#roster").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);const bad=[],out=[];
   const names=teams.map(t=>houseKey(t.name));
   for(const line of lines){let cells=line.split(/\t|,/).map(c=>c.trim()).filter(c=>c!=="");if(!cells.length)continue;
     if(/^card|^#|^name$/i.test(cells[0])&&/house|team/i.test(line))continue; // header row
     // CSV from the i-card roster: Card#,House,Colour,Child,...  ->  find the cell that is a team name
-    let hi=cells.findIndex(c=>names.includes(houseKey(c))||HOUSE_ORDER.includes(houseKey(c)));
+    let hi=cells.findIndex(c=>names.includes(houseKey(c))||HOUSE_ORDER.includes(houseKey(c))||!!forceKey(c));
     // a new house name: "Name, House" (2 cells) or the i-card CSV "#,House,Name,..."
     if(hi<0&&cells.length===2)hi=1;
     if(hi<0&&cells.length>=3&&/^\d+$/.test(cells[0]))hi=1;
@@ -158,6 +177,7 @@ function parseRoster(){const lines=$("#roster").value.split(/\r?\n/).map(l=>l.tr
     let name=(rest[0]||"").trim();let bday=false;if(/^[*🎂]/.test(name)){bday=true;name=name.replace(/^[*🎂\s]+/,"")}
     if(!name){bad.push(line);continue}
     let ti=teams.findIndex(t=>houseKey(t.name)===houseKey(house));
+    if(ti<0&&forceKey(house)){const fk=forceKey(house);ti=teams.findIndex(t=>forceKey(t.name)===fk);if(ti<0){teams.push({name:FORCE_NAME[fk],color:FORCE_COLOR[fk],cap:0,audio:[]});ti=teams.length-1;names.push(houseKey(FORCE_NAME[fk]))}}
     if(ti<0){const k=houseKey(house),p=PALETTE[HOUSE_ORDER.indexOf(k)]||PALETTE[teams.length%8];teams.push({name:p&&HOUSE_ORDER.includes(k)?p[0]:house,color:p?p[1]:"#777777",cap:0,audio:[]});ti=teams.length-1;names.push(houseKey(house))}
     out.push({name:name.slice(0,60),team:ti,bday})}
   // birthday child: if no * given, match the booking's child name
@@ -188,7 +208,7 @@ function renderTeams(){const w=$("#teams");w.innerHTML="";
 $("#save").onclick=async()=>{if(isPre())parseRoster();if(!capCheck()){$("#saveMsg").innerHTML=isPre()?'<span class="warn">Paste the list of children and their houses first.</span>':'<span class="warn">Team places must add up to the number of children.</span>';return}
   if(teams.some(t=>!t.name.trim())){$("#saveMsg").innerHTML='<span class="warn">Every team needs a name.</span>';return}
   const id=cur.booking.lead_id;$("#saveMsg").textContent="Saving…";
-  try{cur=await api("/api/admin/sorting-hat/"+id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({teams:teams.map(t=>({name:t.name.trim(),color:t.color,cap:+t.cap,audio:t.audio})),ask_names:!isPre()&&$("#askNames").checked,kids:+$("#kids").value,preassigned:isPre(),roster:isPre()?roster:[]})});
+  try{cur=await api("/api/admin/sorting-hat/"+id,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({teams:teams.map(t=>({name:t.name.trim(),color:t.color,cap:+t.cap,audio:t.audio})),ask_names:!isPre()&&$("#askNames").checked,kids:+$("#kids").value,theme:theme(),preassigned:isPre(),roster:isPre()?roster:[]})});
     // remove clips no longer used by any team
     const used=new Set(teams.flatMap(t=>t.audio));for(const a of audio.filter(a=>!used.has(a.id)))await api(`/api/admin/sorting-hat/audio/${a.id}/remove`,{method:"POST"}).catch(()=>{});
     audio=audio.filter(a=>used.has(a.id));$("#saveMsg").innerHTML='<span class="ok">✓ Saved. A tablet that already loaded this event picks up changes the next time it opens the code online.</span>';renderCode()}
