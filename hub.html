@@ -172,7 +172,8 @@ function installTip(){
   if(standalone || seen) return '';
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   return '<div class="inst" id="inst"><button onclick="try{localStorage.setItem(\'ws_hub_tip\',\'1\')}catch(e){};this.parentNode.remove()" aria-label="Close">×</button><b>📲 Put Wondershop on your home screen</b>'
-    + (ios ? 'In Safari, tap <b style="display:inline">Share</b> (the square with an arrow), then <b style="display:inline">Add to Home Screen</b>.'
+    + (ios && /CriOS/i.test(navigator.userAgent) ? 'In Chrome, tap the <b style="display:inline">Share</b> icon (square with an arrow, in the address bar), then scroll down and tap <b style="display:inline">Add to Home Screen</b>.'
+       : ios ? 'In Safari, tap <b style="display:inline">Share</b> (the square with an arrow), then <b style="display:inline">Add to Home Screen</b>.'
            : 'In Chrome, tap <b style="display:inline">⋮</b> (top right), then <b style="display:inline">Add to Home screen</b> or <b style="display:inline">Install app</b>.') + '</div>';
 }
 async function load(){
