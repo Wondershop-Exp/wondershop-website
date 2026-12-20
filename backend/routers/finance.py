@@ -143,7 +143,24 @@ async def add_cost(body: CostIn, x_admin_password: Optional[str] = Header(None))
         raise HTTPException(status_code=400, detail="Unknown category.")
     if body.paid_via not in PAID_VIA:
         raise HTTPException(status_code=400, detail="Unknown payment mode.")
-    new_id = await database.execute(
+    # 2026-12-20: make sure the Reimbursed to column exists (migration 101) and turn any
+    # database error into a readable message - an unhandled 500 reaches the page
+    # without CORS headers, so the browser only says "Failed to fetch".
+    try:
+        await database.execute("ALTER TABLE finance_costs ADD COLUMN IF NOT EXISTS reimbursed_to VARCHAR(200)")
+    except Exception:
+        pass
+    try:
+        new_id = await _insert_cost(body, spent_on)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not save the cost: {exc}")
+    return {"id": new_id}
+
+
+async def _insert_cost(body, spent_on):
+    return await database.execute(
         "INSERT INTO finance_costs (ym, spent_on, category, partner, reimbursed_to, lead_source, description, amount, paid, paid_via, created_by) "
         "VALUES (:ym, :so, :c, :pt, :rt, :ls, :d, :a, :p, :pv, :by) RETURNING id",
         {"ym": body.ym, "so": spent_on,
@@ -151,7 +168,6 @@ async def add_cost(body: CostIn, x_admin_password: Optional[str] = Header(None))
          "c": body.category, "pt": (body.partner or "").strip() or None,
          "rt": (body.reimbursed_to or "").strip() or (body.partner or "").strip() or None, "d": (body.description or "").strip() or None,
          "a": body.amount, "p": body.paid_via != "Pending", "pv": body.paid_via, "by": (body.by or "").strip() or None})
-    return {"id": new_id}
 
 
 @router.delete("/finance/costs/{cost_id}")
