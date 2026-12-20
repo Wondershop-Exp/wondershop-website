@@ -247,6 +247,15 @@ async def finance_lead_sources(x_admin_password: Optional[str] = Header(None)):
 
 @router.get("/finance/payouts")
 async def finance_payouts(month: Optional[str] = None, x_admin_password: Optional[str] = Header(None)):
+    try:
+        return await _finance_payouts(month, x_admin_password)
+    except HTTPException:
+        raise
+    except Exception as exc:   # a 500 would reach the page as "Failed to fetch" (no CORS headers)
+        raise HTTPException(status_code=500, detail=f"Could not load payouts: {exc}")
+
+
+async def _finance_payouts(month: Optional[str], x_admin_password: Optional[str]):
     """Every payout line for a month (2026-12-05, per Shruti): partner costs on
     bookings (Partners & Expenses - month = bill date, else event date) and
     costs on + Other costs (salaries, rent... - month = the cost's month).
@@ -289,7 +298,7 @@ async def finance_payouts(month: Optional[str] = None, x_admin_password: Optiona
         out.append({"source": "cost", "id": r["id"], "person": (r["partner"] or "").strip() or "(no partner)",
                     "lead_id": None, "event": None, "event_date": None,
                     "date": r["spent_on"].isoformat() if r.get("spent_on") else f"{r['ym'][:4]}-{r['ym'][4:]}-01",
-                    "category": r["category"], "details": r["description"]
+                    "category": r["category"], "details": (r["description"] or "")
                     + (f" (reimbursed to {r['reimbursed_to']})" if r.get("reimbursed_to") and r["reimbursed_to"] != r.get("partner") else ""),
                     "amount": float(r["amount"] or 0),
                     "paid_via": r["paid_via"], "paid": r["paid_via"] != "Pending", "carried": r["ym"] < ym})
