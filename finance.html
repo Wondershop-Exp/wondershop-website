@@ -224,6 +224,9 @@ document.addEventListener('click',e=>{const h=e.target.closest&&e.target.closest
 document.addEventListener('click',e=>{const r=e.target.closest&&e.target.closest('[data-roi-open]');if(r&&!e.target.closest('a')){const k=r.dataset.roiOpen;window.ROIO=window.ROIO||{};window.ROIO[k]=!window.ROIO[k];render()}});
 document.addEventListener('click',e=>{const tr=e.target.closest&&e.target.closest('[data-pay-open]');if(tr&&!e.target.closest('a')){const k=tr.dataset.payOpen;PAY.open[k]=!PAY.open[k];render()}});
 document.addEventListener('change',e=>{if(e.target.id==='payM'){PAY.open={};loadPayouts(e.target.value)}});
+document.addEventListener('input',e=>{if(e.target.id!=='cfPartner')return;const sel=document.getElementById('cfReimb');if(!sel||sel.dataset.touched)return;const v=e.target.value.trim();
+ let o=[...sel.options].find(x=>x.value===v);if(!o&&v){o=new Option(v,v);o.dataset.auto='1';[...sel.options].filter(x=>x.dataset.auto).forEach(x=>x.remove());sel.add(o,1)}sel.value=v||''});
+document.addEventListener('change',e=>{if(e.target.id==='cfReimb')e.target.dataset.touched='1'});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||t.dataset.reimb==null)return;t.disabled=true;
  try{await api('/costs/'+t.dataset.reimb+'/reimbursed-to',{method:'POST',body:JSON.stringify({reimbursed_to:t.value||null})});const c=COSTS.find(x=>String(x.id)===t.dataset.reimb);if(c)c.reimbursed_to=t.value||c.partner;t.disabled=false}catch(err){t.disabled=false;if(err.message!=='auth')alert(err.message)}});
 document.addEventListener('change',async e=>{const t=e.target;if(!t.dataset||!t.dataset.payRow)return;const [src,id]=t.dataset.payRow.split(':');t.disabled=true;

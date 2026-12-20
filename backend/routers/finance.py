@@ -104,6 +104,7 @@ class CostIn(BaseModel):
     amount: float = Field(..., gt=0, lt=1e9)
     paid_via: str = "Pending"
     partner: Optional[str] = Field(None, max_length=200)
+    reimbursed_to: Optional[str] = Field(None, max_length=200)   # 2026-12-18; blank = partner
     by: Optional[str] = Field(None, max_length=100)
 
 
