@@ -96,6 +96,8 @@ from routers import party_reminder as _party_reminder
 app.include_router(_party_reminder.router, prefix="/api", tags=["Party reminder"])
 from routers import decor_checks as _decor_checks
 app.include_router(_decor_checks.router, prefix="/api", tags=["Decor checks"])
+from routers import hub as _hub
+app.include_router(_hub.router, prefix="/api", tags=["Team app"])
 from routers import party_page as _party_page
 app.include_router(_party_page.router, prefix="/api", tags=["Party page"])
 from routers import host_checklists as _host_checklists

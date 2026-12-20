@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Wondershop Team</title>
+<link rel="manifest" href="team.webmanifest">
+<meta name="theme-color" content="#6C4AB6">
+<link rel="apple-touch-icon" href="img/team-icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wondershop">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* Team app home — 2026-12-21, per Shruti: installable on the phone's home
+   screen. Admin home: upcoming parties by date, payment pending, feedback
+   pending, and every module one tap away. Backend: routers/hub.py. */
+:root{--pu:#6C4AB6;--pk:#E65A96;--li:#F5F0FF;--li2:#EDE6FA;--ink:#1E1730;--gy:#6B6280;--gr:#2F855A;--rd:#C53030;--yl:#B7791F;--bg:#FAF8FD}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',system-ui,sans-serif;font-size:16px}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.top{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--li2);padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:10px}
+.top img{height:28px}.top b{font-family:'Lora',serif;font-size:19px;flex:1}
+.top .hi{font-size:13px;color:var(--gy)}
+.wrap{max-width:640px;margin:0 auto;padding:12px 14px calc(90px + env(safe-area-inset-bottom))}
+.badges{display:flex;gap:8px;overflow-x:auto;padding:2px 0 10px}
+.badge{flex:0 0 auto;background:#fff;border:1px solid var(--li2);border-radius:14px;padding:10px 12px;min-width:110px}
+.badge .n{font-size:22px;font-weight:700}.badge .l{font-size:12px;color:var(--gy)}
+.badge.warn{border-color:#F5C2C2;background:#FFF6F6}.badge.warn .n{color:var(--rd)}
+h2{font-family:'Lora',serif;font-size:19px;margin:18px 2px 8px;display:flex;align-items:center;gap:8px}
+h2 .c{font-family:'DM Sans';font-size:12px;font-weight:700;background:var(--li);color:var(--pu);border-radius:20px;padding:2px 9px}
+.grp{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--pk);margin:12px 2px 6px}
+.cd{background:#fff;border:1px solid var(--li2);border-radius:16px;padding:12px 14px;margin-bottom:9px;display:block}
+.cd .r1{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.cd .nm{font-weight:700;font-size:16.5px}.cd .dt{font-size:13px;font-weight:700;color:var(--pu);white-space:nowrap}
+.cd .sub{font-size:13.5px;color:var(--gy);margin-top:3px}
+.cd .fl{display:flex;gap:5px;flex-wrap:wrap;margin-top:7px}
+.fl span{font-size:11.5px;font-weight:700;border-radius:20px;padding:2px 8px;background:var(--li);color:var(--pu)}
+.fl span.w{background:#FFF4DE;color:var(--yl)}.fl span.r{background:#FDECEC;color:var(--rd)}.fl span.g{background:#E6F6EC;color:var(--gr)}
+.cd .act{display:flex;gap:8px;margin-top:9px}
+.cd .act a,.cd .act button{flex:1;text-align:center;border:1px solid var(--li2);background:#fff;border-radius:10px;padding:8px 4px;font-size:13.5px;font-weight:700}
+.cd .act .wa{background:#25D366;border-color:#25D366;color:#fff}
+.money{font-weight:700}
+.empty{color:var(--gy);font-size:14px;padding:6px 2px 10px}
+.more{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-top:10px}
+.tile{background:#fff;border:1px solid var(--li2);border-radius:16px;padding:16px 14px;font-weight:700;font-size:15px}
+.tile .e{font-size:24px;display:block;margin-bottom:6px}
+.tile small{display:block;font-weight:400;color:var(--gy);font-size:12.5px;margin-top:2px}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--li2);display:flex;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:6}
+.nav a,.nav button{flex:1;border:0;background:none;text-align:center;font-size:11px;font-weight:700;color:var(--gy);padding:4px 0}
+.nav .e{display:block;font-size:21px;line-height:26px}
+.nav .on{color:var(--pu)}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.gc{background:#fff;border-radius:18px;padding:26px 20px;width:100%;max-width:360px;box-shadow:0 8px 30px rgba(0,0,0,.08);text-align:center}
+.gc img{height:64px;margin-bottom:8px}.gc input{width:100%;padding:13px 14px;border:1px solid var(--li2);border-radius:12px;font-size:16px;margin:6px 0}
+.gc button{width:100%;padding:13px;border:0;border-radius:12px;background:var(--pk);color:#fff;font-weight:700;font-size:16px;margin-top:6px}
+.err{color:var(--rd);font-size:13px;min-height:18px;margin-top:6px}
+.inst{background:#FFF8E6;border:1px solid #F2DFAE;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-bottom:10px}
+.inst b{display:block;margin-bottom:3px}.inst button{border:0;background:none;color:var(--gy);float:right;font-size:18px;margin:-6px -6px 0 0}
+.spin{text-align:center;color:var(--gy);padding:40px 0}
+</style>
+</head>
+<body>
+<div id="gate" style="display:none"><div class="gc">
+  <img src="img/team-icon-192.png" alt="">
+  <h1 style="font-family:Lora,serif;font-size:22px;margin:0 0 10px">Wondershop Team</h1>
+  <input id="gPw" type="password" placeholder="Password" autocomplete="current-password">
+  <input id="gNm" type="text" placeholder="Your name" autocomplete="name">
+  <button onclick="login()">Log in</button>
+  <div class="err" id="gErr"></div>
+</div></div>
+
+<div id="app" style="display:none">
+  <div class="top"><img src="img/team-icon-192.png" alt=""><b>Wondershop</b><span class="hi" id="hi"></span></div>
+  <div class="wrap">
+    <div id="pane-home"><div class="spin">Loading…</div></div>
+    <div id="pane-more" style="display:none"></div>
+  </div>
+  <nav class="nav">
+    <button class="on" id="nHome" onclick="tab('home')"><span class="e">🏠</span>Home</button>
+    <a href="admin.html#bookings"><span class="e">🎉</span>Bookings</a>
+    <a href="sales-leads.html"><span class="e">🗒️</span>Sales</a>
+    <a href="finance.html"><span class="e">💰</span>Finance</a>
+    <button id="nMore" onclick="tab('more')"><span class="e">☰</span>More</button>
+  </nav>
+</div>
+
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const pw = () => { try{ return localStorage.getItem('ws_admin_pw') || ''; }catch(e){ return ''; } };
+const nm = () => { try{ return localStorage.getItem('ws_admin_name') || ''; }catch(e){ return ''; } };
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
+async function api(path){
+  const r = await fetch(API+path, {headers:{'X-Admin-Password': pw()}});
+  if(r.status===401 || r.status===403){ gate(r.status===403 ? 'This screen is for the admin login (sales screen coming soon).' : 'Please log in again.'); throw new Error('auth'); }
+  if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Request failed'); }
+  return r.json();
+}
+function gate(msg){ document.getElementById('app').style.display='none'; document.getElementById('gate').style.display='flex';
+  document.getElementById('gErr').textContent = msg||''; document.getElementById('gNm').value = nm(); }
+async function login(){
+  const p = document.getElementById('gPw').value.trim(), n = document.getElementById('gNm').value.trim();
+  if(!p || !n){ document.getElementById('gErr').textContent = 'Enter the password and your name.'; return; }
+  try{ localStorage.setItem('ws_admin_pw', p); localStorage.setItem('ws_admin_name', n); }catch(e){}
+  start();
+}
+function tab(k){
+  document.getElementById('pane-home').style.display = k==='home'?'':'none';
+  document.getElementById('pane-more').style.display = k==='more'?'':'none';
+  document.getElementById('nHome').classList.toggle('on', k==='home');
+  document.getElementById('nMore').classList.toggle('on', k==='more');
+  window.scrollTo(0,0);
+}
+function dLabel(iso, today){
+  const d = new Date(iso+'T00:00:00'), t = new Date(today+'T00:00:00'), diff = Math.round((d-t)/864e5);
+  const nice = d.toLocaleDateString('en-IN',{weekday:'short', day:'numeric', month:'short'});
+  return diff===0 ? 'Today' : diff===1 ? 'Tomorrow' : nice;
+}
+function grpOf(iso, today){
+  const diff = Math.round((new Date(iso+'T00:00:00') - new Date(today+'T00:00:00'))/864e5);
+  return diff===0 ? 'Today' : diff===1 ? 'Tomorrow' : diff<=7 ? 'This week' : diff<=31 ? 'Coming up' : 'Later';
+}
+function t12(t){ const m = /^(\d{1,2}):(\d{2})/.exec(t||''); if(!m) return t||''; const h=+m[1]; return (h%12||12)+(m[2]!=='00'?':'+m[2]:'')+(h<12?' AM':' PM'); }
+function ordinal(a){ const n=parseInt(a,10); if(!n) return a; return n+((n%100>=11&&n%100<=13)?'th':({1:'st',2:'nd',3:'rd'}[n%10]||'th')); }
+function ph91(p){ p = String(p||'').replace(/\D/g,''); return p.length===10 ? '91'+p : p; }
+function card(c, today, mode){
+  const who = (c.child ? c.child.split(' ')[0]+(c.age?"'s "+ordinal(c.age):'') : c.parent) + (c.child ? ' · '+esc(c.parent) : '');
+  const fl = [];
+  if(c.spy) fl.push('<span>🕵️ Spy</span>');
+  if(c.decor_wait) fl.push('<span class="w">🎈 Decor to approve</span>');
+  if(c.tbc) fl.push('<span class="w">⚠ '+c.tbc+' to confirm</span>');
+  if(mode==='up' && c.status==='Payment Pending') fl.push('<span class="r">Payment pending</span>');
+  if(c.sales_lead) fl.push('<span>👤 '+esc(c.sales_lead)+'</span>');
+  let act = '';
+  if(mode==='pay'){
+    const msg = 'Hi '+(String(c.parent).split(' ')[0]||'')+'! A gentle reminder from Wondershop Experiences — the balance of '+inr(c.balance)+' for '+(c.child?c.child.split(' ')[0]+"'s":'the')+' party is pending. Thank you! 🎉';
+    act = '<div class="act">'+(c.phone?'<a class="wa" href="https://wa.me/'+ph91(c.phone)+'?text='+encodeURIComponent(msg)+'" target="_blank" rel="noopener">WhatsApp reminder</a>':'')
+      + '<a href="admin.html#booking-'+c.id+'">Open</a></div>';
+  }else if(mode==='fb'){
+    act = '<div class="act">'+(c.phone?'<a href="tel:'+esc(c.phone)+'">📞 Call</a>':'')+'<a href="admin.html#booking-'+c.id+'">Open booking</a></div>';
+  }
+  return '<a class="cd" href="'+(mode==='up'?'admin.html#booking-'+c.id:'javascript:void 0')+'"'+(mode!=='up'?' onclick="if(event.target.closest(\'.act\'))return;location.href=\'admin.html#booking-'+c.id+'\'"':'')+'>'
+    + '<div class="r1"><span class="nm">'+who+'</span><span class="dt">'+esc(dLabel(c.date, today))+(c.time?' · '+t12(c.time):'')+'</span></div>'
+    + '<div class="sub">#'+c.id+(c.area?' · '+esc(c.area):'')+(c.kids?' · '+c.kids+' kids':'')+(c.theme?' · '+esc(c.theme):'')+'</div>'
+    + (mode==='pay' ? '<div class="sub">Balance <span class="money" style="color:var(--rd)">'+inr(c.balance)+'</span> of '+inr(c.total)+'</div>' : '')
+    + (fl.length ? '<div class="fl">'+fl.join('')+'</div>' : '') + act + '</a>';
+}
+function moreHtml(){
+  const T = (href, e, t, s) => '<a class="tile" href="'+href+'"><span class="e">'+e+'</span>'+t+(s?'<small>'+s+'</small>':'')+'</a>';
+  return '<h2>Everything</h2><div class="more">'
+    + T('admin.html#bookings','🎉','Bookings','All bookings & leads')
+    + T('sales-leads.html','🗒️','Sales leads','Quotes & follow-ups')
+    + T('finance.html','💰','Finance','Costs, payouts, P&L')
+    + T('decor-approvals.html','🎈','Decor approvals','Mockup vs photo')
+    + T('packaging.html','📦','Packing lists','')
+    + T('spy-clues-admin.html','🕵️','Spy clues','Envelopes & matrices')
+    + T('sales-dashboard.html','📊','Sales dashboard','')
+    + T('sales-performance.html','🏆','Sales performance','Commission & payouts')
+    + T('venues.html','📍','Venues','')
+    + T('index.html','🌐','Website','')
+    + '</div><div style="text-align:center;margin-top:18px"><button onclick="logout()" style="border:1px solid var(--li2);background:#fff;border-radius:10px;padding:9px 16px;color:var(--gy)">Log out</button></div>';
+}
+function logout(){ try{ localStorage.removeItem('ws_admin_pw'); }catch(e){} gate(''); }
+function installTip(){
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  let seen = false; try{ seen = localStorage.getItem('ws_hub_tip') === '1'; }catch(e){}
+  if(standalone || seen) return '';
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return '<div class="inst" id="inst"><button onclick="try{localStorage.setItem(\'ws_hub_tip\',\'1\')}catch(e){};this.parentNode.remove()" aria-label="Close">×</button><b>📲 Put Wondershop on your home screen</b>'
+    + (ios ? 'In Safari, tap <b style="display:inline">Share</b> (the square with an arrow), then <b style="display:inline">Add to Home Screen</b>.'
+           : 'In Chrome, tap <b style="display:inline">⋮</b> (top right), then <b style="display:inline">Add to Home screen</b> or <b style="display:inline">Install app</b>.') + '</div>';
+}
+async function load(){
+  const home = document.getElementById('pane-home');
+  try{
+    const d = await api('/api/admin/hub');
+    const T = d.today;
+    let h = installTip();
+    h += '<div class="badges">'
+      + '<a class="badge" href="#up"><div class="n">'+d.upcoming.filter(c=>Math.round((new Date(c.date+'T00:00:00')-new Date(T+'T00:00:00'))/864e5)<=7).length+'</div><div class="l">Parties next 7 days</div></a>'
+      + '<a class="badge'+(d.payment_pending.length?' warn':'')+'" href="#pay"><div class="n">'+d.payment_pending.length+'</div><div class="l">Payment pending</div></a>'
+      + '<a class="badge'+(d.counts.decor_to_approve?' warn':'')+'" href="decor-approvals.html"><div class="n">'+d.counts.decor_to_approve+'</div><div class="l">Decor to approve</div></a>'
+      + '<a class="badge" href="#fb"><div class="n">'+d.feedback_pending.length+'</div><div class="l">Feedback pending</div></a></div>';
+    h += '<h2 id="up">🎉 Upcoming parties <span class="c">'+d.upcoming.length+'</span></h2>';
+    if(!d.upcoming.length) h += '<div class="empty">No upcoming parties.</div>';
+    let g = '';
+    d.upcoming.forEach(c=>{ const gg = grpOf(c.date, T); if(gg!==g){ g = gg; h += '<div class="grp">'+g+'</div>'; } h += card(c, T, 'up'); });
+    h += '<h2 id="pay">💳 Payment pending <span class="c">'+d.payment_pending.length+'</span></h2>'
+      + (d.payment_pending.length ? d.payment_pending.map(c=>card(c, T, 'pay')).join('') : '<div class="empty">All payments are in. 🎉</div>');
+    h += '<h2 id="fb">💬 Feedback pending <span class="c">'+d.feedback_pending.length+'</span></h2>'
+      + (d.feedback_pending.length ? d.feedback_pending.map(c=>card(c, T, 'fb')).join('') : '<div class="empty">No feedback pending.</div>');
+    home.innerHTML = h;
+  }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
+}
+function start(){
+  if(!pw()){ gate(''); return; }
+  document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block';
+  document.getElementById('hi').textContent = nm() ? 'Hi '+nm().split(' ')[0] : '';
+  document.getElementById('pane-more').innerHTML = moreHtml();
+  load();
+}
+// pull fresh data when the app comes back to the front
+document.addEventListener('visibilitychange', ()=>{ if(document.visibilityState==='visible' && pw()) load(); });
+start();
+</script>
+</body>
+</html>
