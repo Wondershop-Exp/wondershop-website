@@ -61,6 +61,12 @@ h2 .c{font-family:'DM Sans';font-size:12px;font-weight:700;background:var(--li);
 .err{color:var(--rd);font-size:13px;min-height:18px;margin-top:6px}
 .inst{background:#FFF8E6;border:1px solid #F2DFAE;border-radius:14px;padding:12px 14px;font-size:13.5px;margin-bottom:10px}
 .inst b{display:block;margin-bottom:3px}.inst button{border:0;background:none;color:var(--gy);float:right;font-size:18px;margin:-6px -6px 0 0}
+.seg{display:flex;background:var(--li);border-radius:12px;padding:3px;margin:2px 0 10px}
+.seg button{flex:1;border:0;background:none;border-radius:10px;padding:9px 4px;font-weight:700;font-size:14px;color:var(--gy)}
+.seg button.on{background:#fff;color:var(--pu);box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:2px 0 8px}
+.chips button{flex:0 0 auto;border:1px solid var(--li2);background:#fff;border-radius:20px;padding:6px 12px;font-size:13px;font-weight:700;color:var(--gy)}
+.chips button.on{background:var(--pu);border-color:var(--pu);color:#fff}
 .spin{text-align:center;color:var(--gy);padding:40px 0}
 </style>
 </head>
@@ -80,13 +86,7 @@ h2 .c{font-family:'DM Sans';font-size:12px;font-weight:700;background:var(--li);
     <div id="pane-home"><div class="spin">Loading…</div></div>
     <div id="pane-more" style="display:none"></div>
   </div>
-  <nav class="nav">
-    <button class="on" id="nHome" onclick="tab('home')"><span class="e">🏠</span>Home</button>
-    <a href="admin.html#bookings"><span class="e">🎉</span>Bookings</a>
-    <a href="sales-leads.html"><span class="e">🗒️</span>Sales</a>
-    <a href="finance.html"><span class="e">💰</span>Finance</a>
-    <button id="nMore" onclick="tab('more')"><span class="e">☰</span>More</button>
-  </nav>
+  <nav class="nav" id="nav"></nav>
 </div>
 
 <script>
@@ -97,7 +97,7 @@ const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
 async function api(path){
   const r = await fetch(API+path, {headers:{'X-Admin-Password': pw()}});
-  if(r.status===401 || r.status===403){ gate(r.status===403 ? 'This screen is for the admin login (sales screen coming soon).' : 'Please log in again.'); throw new Error('auth'); }
+  if(r.status===401){ gate('Please log in again.'); throw new Error('auth'); }
   if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Request failed'); }
   return r.json();
 }
@@ -108,6 +108,15 @@ async function login(){
   if(!p || !n){ document.getElementById('gErr').textContent = 'Enter the password and your name.'; return; }
   try{ localStorage.setItem('ws_admin_pw', p); localStorage.setItem('ws_admin_name', n); }catch(e){}
   start();
+}
+let ROLE = 'admin', VIEW = 'admin', REP = '';
+function navHtml(){
+  const B = (id, e, t, on) => '<button id="'+id+'" class="'+(on?'on':'')+'" onclick="tab(\''+(id==='nMore'?'more':'home')+'\')"><span class="e">'+e+'</span>'+t+'</button>';
+  const A = (href, e, t) => '<a href="'+href+'"><span class="e">'+e+'</span>'+t+'</a>';
+  return B('nHome','🏠','Home',true)
+    + (ROLE==='sales' ? A('sales-leads.html','🗒️','Leads') + A('sales-dashboard.html','📊','Dashboard') + A('sales-performance.html','🏆','Earnings')
+                      : A('admin.html#bookings','🎉','Bookings') + A('sales-leads.html','🗒️','Sales') + A('finance.html','💰','Finance'))
+    + B('nMore','☰','More',false);
 }
 function tab(k){
   document.getElementById('pane-home').style.display = k==='home'?'':'none';
@@ -152,6 +161,11 @@ function card(c, today, mode){
 }
 function moreHtml(){
   const T = (href, e, t, s) => '<a class="tile" href="'+href+'"><span class="e">'+e+'</span>'+t+(s?'<small>'+s+'</small>':'')+'</a>';
+  if(ROLE==='sales') return '<h2>Everything</h2><div class="more">'
+    + T('sales-leads.html','🗒️','Sales leads','Quotes & follow-ups') + T('admin.html#leads','📋','Leads & bookings','')
+    + T('sales-dashboard.html','📊','Sales dashboard','') + T('sales-performance.html','🏆','My earnings','')
+    + T('venues.html','📍','Venues','') + T('index.html','🌐','Website','')
+    + '</div><div style="text-align:center;margin-top:18px"><button onclick="logout()" style="border:1px solid var(--li2);background:#fff;border-radius:10px;padding:9px 16px;color:var(--gy)">Log out</button></div>';
   return '<h2>Everything</h2><div class="more">'
     + T('admin.html#bookings','🎉','Bookings','All bookings & leads')
     + T('sales-leads.html','🗒️','Sales leads','Quotes & follow-ups')
@@ -176,12 +190,59 @@ function installTip(){
        : ios ? 'In Safari, tap <b style="display:inline">Share</b> (the square with an arrow), then <b style="display:inline">Add to Home Screen</b>.'
            : 'In Chrome, tap <b style="display:inline">⋮</b> (top right), then <b style="display:inline">Add to Home screen</b> or <b style="display:inline">Install app</b>.') + '</div>';
 }
-async function load(){
+function segHtml(){
+  return ROLE==='admin' ? '<div class="seg"><button class="'+(VIEW==='admin'?'on':'')+'" onclick="setView(\'admin\')">🎉 Parties</button><button class="'+(VIEW==='sales'?'on':'')+'" onclick="setView(\'sales\')">🗒️ Sales</button></div>' : '';
+}
+function setView(v){ VIEW = v; try{ localStorage.setItem('ws_hub_view', v); }catch(e){} document.getElementById('pane-home').innerHTML = segHtml()+'<div class="spin">Loading…</div>'; load(); }
+async function load(){ return VIEW==='sales' ? loadSales() : loadAdmin(); }
+// ── Sales home (2026-12-21): new leads, follow-ups due, repeat, warm, others
+let SALES = null;
+function leadCard(c, T){
+  const ph = ph91(c.phone), first = String(c.name||'').split(' ')[0];
+  const fu = c.followup ? (c.followup.slice(0,10)===T ? 'Today'+(c.followup.length>10?' '+t12(c.followup.slice(11)):'') : dLabel(c.followup.slice(0,10), T)+(c.followup.length>10?' '+t12(c.followup.slice(11)):'')) : '';
+  const late = c.followup && c.followup.slice(0,10) < T;
+  const fl = [];
+  fl.push('<span>'+esc(c.status)+'</span>');
+  if(c.source) fl.push('<span>'+esc(c.source)+'</span>');
+  if(fu) fl.push('<span class="'+(late?'r':'w')+'">⏰ '+(late?'Overdue · ':'')+esc(fu)+'</span>');
+  if(c.event_date) fl.push('<span class="g">🎂 '+esc(dLabel(c.event_date, T))+'</span>');
+  if(c.rep) fl.push('<span>👤 '+esc(c.rep)+'</span>');
+  return '<div class="cd"><a href="sales-leads.html?lead_id='+c.id+'" style="display:block">'
+    + '<div class="r1"><span class="nm">'+esc(c.name||('Lead #'+c.id))+'</span><span class="dt">#'+c.id+'</span></div>'
+    + '<div class="sub">'+(c.lead_at?'Lead '+esc(c.lead_at):'')+(c.calls?' · '+c.calls+' call'+(c.calls>1?'s':''):' · not called yet')+(c.budget?' · '+inr(c.budget):'')+'</div>'
+    + (c.last_note ? '<div class="sub" style="font-style:italic">“'+esc(c.last_note)+'”</div>' : '')
+    + '<div class="fl">'+fl.join('')+'</div></a>'
+    + '<div class="act">'+(c.phone?'<a href="tel:'+esc(c.phone)+'">📞 Call</a><a class="wa" href="https://wa.me/'+ph+'?text='+encodeURIComponent('Hi'+(first?' '+first:'')+'! This is '+(nm().split(' ')[0]||'')+' from Wondershop Experiences 🎉')+'" target="_blank" rel="noopener">WhatsApp</a>':'')
+    + '<a href="sales-leads.html?lead_id='+c.id+'">Quote</a></div></div>';
+}
+function drawSales(){
+  const d = SALES, T = d.today, home = document.getElementById('pane-home');
+  const mine = xs => REP ? xs.filter(c=>c.rep===REP) : xs;
+  const S = (id, title, xs, empty) => '<h2 id="'+id+'">'+title+' <span class="c">'+xs.length+'</span></h2>' + (xs.length ? xs.map(c=>leadCard(c, T)).join('') : '<div class="empty">'+empty+'</div>');
+  const nw = mine(d.new), du = mine(d.due), rp = mine(d.repeat), wm = mine(d.warm), ot = mine(d.other);
+  home.innerHTML = segHtml() + installTip()
+    + '<div class="chips"><button class="'+(REP?'':'on')+'" onclick="setRep(\'\')">Everyone</button>'+d.reps.map(r=>'<button class="'+(REP===r?'on':'')+'" onclick="setRep(\''+r+'\')">'+r+'</button>').join('')+'</div>'
+    + '<div class="badges"><a class="badge'+(nw.length?' warn':'')+'" href="#new"><div class="n">'+nw.length+'</div><div class="l">New — call now</div></a>'
+    + '<a class="badge'+(du.length?' warn':'')+'" href="#due"><div class="n">'+du.length+'</div><div class="l">Follow-ups due</div></a>'
+    + '<a class="badge" href="#rep"><div class="n">'+rp.length+'</div><div class="l">Repeat / re-engage</div></a>'
+    + '<a class="badge" href="#warm"><div class="n">'+wm.length+'</div><div class="l">Other warm</div></a></div>'
+    + S('new','🆕 New leads', nw, 'No new leads waiting. 👏')
+    + S('due','⏰ Follow-ups due', du, 'No follow-ups due today.')
+    + S('rep','🔁 Repeat & re-engage', rp, 'None right now.')
+    + S('warm','🔥 Other warm leads', wm, 'None.')
+    + '<details style="margin-top:14px"><summary style="font-weight:700;color:var(--gy);padding:6px 2px">Other open leads ('+ot.length+')</summary>'+ot.map(c=>leadCard(c, T)).join('')+'</details>';
+}
+function setRep(r){ REP = r; try{ localStorage.setItem('ws_hub_rep', r); }catch(e){} drawSales(); }
+async function loadSales(){
+  try{ SALES = await api('/api/admin/hub/sales'); drawSales(); }
+  catch(e){ if(e.message!=='auth') document.getElementById('pane-home').innerHTML = segHtml()+'<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
+}
+async function loadAdmin(){
   const home = document.getElementById('pane-home');
   try{
     const d = await api('/api/admin/hub');
     const T = d.today;
-    let h = installTip();
+    let h = segHtml() + installTip();
     h += '<div class="badges">'
       + '<a class="badge" href="#up"><div class="n">'+d.upcoming.filter(c=>Math.round((new Date(c.date+'T00:00:00')-new Date(T+'T00:00:00'))/864e5)<=7).length+'</div><div class="l">Parties next 7 days</div></a>'
       + '<a class="badge'+(d.payment_pending.length?' warn':'')+'" href="#pay"><div class="n">'+d.payment_pending.length+'</div><div class="l">Payment pending</div></a>'
@@ -198,8 +259,12 @@ async function load(){
     home.innerHTML = h;
   }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
 }
-function start(){
+async function start(){
   if(!pw()){ gate(''); return; }
+  try{ const w = await api('/api/admin/whoami'); ROLE = w.role || 'admin'; }catch(e){ if(e.message==='auth') return; ROLE = 'admin'; }
+  try{ VIEW = ROLE==='sales' ? 'sales' : (localStorage.getItem('ws_hub_view') || 'admin'); }catch(e){ VIEW = ROLE==='sales' ? 'sales' : 'admin'; }
+  try{ const r = localStorage.getItem('ws_hub_rep'); REP = r!=null ? r : ((nm().match(/^(Mitika|Sidhant|Shruti)/i)||[])[1] || ''); if(REP) REP = REP[0].toUpperCase()+REP.slice(1).toLowerCase(); }catch(e){}
+  document.getElementById('nav').innerHTML = navHtml();
   document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block';
   document.getElementById('hi').textContent = nm() ? 'Hi '+nm().split(' ')[0] : '';
   document.getElementById('pane-more').innerHTML = moreHtml();

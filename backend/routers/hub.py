@@ -87,3 +87,59 @@ async def admin_hub(x_admin_password: Optional[str] = Header(None)):
     return {"today": today.isoformat(), "upcoming": upcoming, "payment_pending": pay, "feedback_pending": fb,
             "counts": {"decor_to_approve": len(decor_wait & {c["id"] for c in upcoming + pay + fb}),
                        "tbc": sum(1 for c in upcoming if c["tbc"])}}
+
+
+# ─── Sales home (2026-12-21, per Shruti) ──────────────────────────────────
+# "warm leads higher - first new leads, then leads whose follow-up is due
+#  today or pending in the last 7 days and in a warm state, then repeat leads"
+# Warm = Proposal Sent, Negotiations Ongoing, Followed up and did not respond.
+WARM = {"Proposal Sent", "Negotiations Ongoing", "Followed up and did not respond"}
+CLOSED = {"Not Interested", "DND", "Did not Enquire", "Cancelled"}
+
+
+@router.get("/admin/hub/sales")
+async def sales_hub(x_admin_password: Optional[str] = Header(None)):
+    _require_admin(x_admin_password)   # admin or sales login
+    from routers.sales_dashboard import _load, _call_dt, _aware, IST as _IST
+    leads = await _load()
+    today = datetime.now(IST).date()
+    ts, wk = today.isoformat(), (today - timedelta(days=7)).isoformat()
+
+    def last(d):
+        lg = sorted(d["log"], key=lambda e: (_call_dt(e) or datetime.min.replace(tzinfo=_IST)))
+        return lg[-1] if lg else {}
+
+    def card(d, why=""):
+        lc = last(d)
+        lg = _aware(d.get("lead_generated_at") or d.get("created_on"))
+        return {"id": d["lead_id"], "name": d.get("parent_name") or "", "phone": d.get("phone") or "",
+                "status": d.get("status") or "New", "source": d.get("src") or d.get("lead_source") or "",
+                "rep": d.get("rep") or "", "event_date": str(d.get("event_date") or "")[:10],
+                "lead_day": d["lead_day"].isoformat() if d.get("lead_day") else "",
+                "lead_at": lg.astimezone(IST).strftime("%d %b, %I:%M %p") if lg else "",
+                "followup": str(lc.get("followup_at") or "")[:16], "last_call": str(lc.get("date") or "")[:10],
+                "last_note": str(lc.get("remarks") or lc.get("disposition") or "")[:120], "calls": len(d["log"]),
+                "budget": float(d["client_budget"]) if d.get("client_budget") else None, "why": why}
+
+    open_ = [d for d in leads if not d["is_booking"] and (d.get("status") or "New") not in CLOSED]
+    new = [d for d in open_ if (d.get("status") or "New") in ("New", "Unanswered") and not d["log"]]
+    new.sort(key=lambda d: str(d.get("lead_generated_at") or d.get("created_on") or ""), reverse=True)
+    seen = {d["lead_id"] for d in new}
+    due = [d for d in open_ if d["lead_id"] not in seen and (d.get("status") or "") in WARM
+           and wk <= str(last(d).get("followup_at") or "")[:10] <= ts]
+    due.sort(key=lambda d: str(last(d).get("followup_at") or ""))
+    seen |= {d["lead_id"] for d in due}
+    repeat = [d for d in open_ if d["lead_id"] not in seen and (
+        (d.get("status") or "") == "Re-engage later" or (d.get("lead_source") or "") in ("Repeat", "WSR Repeat"))
+        and (not d.get("event_date") or str(d["event_date"])[:10] >= ts)]
+    repeat.sort(key=lambda d: str(d.get("event_date") or "9999"))
+    seen |= {d["lead_id"] for d in repeat}
+    warm = [d for d in open_ if d["lead_id"] not in seen and (d.get("status") or "") in WARM]
+    warm.sort(key=lambda d: str(last(d).get("followup_at") or "9999"))
+    seen |= {d["lead_id"] for d in warm}
+    other = [d for d in open_ if d["lead_id"] not in seen and (d.get("status") or "") not in ("Re-engage later",)]
+    other.sort(key=lambda d: str(d.get("lead_generated_at") or d.get("created_on") or ""), reverse=True)
+    return {"today": ts, "reps": ["Mitika", "Sidhant", "Shruti"],
+            "new": [card(d) for d in new], "due": [card(d) for d in due],
+            "repeat": [card(d) for d in repeat[:60]], "warm": [card(d) for d in warm],
+            "other": [card(d) for d in other[:80]]}
