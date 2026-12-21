@@ -105,7 +105,7 @@ const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
 const inr = n => '₹' + Math.round(Number(n)||0).toLocaleString('en-IN');
 async function api(path){
   const r = await fetch(API+path, {headers:{'X-Admin-Password': pw()}});
-  if(r.status===401){ gate('Please log in again.'); throw new Error('auth'); }
+  if(r.status===401){ try{ localStorage.removeItem('ws_admin_pw'); }catch(e){} gate('Please log in again.'); throw new Error('auth'); }
   if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Request failed'); }
   return r.json();
 }
