@@ -74,9 +74,17 @@ h2 .c{font-family:'DM Sans';font-size:12px;font-weight:700;background:var(--li);
 <div id="gate" style="display:none"><div class="gc">
   <img src="img/team-icon-192.png" alt="">
   <h1 style="font-family:Lora,serif;font-size:22px;margin:0 0 10px">Wondershop Team</h1>
+  <div id="gTeam">
   <input id="gPw" type="password" placeholder="Password" autocomplete="current-password">
   <input id="gNm" type="text" placeholder="Your name" autocomplete="name">
   <button onclick="login()">Log in</button>
+  <a href="#" onclick="pinMode(true);return false" style="display:block;margin-top:14px;color:var(--pu);font-weight:700;font-size:14px">Ops team? Log in with PIN →</a>
+  </div>
+  <div id="gPin" style="display:none">
+  <input id="gPinIn" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" placeholder="PIN" style="text-align:center;font-size:24px;letter-spacing:8px">
+  <button onclick="pinLogin()">Open</button>
+  <a href="#" onclick="pinMode(false);return false" style="display:block;margin-top:14px;color:var(--gy);font-size:14px">← Team login</a>
+  </div>
   <div class="err" id="gErr"></div>
 </div></div>
 
@@ -100,6 +108,48 @@ async function api(path){
   if(r.status===401){ gate('Please log in again.'); throw new Error('auth'); }
   if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Request failed'); }
   return r.json();
+}
+// Ops (Shilpa) PIN login (2026-12-21)
+const opin = () => { try{ return localStorage.getItem('ws_ops_pin') || ''; }catch(e){ return ''; } };
+function pinMode(on){ document.getElementById('gTeam').style.display = on?'none':''; document.getElementById('gPin').style.display = on?'':'none'; document.getElementById('gErr').textContent=''; }
+function pinLogin(){ const p = document.getElementById('gPinIn').value.trim(); if(!p) return; try{ localStorage.setItem('ws_ops_pin', p); }catch(e){} start(); }
+async function opsApi(path){
+  const r = await fetch(API+path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pin: opin()})});
+  const b = await r.json().catch(()=>({}));
+  if(r.status===401){ try{ localStorage.removeItem('ws_ops_pin'); }catch(e){} gate('Wrong PIN — try again.'); pinMode(true); throw new Error('auth'); }
+  if(!r.ok) throw new Error(b.detail || 'Something went wrong');
+  return b;
+}
+function bar(done, total){ const pc = total ? Math.round(done*100/total) : 0;
+  return '<div style="height:8px;background:var(--li2);border-radius:6px;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:'+pc+'%;background:'+(pc===100?'var(--gr)':'var(--pk)')+'"></i></div>'; }
+async function loadOps(){
+  const home = document.getElementById('pane-home');
+  try{
+    const d = await opsApi('/api/ops-hub'), T = d.today;
+    let h = installTip() + '<h2>📦 Packing lists <span class="c">'+d.packing.length+'</span></h2>';
+    h += d.packing.length ? d.packing.map(p=>'<a class="cd" href="'+esc(p.url)+'"><div class="r1"><span class="nm">'+esc(p.title)+'</span><span class="dt">'+(p.date?esc(dLabel(p.date, T)):'')+(p.time?' · '+t12(p.time):'')+'</span></div>'
+        + (p.venue?'<div class="sub">'+esc(p.venue)+'</div>':'')
+        + '<div class="sub" style="font-weight:700;color:'+(p.submitted?'var(--gr)':'var(--ink)')+'">'+(p.submitted?'✅ Packed & submitted':p.done+' of '+p.total+' packed')+'</div>'+bar(p.done, p.total)+'</a>').join('')
+      : '<div class="empty">No packing lists right now.</div>';
+    h += '<h2>🕵️ Spy clue envelopes <span class="c">'+d.spy.length+'</span></h2>';
+    h += d.spy.length ? d.spy.map(j=>'<div class="cd" onclick="openSpy('+j.id+', '+(j.url?'\''+esc(j.url)+'\'':'null')+', this)" style="cursor:pointer"><div class="r1"><span class="nm">'+esc(j.title)+'</span><span class="dt">'+(j.date?esc(dLabel(j.date, T)):'')+'</span></div>'
+        + '<div class="sub">'+esc(j.size)+'</div><div class="sub" style="font-weight:700">'+j.done+' of '+j.total+' envelopes done</div>'+bar(j.done, j.total)
+        + (j.state==='revoked' ? '<div class="sub" style="color:var(--rd)">Link turned off — ask Shruti or Sid</div>' : '') + '</div>').join('')
+      : '<div class="empty">No spy parties right now.</div>';
+    home.innerHTML = h;
+  }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
+}
+async function openSpy(id, url, el){
+  if(url){ location.href = url; return; }
+  try{ const r = await opsApi('/api/ops-hub/spy/'+id+'/open'); location.href = r.url; }
+  catch(e){ if(e.message!=='auth') alertBox(e.message); }
+}
+function alertBox(m){ const d = document.createElement('div'); d.textContent = m; d.style.cssText='position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222;color:#fff;padding:10px 16px;border-radius:10px;z-index:99;font-size:14px'; document.body.appendChild(d); setTimeout(()=>d.remove(), 3000); }
+async function setOpsPin(){
+  const p = (document.getElementById('opsPin')||{}).value || '';
+  try{ const r = await fetch(API+'/api/admin/ops-pin', {method:'POST', headers:{'Content-Type':'application/json','X-Admin-Password':pw()}, body: JSON.stringify({pin:p})});
+    const b = await r.json().catch(()=>({})); if(!r.ok) throw new Error(b.detail||'Failed'); alertBox('✓ PIN saved — share it with Shilpa'); document.getElementById('opsPin').value=''; }
+  catch(e){ alertBox(e.message); }
 }
 function gate(msg){ document.getElementById('app').style.display='none'; document.getElementById('gate').style.display='flex';
   document.getElementById('gErr').textContent = msg||''; document.getElementById('gNm').value = nm(); }
@@ -177,7 +227,9 @@ function moreHtml(){
     + T('sales-performance.html','🏆','Sales performance','Commission & payouts')
     + T('venues.html','📍','Venues','')
     + T('index.html','🌐','Website','')
-    + '</div><div style="text-align:center;margin-top:18px"><button onclick="logout()" style="border:1px solid var(--li2);background:#fff;border-radius:10px;padding:9px 16px;color:var(--gy)">Log out</button></div>';
+    + '</div><h2>🔑 Ops PIN (Shilpa)</h2><div class="cd"><div class="sub" style="margin:0 0 8px">Shilpa opens this app and taps "Ops team? Log in with PIN". She sees only packing lists and spy clue envelopes.</div>'
+    + '<div style="display:flex;gap:8px"><input id="opsPin" type="password" inputmode="numeric" maxlength="8" placeholder="New 4–8 digit PIN" style="flex:1;padding:10px 12px;border:1px solid var(--li2);border-radius:10px;font-size:16px"><button onclick="setOpsPin()" style="border:0;background:var(--pk);color:#fff;border-radius:10px;padding:0 16px;font-weight:700">Save</button></div></div>'
+    + '<div style="text-align:center;margin-top:18px"><button onclick="logout()" style="border:1px solid var(--li2);background:#fff;border-radius:10px;padding:9px 16px;color:var(--gy)">Log out</button></div>';
 }
 function logout(){ try{ localStorage.removeItem('ws_admin_pw'); }catch(e){} gate(''); }
 function installTip(){
@@ -194,7 +246,7 @@ function segHtml(){
   return ROLE==='admin' ? '<div class="seg"><button class="'+(VIEW==='admin'?'on':'')+'" onclick="setView(\'admin\')">🎉 Parties</button><button class="'+(VIEW==='sales'?'on':'')+'" onclick="setView(\'sales\')">🗒️ Sales</button></div>' : '';
 }
 function setView(v){ VIEW = v; try{ localStorage.setItem('ws_hub_view', v); }catch(e){} document.getElementById('pane-home').innerHTML = segHtml()+'<div class="spin">Loading…</div>'; load(); }
-async function load(){ return VIEW==='sales' ? loadSales() : loadAdmin(); }
+async function load(){ return ROLE==='ops' ? loadOps() : VIEW==='sales' ? loadSales() : loadAdmin(); }
 // ── Sales home (2026-12-21): new leads, follow-ups due, repeat, warm, others
 let SALES = null;
 function leadCard(c, T){
@@ -260,6 +312,13 @@ async function loadAdmin(){
   }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
 }
 async function start(){
+  if(!pw() && opin()){
+    ROLE = 'ops';
+    document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block';
+    document.getElementById('hi').textContent = 'Ops';
+    document.getElementById('nav').innerHTML = '<button class="on" onclick="load()"><span class="e">🏠</span>Home</button><button onclick="try{localStorage.removeItem(\'ws_ops_pin\')}catch(e){};gate(\'\');pinMode(true)"><span class="e">🚪</span>Log out</button>';
+    load(); return;
+  }
   if(!pw()){ gate(''); return; }
   try{ const w = await api('/api/admin/whoami'); ROLE = w.role || 'admin'; }catch(e){ if(e.message==='auth') return; ROLE = 'admin'; }
   try{ VIEW = ROLE==='sales' ? 'sales' : (localStorage.getItem('ws_hub_view') || 'admin'); }catch(e){ VIEW = ROLE==='sales' ? 'sales' : 'admin'; }

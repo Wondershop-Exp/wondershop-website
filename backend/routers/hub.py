@@ -143,3 +143,99 @@ async def sales_hub(x_admin_password: Optional[str] = Header(None)):
             "new": [card(d) for d in new], "due": [card(d) for d in due],
             "repeat": [card(d) for d in repeat[:60]], "warm": [card(d) for d in warm],
             "other": [card(d) for d in other[:80]]}
+
+
+# ─── Shilpa's ops home (2026-12-21, per Shruti) ───────────────────────────
+# "create this for shilpa as well - where she can see the packing list and
+#  spy clues links" — PIN login (set by an admin in the app's More tab; only
+# its SHA-256 is stored, in app_flags as "ops_pin=<hash>").
+import hashlib
+import secrets as _secrets
+from pydantic import BaseModel
+
+
+class PinIn(BaseModel):
+    pin: str = ""
+
+
+def _pin_hash(pin: str) -> str:
+    from config import settings
+    return hashlib.sha256(f"{settings.SECRET_KEY}|ops|{pin.strip()}".encode()).hexdigest()[:40]
+
+
+@router.post("/admin/ops-pin")
+async def set_ops_pin(body: PinIn, x_admin_password: Optional[str] = Header(None)):
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    pin = (body.pin or "").strip()
+    if not pin.isdigit() or not (4 <= len(pin) <= 8):
+        raise HTTPException(status_code=400, detail="Use a 4–8 digit PIN.")
+    await database.execute("DELETE FROM app_flags WHERE key LIKE 'ops_pin=%'")
+    await database.execute("INSERT INTO app_flags (key) VALUES (:k) ON CONFLICT DO NOTHING", values={"k": "ops_pin=" + _pin_hash(pin)})
+    return {"ok": True}
+
+
+async def _check_pin(pin: str):
+    if not pin or not await database.fetch_one("SELECT key FROM app_flags WHERE key = :k", values={"k": "ops_pin=" + _pin_hash(pin)}):
+        raise HTTPException(status_code=401, detail="Wrong PIN.")
+
+
+@router.post("/ops-hub")
+async def ops_hub(body: PinIn):
+    await _check_pin(body.pin)
+    from routers.spy_clues import link_state, SITE as SPY_SITE
+    today = datetime.now(IST).date()
+    since = today - timedelta(days=7)
+    packs = []
+    for r in await database.fetch_all(
+            """SELECT l.id, l.title, l.event_date, l.event_time, l.venue, l.share_token, l.submitted_at,
+                      (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id) AS total,
+                      (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id AND i.checked) AS done
+               FROM packaging_lists l WHERE l.event_date IS NULL OR l.event_date >= :d ORDER BY l.event_date NULLS LAST, l.id DESC LIMIT 80""",
+            values={"d": since}):
+        packs.append({"title": r["title"], "date": r["event_date"].isoformat() if r["event_date"] else "",
+                      "time": str(r["event_time"] or "")[:5], "venue": r["venue"] or "",
+                      "done": r["done"] or 0, "total": r["total"] or 0, "submitted": bool(r["submitted_at"]),
+                      "url": f"/pack.html?t={r['share_token']}"})
+    spies = []
+    for r in await database.fetch_all(
+            """SELECT id, title, event_date, teams, stations, token, revoked, expires_at, progress
+               FROM spy_clue_jobs WHERE event_date IS NULL OR event_date >= :d ORDER BY event_date NULLS LAST, id DESC LIMIT 40""",
+            values={"d": since}):
+        j = dict(r)
+        st = link_state(j)
+        prog = j.get("progress") or {}
+        if isinstance(prog, str):
+            import json as _json
+            try:
+                prog = _json.loads(prog)
+            except ValueError:
+                prog = {}
+        spies.append({"id": j["id"], "title": j["title"], "date": j["event_date"].isoformat() if j["event_date"] else "",
+                      "size": f"{j['teams']} teams × {j['stations']} stations", "state": st,
+                      "done": sum(1 for v in prog.values() if v) if isinstance(prog, dict) else 0,
+                      "total": j["teams"] * (j["stations"] + 1),
+                      "url": f"{SPY_SITE}/spy-clues.html?t={j['token']}" if st == "live" else ""})
+    return {"today": today.isoformat(), "packing": packs, "spy": spies}
+
+
+@router.post("/ops-hub/spy/{job_id}/open")
+async def ops_open_spy(job_id: int, body: PinIn):
+    """A spy envelope link for Shilpa: reuses the live link, else makes one
+    that lasts till the end of the day after the party (never a revoked one)."""
+    await _check_pin(body.pin)
+    from routers.spy_clues import _job, link_state, SITE as SPY_SITE
+    job = await _job(job_id)
+    if job.get("revoked"):
+        raise HTTPException(status_code=403, detail="This link was turned off — please ask Shruti or Sid.")
+    if link_state(job) != "live":
+        now = datetime.now(timezone.utc)
+        end = datetime.combine((job.get("event_date") or now.astimezone(IST).date()) + timedelta(days=1),
+                               datetime.max.time().replace(microsecond=0), IST)
+        if end <= now:
+            raise HTTPException(status_code=400, detail="This party is over.")
+        tok = job.get("token") or _secrets.token_urlsafe(24)
+        await database.execute("UPDATE spy_clue_jobs SET token = :t, expires_at = :e, revoked = FALSE WHERE id = :id",
+                               values={"t": tok, "e": end, "id": job_id})
+        job = await _job(job_id)
+    return {"url": f"{SPY_SITE}/spy-clues.html?t={job['token']}"}

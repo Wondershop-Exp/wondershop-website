@@ -74,6 +74,8 @@ PUBLIC_LIMITS = [
     # Spy clue prep link (2026-11-19): Shilpa ticks each envelope as she fills it.
     ("POST", "/api/spy-clue-job/", True, 600, 3600),
     ("GET", "/api/spy-clue-job/", True, 300, 3600),
+    # Shilpa's PIN home in the team app (2026-12-21) — tight, it's a PIN.
+    ("POST", "/api/ops-hub", True, 40, 900),
     # Host checklist link (2026-12-05): the host ticks every station item.
     ("POST", "/api/host-checklist/", True, 600, 3600),
     ("GET", "/api/host-checklist/", True, 300, 3600),
