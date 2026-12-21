@@ -124,22 +124,37 @@ async function opsApi(path){
 }
 function bar(done, total){ const pc = total ? Math.round(done*100/total) : 0;
   return '<div style="height:8px;background:var(--li2);border-radius:6px;overflow:hidden;margin-top:8px"><i style="display:block;height:100%;width:'+pc+'%;background:'+(pc===100?'var(--gr)':'var(--pk)')+'"></i></div>'; }
+// Shilpa's screen (2026-12-21): open lists only by default; "earlier / done" checkbox; search
+let OPS = null, OPS_ALL = false, OPS_Q = '';
 async function loadOps(){
   const home = document.getElementById('pane-home');
-  try{
-    const d = await opsApi('/api/ops-hub'), T = d.today;
-    let h = installTip() + '<h2>📦 Packing lists <span class="c">'+d.packing.length+'</span></h2>';
-    h += d.packing.length ? d.packing.map(p=>'<a class="cd" href="'+esc(p.url)+'"><div class="r1"><span class="nm">'+esc(p.title)+'</span><span class="dt">'+(p.date?esc(dLabel(p.date, T)):esc(p.date_text||''))+(p.time?' · '+t12(p.time):'')+'</span></div>'
-        + (p.venue?'<div class="sub">'+esc(p.venue)+'</div>':'')
-        + '<div class="sub" style="font-weight:700;color:'+(p.submitted?'var(--gr)':'var(--ink)')+'">'+(p.submitted?'✅ Packed & submitted':p.done+' of '+p.total+' packed')+'</div>'+bar(p.done, p.total)+'</a>').join('')
-      : '<div class="empty">No packing lists right now.</div>';
-    h += '<h2>🕵️ Spy clue envelopes <span class="c">'+d.spy.length+'</span></h2>';
-    h += d.spy.length ? d.spy.map(j=>'<div class="cd" onclick="openSpy('+j.id+', '+(j.url?'\''+esc(j.url)+'\'':'null')+', this)" style="cursor:pointer"><div class="r1"><span class="nm">'+esc(j.title)+'</span><span class="dt">'+(j.date?esc(dLabel(j.date, T)):'')+'</span></div>'
-        + '<div class="sub">'+esc(j.size)+'</div><div class="sub" style="font-weight:700">'+j.done+' of '+j.total+' envelopes done</div>'+bar(j.done, j.total)
-        + (j.state==='revoked' ? '<div class="sub" style="color:var(--rd)">Link turned off — ask Shruti or Sid</div>' : '') + '</div>').join('')
-      : '<div class="empty">No spy parties right now.</div>';
-    home.innerHTML = h;
-  }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
+  try{ OPS = await opsApi('/api/ops-hub'); drawOps(); }
+  catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
+}
+function drawOps(){
+  const d = OPS, T = d.today, q = OPS_Q.trim().toLowerCase();
+  const packDone = p => p.submitted || (p.total>0 && p.done>=p.total);
+  const spyDone = j => j.total>0 && j.done>=j.total;
+  const past = x => x.date && x.date < T;
+  const hit = (...xs) => !q || xs.some(x=>String(x||'').toLowerCase().includes(q));
+  const asc = (a,b) => (a.date||'9999').localeCompare(b.date||'9999');
+  let P = d.packing.filter(p=>hit(p.title, p.venue, p.date_text)), S = d.spy.filter(j=>hit(j.title));
+  if(!OPS_ALL && !q){ P = P.filter(p=>!packDone(p) && !past(p)); S = S.filter(j=>!spyDone(j) && !past(j)); }
+  P.sort(OPS_ALL||q ? (a,b)=>asc(b,a) : asc); S.sort(OPS_ALL||q ? (a,b)=>asc(b,a) : asc);
+  let h = installTip()
+    + '<input id="opsQ" type="search" placeholder="🔍 Search a party (name, venue)…" value="'+esc(OPS_Q)+'" oninput="OPS_Q=this.value;drawOps();const i=document.getElementById(\'opsQ\');i.focus();i.setSelectionRange(i.value.length,i.value.length)" style="width:100%;padding:12px 14px;border:1px solid var(--li2);border-radius:12px;font-size:16px;margin:2px 0 8px">'
+    + '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:var(--gy);margin:0 2px 4px"><input type="checkbox" '+(OPS_ALL?'checked':'')+' onchange="OPS_ALL=this.checked;drawOps()" style="width:20px;height:20px"> Show earlier &amp; done lists</label>';
+  h += '<h2>📦 Packing lists <span class="c">'+P.length+'</span></h2>';
+  h += P.length ? P.map(p=>'<a class="cd" href="'+esc(p.url)+'"><div class="r1"><span class="nm">'+esc(p.title)+'</span><span class="dt">'+(p.date?esc(dLabel(p.date, T)):esc(p.date_text||''))+(p.time?' · '+t12(p.time):'')+'</span></div>'
+      + (p.venue?'<div class="sub">'+esc(p.venue)+'</div>':'')
+      + '<div class="sub" style="font-weight:700;color:'+(packDone(p)?'var(--gr)':'var(--ink)')+'">'+(p.submitted?'✅ Packed & submitted':p.done+' of '+p.total+' packed')+'</div>'+bar(p.done, p.total)+'</a>').join('')
+    : '<div class="empty">'+(q?'No packing list matches.':'Nothing left to pack. 🎉')+'</div>';
+  h += '<h2>🕵️ Spy clue envelopes <span class="c">'+S.length+'</span></h2>';
+  h += S.length ? S.map(j=>'<div class="cd" onclick="openSpy('+j.id+', '+(j.url?'\''+esc(j.url)+'\'':'null')+', this)" style="cursor:pointer"><div class="r1"><span class="nm">'+esc(j.title)+'</span><span class="dt">'+(j.date?esc(dLabel(j.date, T)):'')+'</span></div>'
+      + '<div class="sub">'+esc(j.size)+'</div><div class="sub" style="font-weight:700;color:'+(spyDone(j)?'var(--gr)':'var(--ink)')+'">'+j.done+' of '+j.total+' envelopes done</div>'+bar(j.done, j.total)
+      + (j.state==='revoked' ? '<div class="sub" style="color:var(--rd)">Link turned off — ask Shruti or Sid</div>' : '') + '</div>').join('')
+    : '<div class="empty">'+(q?'No spy party matches.':'No spy envelopes to prepare.')+'</div>';
+  document.getElementById('pane-home').innerHTML = h;
 }
 async function openSpy(id, url, el){
   if(url){ location.href = url; return; }

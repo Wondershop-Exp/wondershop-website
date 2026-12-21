@@ -192,9 +192,8 @@ async def ops_hub(body: PinIn):
                       (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id) AS total,
                       (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id AND i.checked) AS done
                FROM packaging_lists l LEFT JOIN leads ld ON ld.lead_id = l.lead_id
-               WHERE ld.event_date IS NULL OR ld.event_date >= :d
-               ORDER BY ld.event_date NULLS LAST, l.id DESC LIMIT 80""",   # packaging_lists.event_date is free text
-            values={"d": since}):
+               ORDER BY ld.event_date DESC NULLS LAST, l.id DESC LIMIT 300""",   # packaging_lists.event_date is free text
+            values={}):
         packs.append({"title": r["title"], "date": r["ev"].isoformat() if r["ev"] else "", "date_text": r["ev_txt"] or "",
                       "time": str(r["event_time"] or "")[:5], "venue": r["venue"] or "",
                       "done": r["done"] or 0, "total": r["total"] or 0, "submitted": bool(r["submitted_at"]),
@@ -202,8 +201,8 @@ async def ops_hub(body: PinIn):
     spies = []
     for r in await database.fetch_all(
             """SELECT id, title, event_date, teams, stations, token, revoked, expires_at, progress
-               FROM spy_clue_jobs WHERE event_date IS NULL OR event_date >= :d ORDER BY event_date NULLS LAST, id DESC LIMIT 40""",
-            values={"d": since}):
+               FROM spy_clue_jobs ORDER BY event_date DESC NULLS LAST, id DESC LIMIT 150""",
+            values={}):
         j = dict(r)
         st = link_state(j)
         prog = j.get("progress") or {}
