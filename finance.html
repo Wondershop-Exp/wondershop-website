@@ -30,6 +30,10 @@ thead th{color:var(--mute);font-weight:500;font-size:12px}tr.b td{font-weight:65
 .chartwrap{padding-bottom:24px}
 .tag{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11px;background:var(--accs);color:var(--acc)}
 details summary{cursor:pointer}
+/* phone (2026-12-21, per Shruti): the frozen label column was wider than the
+   screen — narrower and wrapping, so 2-3 number columns show beside it */
+@media(max-width:700px){th:first-child,td:first-child{white-space:normal;min-width:118px;max-width:40vw;width:40vw;font-size:12px;line-height:1.25;z-index:1;box-shadow:2px 0 4px rgba(0,0,0,.12)}
+th,td{padding:6px 7px}table{font-size:12.5px}.card{padding:10px 8px}main{padding-left:8px!important;padding-right:8px!important}}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}@media(max-width:800px){.grid2{grid-template-columns:1fr}header,main,nav{padding-left:16px;padding-right:16px}}
 #drop{display:none}
 table table td:first-child,table table th:first-child{position:static;background:transparent}
