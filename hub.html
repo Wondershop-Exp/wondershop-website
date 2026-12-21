@@ -129,7 +129,7 @@ async function loadOps(){
   try{
     const d = await opsApi('/api/ops-hub'), T = d.today;
     let h = installTip() + '<h2>📦 Packing lists <span class="c">'+d.packing.length+'</span></h2>';
-    h += d.packing.length ? d.packing.map(p=>'<a class="cd" href="'+esc(p.url)+'"><div class="r1"><span class="nm">'+esc(p.title)+'</span><span class="dt">'+(p.date?esc(dLabel(p.date, T)):'')+(p.time?' · '+t12(p.time):'')+'</span></div>'
+    h += d.packing.length ? d.packing.map(p=>'<a class="cd" href="'+esc(p.url)+'"><div class="r1"><span class="nm">'+esc(p.title)+'</span><span class="dt">'+(p.date?esc(dLabel(p.date, T)):esc(p.date_text||''))+(p.time?' · '+t12(p.time):'')+'</span></div>'
         + (p.venue?'<div class="sub">'+esc(p.venue)+'</div>':'')
         + '<div class="sub" style="font-weight:700;color:'+(p.submitted?'var(--gr)':'var(--ink)')+'">'+(p.submitted?'✅ Packed & submitted':p.done+' of '+p.total+' packed')+'</div>'+bar(p.done, p.total)+'</a>').join('')
       : '<div class="empty">No packing lists right now.</div>';
