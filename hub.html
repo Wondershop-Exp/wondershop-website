@@ -111,12 +111,14 @@ async function api(path){
 }
 // Ops (Shilpa) PIN login (2026-12-21)
 const opin = () => { try{ return localStorage.getItem('ws_ops_pin') || ''; }catch(e){ return ''; } };
-function pinMode(on){ document.getElementById('gTeam').style.display = on?'none':''; document.getElementById('gPin').style.display = on?'':'none'; document.getElementById('gErr').textContent=''; }
-function pinLogin(){ const p = document.getElementById('gPinIn').value.trim(); if(!p) return; try{ localStorage.setItem('ws_ops_pin', p); }catch(e){} start(); }
+function pinMode(on, keep){ document.getElementById('gTeam').style.display = on?'none':''; document.getElementById('gPin').style.display = on?'':'none'; if(!keep) document.getElementById('gErr').textContent=''; }
+function pinLogin(){ const p = document.getElementById('gPinIn').value.replace(/\D/g,''); if(!p){ document.getElementById('gErr').textContent = 'Type the PIN (numbers only).'; return; }
+  try{ localStorage.setItem('ws_ops_pin', p); localStorage.setItem('ws_hub_mode', 'ops'); }catch(e){} start(); }
 async function opsApi(path){
   const r = await fetch(API+path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({pin: opin()})});
   const b = await r.json().catch(()=>({}));
-  if(r.status===401){ try{ localStorage.removeItem('ws_ops_pin'); }catch(e){} gate('Wrong PIN — try again.'); pinMode(true); throw new Error('auth'); }
+  if(r.status===401){ try{ localStorage.removeItem('ws_ops_pin'); localStorage.removeItem('ws_hub_mode'); }catch(e){} gate('That PIN didn\'t match — check with Shruti and try again.'); pinMode(true, true); throw new Error('auth'); }
+  if(r.status===429){ gate('Too many tries — please wait 15 minutes.'); pinMode(true, true); throw new Error('auth'); }
   if(!r.ok) throw new Error(b.detail || 'Something went wrong');
   return b;
 }
@@ -153,7 +155,7 @@ async function setOpsPin(){
 }
 function gate(msg){ document.getElementById('app').style.display='none'; document.getElementById('gate').style.display='flex';
   document.getElementById('gErr').textContent = msg||''; document.getElementById('gNm').value = nm(); }
-async function login(){
+async function login(){ try{ localStorage.removeItem('ws_hub_mode'); }catch(e){}
   const p = document.getElementById('gPw').value.trim(), n = document.getElementById('gNm').value.trim();
   if(!p || !n){ document.getElementById('gErr').textContent = 'Enter the password and your name.'; return; }
   try{ localStorage.setItem('ws_admin_pw', p); localStorage.setItem('ws_admin_name', n); }catch(e){}
@@ -312,11 +314,12 @@ async function loadAdmin(){
   }catch(e){ if(e.message!=='auth') home.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+' <button onclick="load()">Retry</button></div>'; }
 }
 async function start(){
-  if(!pw() && opin()){
+  let _mode = ''; try{ _mode = localStorage.getItem('ws_hub_mode') || ''; }catch(e){}
+  if(opin() && (_mode === 'ops' || !pw())){
     ROLE = 'ops';
     document.getElementById('gate').style.display='none'; document.getElementById('app').style.display='block';
     document.getElementById('hi').textContent = 'Ops';
-    document.getElementById('nav').innerHTML = '<button class="on" onclick="load()"><span class="e">🏠</span>Home</button><button onclick="try{localStorage.removeItem(\'ws_ops_pin\')}catch(e){};gate(\'\');pinMode(true)"><span class="e">🚪</span>Log out</button>';
+    document.getElementById('nav').innerHTML = '<button class="on" onclick="load()"><span class="e">🏠</span>Home</button><button onclick="try{localStorage.removeItem(\'ws_ops_pin\');localStorage.removeItem(\'ws_hub_mode\')}catch(e){};gate(\'\');pinMode(true)"><span class="e">🚪</span>Log out</button>';
     load(); return;
   }
   if(!pw()){ gate(''); return; }
