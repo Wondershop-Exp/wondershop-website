@@ -91,9 +91,19 @@ async def build_and_send(lead_id: int) -> dict:
                      "phone": await _phone_for(nm) or "", "notes": rem})
     gaps = []
     for key, label, need in SERVICE_ROLES:
+        if key == "svc_activities":
+            continue   # checked one by one below
         v = val(key)
         if v and v.lower() not in NONE_VALUES and not (roles & need):
             gaps.append(f"{label}: {v}")
+    # every activity needs someone on it (2026-12-22, per Shruti — Pranvi's Mini Art Station was missed)
+    import re as _re
+    from ops_sheet import activity_coverage
+    _acts = [_re.sub(r"\s+x\d+$", "", a.strip()) for a in _re.split(r",(?![^(]*\))", val("svc_activities")) if a.strip()]
+    _acts += [t.get("name") for t in (d.get("to_be_confirmed") or []) if t.get("kind") == "custom" and str(t.get("status") or "") != "removed" and t.get("name")]
+    for a, who in activity_coverage(_acts, team):
+        if not who:
+            gaps.append(f"Activity: {a} — nobody assigned")
 
     child = (str(lead.get("child_names") or "").split(",")[0] or "").strip()
     ed = lead["event_date"]

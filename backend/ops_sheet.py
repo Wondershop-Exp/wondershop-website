@@ -28,6 +28,7 @@ One printable page with everything ops needs, pulled live every time:
 GET /api/admin/bookings/{lead_id}/ops-sheet   -> HTML (X-Admin-Password; sales login allowed)
 """
 import html
+import re
 import json
 import logging
 from datetime import datetime, timedelta
@@ -42,6 +43,36 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 IST = timedelta(hours=5, minutes=30)
+try:
+    _SELF_SRC = open(__file__, encoding="utf-8").read()
+except Exception:
+    _SELF_SRC = ""
+
+
+def activity_coverage(names, team) -> list:
+    """[(activity, [who…])] — who on Partners & Expenses covers each activity
+    (2026-12-22, per Shruti — Pranvi's Mini Art Station had nobody and
+    nothing flagged it). An activity is covered by a row whose category or
+    details names it (or its main word, e.g. "tattoo"); a spy hunt by its
+    "Station N" / spy volunteer rows."""
+    import re as _re
+    out = []
+    for n in names:
+        base = _re.sub(r"\s*\(.*$", "", str(n or "")).strip()
+        if not base:
+            continue
+        b = base.lower()
+        words = [w for w in _re.findall(r"[a-z]+", b) if len(w) >= 5 and w not in ("station", "activity", "activities", "show", "stall", "party")]
+        who = []
+        for r in team or []:
+            blob = f"{r.get('category') or ''} {r.get('details') or ''}".lower()
+            hit = b in blob or any(w in blob for w in words[:2])
+            if not hit and "spy" in b:
+                hit = bool(_re.search(r"\bstation\s*\d|\bspy\b", blob))
+            if hit and (r.get("partner") or "").strip():
+                who.append(r["partner"].strip())
+        out.append((base, list(dict.fromkeys(who))))
+    return out
 SKIP_VALUES = {"", "no", "no selection", "none", "0", "—", "-", "not selected", "no packaging"}
 
 # Sales-panel requirement keys -> label shown on the sheet.
@@ -329,7 +360,13 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
     _cust_part = (("Custom: " + ", ".join(_e(t.get("name") or t.get("label")) + ("" if str(t.get("status") or "").lower() == "confirmed"
                                                                                   else " <span class='hint'>(to be confirmed)</span>")
                                           for t in _cust)), "", "", "") if _cust else None
-    row("Activities", [part("svc_activities"), _cust_part], notes=notes_for("activity_notes")
+    # Who covers each activity — anything with nobody is flagged in red (2026-12-22)
+    _acts = [a.strip() for a in __import__("re").split(r",(?![^(]*\))", val("svc_activities") or "") if a.strip()] \
+        + [t.get("name") for t in _cust if t.get("name")]
+    _cov = activity_coverage([__import__("re").sub(r"\s+x\d+$", "", a) for a in _acts], team) if is_admin else []
+    _cov_html = ["<b>" + _e(a) + "</b> — " + (_e(", ".join(w)) if w else "<span style='color:#C53030;font-weight:700'>⚠ NOBODY ASSIGNED</span>")
+                 for a, w in _cov]
+    row("Activities", [part("svc_activities"), _cust_part], extra=_cov_html, notes=notes_for("activity_notes")
         + (["Not in our list yet (to evaluate): " + ", ".join(sugg)] if sugg else []))
     row("Music", [part("svc_dj"), part("addon_dj_lights", "Lights"), part("addon_dj_smoke", "Smoke machine")], notes=notes_for("music"))
     row("Piñata", [part("svc_pinata")], notes=notes_for("pinata_type"))
@@ -352,6 +389,27 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
     row("Physical invites", [part("addon_phys_inv_qty", "Quantity"), part("addon_phys_inv_notes", "Notes")],
         notes=notes_for("physical_invites"))
     row("Custom add-ons", [part("addon_custom")])
+    # Finalized decor design (2026-12-22): "id|name" → the name
+    _dz = (val("addon_decor_design") or "").strip()
+    if _dz:
+        rows.append(f"<tr><td class='lbl'>Decor design</td><td colspan='3'>{_e(_dz.partition('|')[2] or _dz)}</td></tr>")
+    # Safety net (2026-12-22, per Shruti — "make sure every single thing in the
+    # booking is present in the ops sheet"): any Services / Add-ons field with a
+    # value that this sheet doesn't show by name (custom fields added on the
+    # booking, new add-ons) is listed here, so nothing is ever left out.
+    _shown = set(re.findall(r"[\"']([a-z][a-z0-9_]+)[\"']", _SELF_SRC))
+    _extra = []
+    for _k, _f in F.items():
+        if _k in _shown or _f.get("removed"):
+            continue
+        _v = str(_f.get("customer_choice") or _f.get("assigned_value") or "").strip()
+        if not _v or _v.lower() in SKIP_VALUES:
+            continue
+        _extra.append((_f.get("label") or _k, _v, _f.get("remarks") or ""))
+    if _extra:
+        rows.append("<tr class='grp'><td colspan='4'>Other items on the booking</td></tr>")
+        for _l, _v, _rm in _extra:
+            rows.append(f"<tr><td class='lbl'>{_e(_l)}</td><td>{_nl(_v)}</td><td></td><td>{_nl(_rm) if _rm else ''}</td></tr>")
     rows.append("<tr class='grp'><td colspan='4'>Requests</td></tr>")
     for k, lbl in (("notes_special_instructions", "Special requests"), ("notes_changes_updates", "Last-minute changes")):
         x = val(k)
@@ -359,6 +417,20 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
         sales = (f"<div class='note'>📝 <b>Sales sheet:</b> {_nl(sx)}</div>" if sx and sx != (x or "").strip() else "")
         rows.append(f"<tr{'' if (x or sales) else ' class=nsr'}><td class='lbl'>{lbl}</td><td colspan='3'>"
                     f"{_nl(x) if x else '<span class=ns>None</span>'}{sales}</td></tr>")
+    # ⚠ Not assigned (2026-12-22, per Shruti): every service / activity on the
+    # booking with nobody on Partners & Expenses, at the top of the services.
+    if is_admin:
+        _gaps = [f"Activity: {a}" for a, w in _cov if not w]
+        for _k, _lbl in (("svc_decor", "Decor"), ("svc_host", "Host"), ("svc_dj", "Music / DJ"), ("svc_photo", "Photographer"),
+                         ("svc_cake", "Cake"), ("svc_pinata", "Piñata")):
+            _v = (val(_k) or "").strip()
+            if _v and _v.lower() not in SKIP_VALUES and not team_for(_k) and not ((F.get(_k) or {}).get("assigned_value") or "").strip():
+                if not (_k == "svc_host" and "included" in _v.lower() and any("station" in (r.get("details") or "").lower() for r in team)):
+                    _gaps.append(f"{_lbl}: {_v}")
+        if _gaps:
+            out.append("<div style='border:2px solid #C53030;background:#FFF6F6;border-radius:10px;padding:10px 14px;margin:12px 0'>"
+                       "<b style='color:#C53030'>⚠ Nobody assigned yet — add them in Partners &amp; Expenses:</b><ul style='margin:6px 0 0'>"
+                       + "".join(f"<li>{_e(g)}</li>" for g in _gaps) + "</ul></div>")
     out.append("<h2>Services &amp; add-ons</h2><table class='grid svc'><thead><tr><th>Item</th><th>Selection</th>"
                f"<th>{'Partner' if is_admin else ''}</th><th>Booking remarks</th></tr></thead><tbody>"
                + "".join(rows) + "</tbody></table>")
