@@ -188,12 +188,14 @@ async def ops_hub(body: PinIn):
     since = today - timedelta(days=7)
     packs = []
     for r in await database.fetch_all(
-            """SELECT l.id, l.title, l.event_date, l.event_time, l.venue, l.share_token, l.submitted_at,
+            """SELECT l.id, l.title, ld.event_date AS ev, l.event_date AS ev_txt, l.event_time, l.venue, l.share_token, l.submitted_at,
                       (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id) AS total,
                       (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = l.id AND i.checked) AS done
-               FROM packaging_lists l WHERE l.event_date IS NULL OR l.event_date >= :d ORDER BY l.event_date NULLS LAST, l.id DESC LIMIT 80""",
+               FROM packaging_lists l LEFT JOIN leads ld ON ld.lead_id = l.lead_id
+               WHERE ld.event_date IS NULL OR ld.event_date >= :d
+               ORDER BY ld.event_date NULLS LAST, l.id DESC LIMIT 80""",   # packaging_lists.event_date is free text
             values={"d": since}):
-        packs.append({"title": r["title"], "date": r["event_date"].isoformat() if r["event_date"] else "",
+        packs.append({"title": r["title"], "date": r["ev"].isoformat() if r["ev"] else "", "date_text": r["ev_txt"] or "",
                       "time": str(r["event_time"] or "")[:5], "venue": r["venue"] or "",
                       "done": r["done"] or 0, "total": r["total"] or 0, "submitted": bool(r["submitted_at"]),
                       "url": f"/pack.html?t={r['share_token']}"})
