@@ -503,7 +503,7 @@ LEAD_STATUSES = ["New", "Unanswered", "Initial Discussions Done", "Proposal Sent
 # same conversion as the old dedicated Convert button (see _do_convert_lead())
 # — hence LEAD_STATUSES (the real, storable set) stays separate from the
 # dropdown's full option list.
-LEAD_STATUS_DROPDOWN_VALUES = ["New", "Unanswered", "Re-engage later", "Initial Discussions Done", "Proposal Sent", "Negotiations Ongoing", "Followed up and did not respond", "Converted", "Not Interested", "DND", "Did not Enquire"]
+LEAD_STATUS_DROPDOWN_VALUES = ["New", "Unanswered", "Re-engage later", "Initial Discussions Done", "Proposal Sent", "Negotiations Ongoing", "Converted", "Not Interested", "DND", "Did not Enquire"]
 LEAD_STATUS_OPTIONS = [_opt(x) for x in LEAD_STATUS_DROPDOWN_VALUES]
 BOOKING_DISPLAY_STATUSES = ["New", "Upcoming", "Payment Pending", "Feedback Pending", "Complete", "Cancelled"]
 
@@ -512,7 +512,9 @@ BOOKING_DISPLAY_STATUSES = ["New", "Upcoming", "Payment Pending", "Feedback Pend
 NON_CONVERT_STATUSES = {"Not Interested", "DND"}
 NON_CONVERT_REASONS = [
     "Seeking more discount", "Went ahead with a competitor", "Play area",
-    "We did not pitch on time", "Venue monopoly", "Others",
+    "We did not pitch on time", "Venue monopoly",
+    "Followed up and did not respond",   # 2026-12-22, per Shruti: a reason, not a status
+    "Others",
 ]
 NON_CONVERT_REASON_OPTIONS = [_opt(x) for x in NON_CONVERT_REASONS]
 
