@@ -117,65 +117,69 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
         return ", ".join(dict.fromkeys(names))
 
     host = who_for("host")
-    out.append({"key": _key("Welcome & entry", taken), "name": "Welcome & entry", "who": host,
-                "items": ["Welcome board / poster on its easel", "Entry clear, shoes / bags area marked",
-                          "Music on before the first guest", "Team in Wondershop T-shirts"]})
+    NO = ("", "no selection", "none", "no", "not required", "not selected")
+    has = lambda k: val(k).lower() not in NO
 
-    # Decor: the job card's components and who gets each
-    decor_items = []
+    # Short & crisp (2026-12-22, per Shruti): Decor · Engagement · Host.
+    # ── Decor ──
+    decor = []
+    if has("addon_decor_welcome") or has("addon_decor_welcome_board"):
+        decor.append("Welcome board — pick up from the decor job card")
+    decor.append("A4 poster — pick up from the decor job card")
+    if has("svc_dj"):
+        decor.append("DJ setup")
+    decor.append("Team in Wondershop T-shirts")
+    pic = None
+    if has("svc_decor"):
+        decor.append("Main decor (backdrop) — matches the picture")
+        try:
+            from ops_sheet import _decor_photo
+            pic = await _decor_photo(lead_id, val("svc_decor"), None)
+        except Exception:
+            logger.exception(f"Lead #{lead_id}: host checklist couldn't get the decor picture")
     try:
-        card = await database.fetch_one("SELECT data, decorator FROM decor_job_cards WHERE lead_id = :id", values={"id": lead_id})
-        if card:
-            for c in (_j(card["data"], {}).get("components") or []):
-                if c.get("on") and c.get("label"):
-                    decor_items.append(c["label"] + (f" ({c['qty']})" if c.get("qty") else "")
-                                       + (f" — {c['by']}" if c.get("by") and c["by"].lower() != "decorator" else ""))
+        card = await database.fetch_one("SELECT data FROM decor_job_cards WHERE lead_id = :id", values={"id": lead_id})
+        for c in (_j(card["data"], {}).get("components") or []) if card else []:
+            if c.get("on") and c.get("label"):
+                lbl = str(c["label"]).strip()
+                if not re.search(r"backdrop|welcome board|a4 poster", lbl, re.I):
+                    decor.append(lbl + (f" ({c['qty']})" if c.get("qty") else ""))
     except Exception:
         logger.exception(f"Lead #{lead_id}: host checklist couldn't read the decor job card")
-    if val("svc_decor") and val("svc_decor").lower() not in ("no selection", "none", "no"):
-        out.append({"key": _key("Decor", taken), "name": "Decor", "who": who_for("decor"),
-                    "items": (decor_items or ["Decor matches the picture"]) +
-                             ["All lights switched on and working", "Matches the decor picture (shape, colours)"]})
+    out.append({"key": _key("Decor", taken), "name": "Decor", "who": "", "items": decor, "pic": pic})
 
-    # Activities, one station each
+    # ── Engagement ──
+    eng = []
     acts = [a.strip() for a in re.split(r",(?![^(]*\))", val("svc_activities")) if a.strip()]
-    acts += [t.get("name") for t in (d.get("to_be_confirmed") or [])   # custom activities too (2026-12-07)
+    acts += [t.get("name") for t in (d.get("to_be_confirmed") or [])
              if t.get("kind") == "custom" and str(t.get("status") or "").lower() != "removed" and t.get("name")]
-    for a in acts:
-        base = _base(a)
-        out.append({"key": _key(a, taken), "name": re.sub(r"\s*\(.*$", "", a).strip() or a,
-                    "who": who_for(base, base.split()[0] if base else ""), "items": _items_for(a)})
-
-    # Spy party: every station from the clue prep
+    spy = None
     try:
-        job = await database.fetch_one(
-            "SELECT station_setup, host_name, teams, theme FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1",
-            values={"id": lead_id})
-        if job:
-            games = {}
-            for r in await database.fetch_all("SELECT name, games FROM clue_rooms WHERE NOT archived"):
-                games[(r["name"] or "").lower()] = [g if isinstance(g, str) else (g or {}).get("name", "")
-                                                    for g in _j(r["games"], [])]
-            for i, s in enumerate(_j(job["station_setup"], []), 1):
-                room = s.get("room") or f"Station {i}"
-                items = [f"Room set up as {room}", EASEL]
-                if s.get("activity"):
-                    items.append(f"{s['activity']} — props ready")
-                items += [g for g in games.get(room.lower(), []) if g][:4]
-                items.append(f"Clue envelopes for this station with {s.get('volunteer') or 'the station master'}")
-                out.append({"key": _key(f"spy {room}", taken), "name": f"🕵️ Station {i}: {room}",
-                            "who": s.get("volunteer") or "", "items": items})
-            out.append({"key": _key("spy start", taken), "name": "🕵️ Mission start", "who": job["host_name"] or host,
-                        "items": [f"{job['teams']} team colour bands / badges ready", "Envelope 1 for every team with the host",
-                                  "Final clue / treasure hidden", "Every station master knows their station"]})
+        spy = await database.fetch_one(
+            "SELECT station_setup FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
     except Exception:
         logger.exception(f"Lead #{lead_id}: host checklist couldn't read the spy setup")
+    for a in acts:
+        name = re.sub(r"\s*\(.*$", "", a).strip() or a
+        name = re.sub(r"\s+x\d+$", "", name)
+        if "spy" in name.lower():
+            eng.append("Spy — pick up from the spy clues setup")
+            continue
+        base = _base(name)
+        who = who_for(base, base.split()[0] if base else "")
+        eng.append(name + (f" — {who}" if who else ""))
+    if spy:
+        if not any(x.startswith("Spy") for x in eng):
+            eng.append("Spy — pick up from the spy clues setup")
+        for n, st in enumerate(_j(spy["station_setup"], []), 1):
+            bits = [st.get("room") or f"Station {n}", st.get("activity") or "", st.get("volunteer") or ""]
+            eng.append(f"{n}. " + " — ".join(b for b in bits if b))
+    if eng:
+        out.append({"key": _key("Engagement", taken), "name": "Engagement", "who": "", "items": eng})
 
-    end = ["Cake table set with knife, candles, lighter", "Plates & tissues near the cake"]
-    if val("svc_gifts") and val("svc_gifts").lower() not in ("no selection", "none", "no"):
-        end.append("Return gifts counted and kept aside")
-    end.append("Photos of every station sent on the group")
-    out.append({"key": _key("Cake & wrap-up", taken), "name": "Cake & wrap-up", "who": host, "items": end})
+    # ── Host ──
+    out.append({"key": _key("Host", taken), "name": "Host", "who": host,
+                "items": ["Gifts from the client — collect & keep safe"]})
     return out
 
 
@@ -188,8 +192,10 @@ def clean(stations) -> List[dict]:
         if not k or k in taken:
             k = _key(_s(s.get("name"), 80), taken)
         taken.add(k)
+        pic = _s(s.get("pic"), 500)
         out.append({"key": k, "name": _s(s.get("name"), 80), "who": _s(s.get("who"), 120),
-                    "items": [_s(x, 160) for x in (s.get("items") or [])[:20] if _s(x, 160)]})
+                    "items": [_s(x, 160) for x in (s.get("items") or [])[:30] if _s(x, 160)],
+                    "pic": pic if pic.startswith("https://") else ""})
     return out
 
 

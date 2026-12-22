@@ -59,6 +59,7 @@ function draw(){
     const n = s.items.length, d = s.items.filter((_,i)=>(V.ticks[s.key+'|'+i]||{}).done).length;
     h += '<div class="st'+(n && d===n?' done':'')+'"><h2>'+esc(s.name)+'<small>'+(n && d===n?'✓ ':'')+d+'/'+n+'</small></h2>'
       + (s.who ? '<div class="who">👤 '+esc(s.who)+'</div>' : '')
+      + (s.pic ? '<a href="'+esc(s.pic)+'" target="_blank" rel="noopener"><img src="'+esc(s.pic)+'" alt="Decor picture" style="display:block;width:calc(100% - 28px);margin:0 14px 10px;border-radius:10px;max-height:260px;object-fit:cover"></a>' : '')
       + s.items.map((it,i)=>{ const t = V.ticks[s.key+'|'+i]||{};
           return '<label class="it'+(t.done?' on':'')+'"><input type="checkbox" '+(t.done?'checked':'')+' onchange="tick(\''+esc(s.key)+'|'+i+'\',this.checked)"><span>'+esc(it)+'</span>'
             + (t.done && t.at ? '<small>'+esc(t.at)+(t.by?'<br>'+esc(t.by):'')+'</small>' : '')+'</label>'; }).join('')

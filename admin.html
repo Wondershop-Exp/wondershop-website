@@ -5108,7 +5108,8 @@ function renderDetail(d){
   renderInviteBlock(d);
   renderTeamBlock(d);
   if(typeof renderDecorJob === 'function') renderDecorJob(d);   // 2026-11-16 decorator job card
-  if(typeof renderHostChecklist === 'function') renderHostChecklist(d);   // 2026-12-05 host checklist
+  // moved to host-checklists.html (2026-12-22, per Shruti — booking page too long)
+  if(false && typeof renderHostChecklist === 'function') renderHostChecklist(d);   // 2026-12-05 host checklist
   renderFeedbackBlock(d);
   renderVenueBlock(d);
   { const ss = document.getElementById('shareSection'), sb = document.getElementById('shareBlock');

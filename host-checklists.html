@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Host checklists — Wondershop</title>
+<link rel="manifest" href="team.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="js/app-shell.js" defer></script>
+<!-- Host checklists, in Ops (2026-12-22, per Shruti — "don't put host checklist
+     in booking … move this to ops where you create a link"). Admin login.
+     Pick a party → short checklist (Decor · Engagement · Host), edit, save,
+     send the host the link. Backend: routers/host_checklists.py + routers/hub.py -->
+<style>
+:root{--pk:#D6609A;--pu:#6C4AB6;--gy:#6B6478;--li2:#ECE6F3;--gr:#1F8A4C;--rd:#C53030;--ink:#2D2140}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;margin:0;background:#FBF9FF;color:var(--ink);font-size:16px}
+.wrap{max-width:720px;margin:0 auto;padding:16px 14px 80px}
+h1{font-family:'Lora',serif;font-size:24px;margin:6px 0 4px}
+h2{font-size:15px;margin:18px 0 8px;color:var(--pu);text-transform:uppercase;letter-spacing:.04em}
+.sub{color:var(--gy);font-size:14px}
+.cd{display:block;background:#fff;border:1px solid var(--li2);border-radius:14px;padding:12px 14px;margin-bottom:10px;color:inherit;text-decoration:none;cursor:pointer}
+.r1{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.dt{color:var(--gy);font-weight:500;font-size:14px;white-space:nowrap}
+.btn{border:0;background:var(--pk);color:#fff;border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;cursor:pointer}
+.btn.g{background:#fff;color:var(--pk);border:1px solid var(--pk)}
+.btn.w{background:#25D366}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+textarea,input[type=text]{width:100%;font:inherit;font-size:15px;border:1px solid var(--li2);border-radius:10px;padding:9px 11px}
+textarea{min-height:120px;line-height:1.5}
+.st{background:#fff;border:1px solid var(--li2);border-radius:14px;padding:12px;margin-bottom:12px}
+.st img{max-width:160px;border-radius:8px;margin-top:6px}
+#q{margin:8px 0 4px}
+.lnk{word-break:break-all;font-size:13px;color:var(--pu)}
+</style>
+</head>
+<body><div class="wrap" id="app"><div class="sub">Loading…</div></div>
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const pw = () => { try{ return localStorage.getItem('ws_admin_pw')||''; }catch(e){ return ''; } };
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const who = () => { try{ return localStorage.getItem('ws_admin_name') || localStorage.getItem('ws_who') || 'Admin'; }catch(e){ return 'Admin'; } };
+async function call(path, opt){
+  opt = opt || {}; opt.headers = Object.assign({'X-Admin-Password': pw(), 'Content-Type':'application/json'}, opt.headers||{});
+  const r = await fetch(API+path, opt); const b = await r.json().catch(()=>({}));
+  if(r.status===401){ app.innerHTML = '<div class="cd">Please log in on the <a href="admin.html">admin page</a> first, then come back.</div>'; throw new Error('auth'); }
+  if(!r.ok) throw new Error(b.detail || 'Request failed'); return b;
+}
+const app = document.getElementById('app');
+function dLabel(iso, today){
+  const d = new Date(iso+'T00:00:00'), diff = Math.round((d - new Date(today+'T00:00:00'))/864e5);
+  const s = d.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+  return diff===0 ? 'Today' : diff===1 ? 'Tomorrow' : s;
+}
+let LIST = null, Q = '', CUR = null, CUR_ID = null;
+async function list(){
+  CUR = null; history.replaceState(null, '', location.pathname);
+  try{ LIST = LIST || await call('/api/admin/hub/hosts'); }catch(e){ if(e.message!=='auth') app.innerHTML = '<div class="cd">Couldn\'t load: '+esc(e.message)+'</div>'; return; }
+  drawList();
+}
+function drawList(){
+  const T = LIST.today, q = Q.trim().toLowerCase();
+  const H = LIST.hosts.filter(x => (q ? (x.title+' '+x.venue).toLowerCase().includes(q) : x.date >= T));
+  app.innerHTML = '<a href="hub.html">‹ Team app</a><h1>🧑‍🏫 Host checklists</h1>'
+    + '<div class="sub">Pick a party, check the list, then send the host the link.</div>'
+    + '<input id="q" type="text" placeholder="🔍 Search a party…" value="'+esc(Q)+'" oninput="Q=this.value;drawList();const i=document.getElementById(\'q\');i.focus();i.setSelectionRange(i.value.length,i.value.length)">'
+    + (H.length ? H.map(x=>'<div class="cd" onclick="openParty('+x.lead_id+')"><div class="r1"><span>'+esc(x.title)+'</span><span class="dt">'+esc(dLabel(x.date, T))+'</span></div>'
+        + (x.venue?'<div class="sub">'+esc(x.venue)+'</div>':'')
+        + '<div class="sub" style="font-weight:700;margin-top:4px">'+(!x.made?'Not made yet':(x.total&&x.done>=x.total?'✅ All ticked':x.done+' of '+x.total+' ticked'+(x.opened?'':' · host hasn\'t opened it')))+'</div></div>').join('')
+      : '<div class="cd">No parties coming up.</div>');
+}
+async function openParty(id){
+  CUR_ID = id; app.innerHTML = '<div class="sub">Loading…</div>';
+  try{ CUR = await call('/api/admin/host-checklist/'+id); }catch(e){ if(e.message!=='auth') app.innerHTML = '<div class="cd">Couldn\'t load: '+esc(e.message)+'</div>'; return; }
+  drawParty();
+}
+function drawParty(){
+  const x = (LIST && LIST.hosts.find(h=>h.lead_id===CUR_ID)) || {title:'#'+CUR_ID};
+  let h = '<a href="javascript:void 0" onclick="list()">‹ All parties</a><h1>'+esc(x.title)+'</h1>'
+    + (x.date ? '<div class="sub">'+esc(dLabel(x.date, LIST.today))+(x.venue?' · '+esc(x.venue):'')+'</div>' : '')
+    + (CUR.saved ? '<div class="cd" style="margin-top:10px"><div class="sub">Host link'+(CUR.opened_at?' · opened '+esc(CUR.opened_at):' · not opened yet')+' · '+CUR.progress.done+'/'+CUR.progress.total+' ticked</div><div class="lnk">'+esc(CUR.link)+'</div>'
+        + '<div class="bar"><button class="btn w" onclick="send()">Send to host on WhatsApp</button><button class="btn g" onclick="copyLink()">Copy link</button><a class="btn g" href="'+esc(CUR.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open</a></div></div>'
+      : '<div class="sub" style="margin:10px 0">Not saved yet — check the list below and tap <b>Save & make link</b>.</div>');
+  h += '<div class="sub" style="margin:6px 0 8px">One point per line. Keep them short.</div>';
+  CUR.stations.forEach((s,i)=>{
+    h += '<div class="st"><input type="text" id="sn'+i+'" value="'+esc(s.name)+'" style="font-weight:700">'
+      + '<input type="text" id="sw'+i+'" value="'+esc(s.who||'')+'" placeholder="Who (optional)" style="margin-top:6px">'
+      + '<textarea id="si'+i+'" style="margin-top:6px">'+esc(s.items.join('\n'))+'</textarea>'
+      + (s.pic ? '<img src="'+esc(s.pic)+'" alt="Decor picture">' : '')
+      + '<div style="text-align:right"><a href="javascript:void 0" onclick="delSt('+i+')" style="color:var(--rd);font-size:13px">Remove section</a></div></div>';
+  });
+  h += '<div class="bar"><button class="btn" onclick="save()">'+(CUR.saved?'Save':'Save & make link')+'</button>'
+    + '<button class="btn g" onclick="addSt()">+ Section</button>'
+    + '<button class="btn g" onclick="rebuild()">Rebuild from booking</button></div>';
+  app.innerHTML = h;
+}
+function grab(){
+  CUR.stations = CUR.stations.map((s,i)=>({key:s.key, pic:s.pic||'', name:document.getElementById('sn'+i).value.trim(),
+    who:document.getElementById('sw'+i).value.trim(), items:document.getElementById('si'+i).value.split('\n').map(t=>t.trim()).filter(Boolean)}));
+}
+function addSt(){ grab(); CUR.stations.push({key:'', name:'New section', who:'', items:[]}); drawParty(); }
+function delSt(i){ grab(); CUR.stations.splice(i,1); drawParty(); }
+async function rebuild(){
+  if(CUR.saved && !confirm('Replace this list with a fresh one from the booking? Your edits will be lost (after you Save).')) return;
+  try{ const r = await call('/api/admin/host-checklist/'+CUR_ID+'/rebuild'); CUR.stations = r.stations; drawParty(); }catch(e){ if(e.message!=='auth') alert(e.message); }
+}
+async function save(){
+  grab();
+  try{ CUR = await call('/api/admin/host-checklist/'+CUR_ID, {method:'POST', body: JSON.stringify({stations: CUR.stations, changed_by: who()})});
+       LIST = null; LIST = await call('/api/admin/hub/hosts'); drawParty(); }
+  catch(e){ if(e.message!=='auth') alert(e.message); }
+}
+function send(){ window.open('https://wa.me/?text='+encodeURIComponent('Host checklist for the party — open this at the venue and tick each point as you check it:\n'+CUR.link), '_blank'); }
+function copyLink(){ navigator.clipboard.writeText(CUR.link).then(()=>alert('Link copied')); }
+const m = /[?&]lead=(\d+)/.exec(location.search);
+(async()=>{ try{ LIST = await call('/api/admin/hub/hosts'); }catch(e){ return; } if(m) openParty(+m[1]); else drawList(); })();
+</script>
+</body>
+</html>
