@@ -309,6 +309,10 @@ async def _email_for(name: str) -> str:
 
 
 TEAM_INBOX = "contact@wondershopexperiences.com"   # always on the invite (2026-11-29, per Shruti)
+# 2026-12-22, per Shruti — "stop calendar invites for our members, it's
+# confusing them": only these get party calendar invites now (hosts,
+# volunteers, decorators get none; they still get the T-1 email etc.).
+INVITE_ONLY = [TEAM_INBOX, "mitikasangoi@gmail.com", "sharma.sidhant10@gmail.com", "garg.shruti177@gmail.com"]
 
 
 async def _team_people(lead_id: int) -> list:
@@ -351,7 +355,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
                 + (f"Event Coordinator: {coord}\n" if coord else "")
                 + (f"\nTeam:\n{roster}\n" if (roster and with_roster) else "") + "\nPlease keep this time free. Questions? +91 90044 35362")
     method = "CANCEL" if info.get("cancelled") else "REQUEST"
-    attendees = [(n, e) for n, _c, _d, e in team if e] + [("Wondershop Experiences", TEAM_INBOX)]
+    attendees = [("Wondershop Experiences" if e == TEAM_INBOX else e.split("@")[0], e) for e in INVITE_ONLY]
     seq = int(time.time()) - 1790000000
 
     def att_lines_for(people):
@@ -427,7 +431,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         # Guests can't see each other's emails (2026-11-29, per Shruti): each
         # person's copy lists only them + the team inbox; the team inbox's
         # copy lists everyone. Same event id, so it's still one event.
-        if email.lower() == TEAM_INBOX.lower():
+        if email.lower() in {x.lower() for x in INVITE_ONLY}:
             ics = ics_for(att_lines_for(attendees), desc_for(True), earliest)
         else:   # names hidden too (2026-11-29, per Shruti)
             ics = ics_for(att_lines_for([(me[0] if me else email, email), ("Wondershop Experiences", TEAM_INBOX)]),
@@ -461,7 +465,9 @@ async def send_invites(lead_id: int, people: list, update: bool = False) -> dict
                 to.append(e); res["sent"].append(f"{n} ({e})")
             elif n.lower() in new_names:
                 res["no_email"].append(n)
-    to = list(dict.fromkeys(to + [TEAM_INBOX]))
+    to = list(INVITE_ONLY)   # 2026-12-22: team members no longer get invites
+    res["sent"] = [f"{x}" for x in INVITE_ONLY]
+    res["no_email"] = []
     try:
         await _send_party_invite(lead_id, info, team, to, update)
     except Exception:
