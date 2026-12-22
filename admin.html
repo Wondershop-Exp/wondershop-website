@@ -5796,7 +5796,7 @@ function advancePaymentRowHtml(f, methodField, locked){
     +salesRmTd(f)+'<td data-label="Remarks"><textarea id="'+rid+'_rm" placeholder="Remarks..." style="height:64px;min-height:64px">'+esc(f.remarks||'')+'</textarea></td>'
     +'<td><div class="row-actions">'
       +'<button class="mini-btn save" onclick="saveAdvancePaymentRow()">Save</button>'
-      +'<button class="mini-btn remove" onclick="removeAdvancePaid()">Remove</button>'
+      +(f.removed ? '<button class="mini-btn restore" onclick="saveAdvancePaymentRow()">Restore</button>' : '<button class="mini-btn remove" onclick="if(confirm(\'Remove the advance payment from this booking?\'))removeAdvancePaid()">Remove</button>')
     +'</div></td>'
     +'</tr>';
 }
@@ -5814,7 +5814,7 @@ async function saveAdvancePaymentRow(){
     const amount = ccEl ? ccEl.value : '';
     const method = avEl ? avEl.value : '';
     const remarks = rmEl ? rmEl.value : '';
-    const removed = row ? row.classList.contains('removed') : false;
+    const removed = false;   // Save always restores a removed payment row (2026-12-22, #7)
 
     // 2026-09-22, per Shruti — "if the user clicks on save, then update the
     // status to advance paid verified. reconfirm this status change from
@@ -5887,7 +5887,7 @@ function eventPaymentRowHtml(f, modeField, locked){
     +salesRmTd(f)+'<td data-label="Remarks"><textarea id="'+rid+'_rm" placeholder="Required if amount is less than Balance Due..." style="height:64px;min-height:64px">'+esc(f.remarks||'')+'</textarea></td>'
     +'<td><div class="row-actions">'
       +'<button class="mini-btn save" onclick="saveEventPaymentRow()">Save</button>'
-      +'<button class="mini-btn remove" onclick="removeEventPaymentConfirmed()">Remove</button>'
+      +(f.removed ? '<button class="mini-btn restore" onclick="saveEventPaymentRow()">Restore</button>' : '<button class="mini-btn remove" onclick="if(confirm(\'Remove the event payment from this booking?\'))removeEventPaymentConfirmed()">Remove</button>')
     +'</div></td>'
     +'</tr>';
 }
@@ -5912,7 +5912,7 @@ async function saveEventPaymentRow(){
     const amount = ccEl ? ccEl.value : '';
     const mode = avEl ? avEl.value : '';
     const remarks = rmEl ? rmEl.value : '';
-    const removed = row ? row.classList.contains('removed') : false;
+    const removed = false;   // Save always restores a removed payment row (2026-12-22, #7)
 
     const amountNum = bdMoney(amount);
     const balanceDue = bdMoney(bdVal(CURRENT_DETAIL, 'bill_balance'));
