@@ -985,7 +985,7 @@ body.role-sales .admin-only{display:none!important}
           <th class="sortable" onclick="toggleSort('booking','event_date')">Event Date<span class="sort-arrow" id="arrow-booking-event_date"></span></th>
           <th>Grand Total</th>
           <th class="sortable" onclick="toggleSort('booking','status')">Status<span class="sort-arrow" id="arrow-booking-status"></span></th>
-          <th>Locality</th><th>Age/Gender</th><th>Theme</th><th>Origin</th><th>Sales Lead</th>
+          <th>Locality</th><th>Age/Gender</th><th>Theme</th><th>Origin / Source</th><th>Sales Lead</th>
           <th></th><th></th><th></th>
         </tr></thead>
         <tbody id="bookingBody"></tbody>
@@ -4664,7 +4664,7 @@ function bookingRowHtml(r){
     +'<td title="'+esc(r.venue||'')+'">'+esc(_bkLocality(r.venue)||'—')+'</td>'
     +'<td>'+esc(_bkAgeGender(r))+'</td>'
     +'<td>'+esc(r.theme||'—')+'</td>'
-    +'<td>'+originBadgeHtml(r.origin)+'</td>'
+    +'<td>'+originBadgeHtml(r.origin)+(r.lead_source?'<div style="font-size:11px;color:var(--gy);margin-top:3px;line-height:1.25;max-width:110px">'+esc(r.lead_source)+'</div>':'')+'</td>'
     +'<td>'+esc(r.sales_lead||'—')+'</td>'
     +'<td>'+pack+'</td><td>'+print+'</td><td>'+cancel+'</td>'
     +'</tr>';
