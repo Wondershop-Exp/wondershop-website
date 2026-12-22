@@ -217,7 +217,74 @@ async def ops_hub(body: PinIn):
                       "done": sum(1 for v in prog.values() if v) if isinstance(prog, dict) else 0,
                       "total": j["teams"] * (j["stations"] + 1),
                       "url": f"{SPY_SITE}/spy-clues.html?t={j['token']}" if st == "live" else ""})
-    return {"today": today.isoformat(), "packing": packs, "spy": spies}
+    return {"today": today.isoformat(), "packing": packs, "spy": spies, "hosts": await _host_lists(today)}
+
+
+async def _host_lists(today) -> list:
+    """Host checklists (2026-12-22, per Shruti — "move the host checklist in
+    ops … a page the host can see"): every party from a week ago to 45 days
+    ahead, with its checklist progress and the host's link once made."""
+    import json as _json
+    out = []
+    for r in await database.fetch_all(
+            """SELECT l.lead_id, l.child_names, l.parent_name, l.event_date, l.event_time, l.venue,
+                      h.token, h.stations, h.ticks, h.opened_at
+               FROM leads l LEFT JOIN host_checklists h ON h.lead_id = l.lead_id
+               WHERE l.is_booking AND COALESCE(l.status, '') <> 'Cancelled'
+                 AND l.event_date BETWEEN :a AND :b
+               ORDER BY l.event_date, l.lead_id""",
+            values={"a": today - timedelta(days=7), "b": today + timedelta(days=45)}):
+        done = total = 0
+        if r["token"]:
+            st = r["stations"] if not isinstance(r["stations"], str) else _json.loads(r["stations"] or "[]")
+            tk = r["ticks"] if not isinstance(r["ticks"], str) else _json.loads(r["ticks"] or "{}")
+            total = sum(len(x.get("items") or []) for x in st or [])
+            done = sum(1 for x in st or [] for i in range(len(x.get("items") or [])) if ((tk or {}).get(f"{x.get('key')}|{i}") or {}).get("done"))
+        child = (str(r["child_names"] or "").split(",")[0] or "").strip().split(" ")[0].title()
+        out.append({"lead_id": r["lead_id"], "title": (f"{child}'s party" if child else (r["parent_name"] or "Party")) + f" · #{r['lead_id']}",
+                    "date": r["event_date"].isoformat(), "time": str(r["event_time"] or "")[:8], "venue": r["venue"] or "",
+                    "made": bool(r["token"]), "opened": bool(r["opened_at"]), "done": done, "total": total,
+                    "url": f"/host-checklist.html?t={r['token']}" if r["token"] else ""})
+    return out
+
+
+async def _open_host(lead_id: int) -> dict:
+    """The host's checklist link — made from the booking if it isn't yet."""
+    import json as _json, secrets as _sec
+    from config import settings
+    from routers.host_checklists import build_default, clean
+    r = await database.fetch_one("SELECT token FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+    if not r:
+        ok = await database.fetch_one("SELECT 1 FROM leads WHERE lead_id = :id AND is_booking AND COALESCE(status,'') <> 'Cancelled'", values={"id": lead_id})
+        if not ok:
+            raise HTTPException(status_code=404, detail="That party isn't on.")
+        st = clean(await build_default(lead_id, settings.ADMIN_PASSWORD))
+        await database.execute(
+            """INSERT INTO host_checklists (lead_id, token, stations, ticks, updated_by)
+               VALUES (:id, :t, CAST(:s AS JSONB), '{}'::jsonb, 'Ops') ON CONFLICT (lead_id) DO NOTHING""",
+            values={"id": lead_id, "t": _sec.token_urlsafe(18), "s": _json.dumps(st)})
+        r = await database.fetch_one("SELECT token FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+    return {"url": f"/host-checklist.html?t={r['token']}"}
+
+
+@router.post("/ops-hub/host/{lead_id}/open")
+async def ops_open_host(lead_id: int, body: PinIn):
+    await _check_pin(body.pin)
+    return await _open_host(lead_id)
+
+
+@router.get("/admin/hub/hosts")
+async def admin_hosts(x_admin_password: Optional[str] = Header(None)):
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    return {"today": datetime.now(IST).date().isoformat(), "hosts": await _host_lists(datetime.now(IST).date())}
+
+
+@router.post("/admin/hub/hosts/{lead_id}/open")
+async def admin_open_host(lead_id: int, x_admin_password: Optional[str] = Header(None)):
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    return await _open_host(lead_id)
 
 
 @router.post("/ops-hub/spy/{job_id}/open")

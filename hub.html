@@ -109,6 +109,24 @@ async function api(path){
   if(!r.ok){ const b = await r.json().catch(()=>({})); throw new Error(b.detail || 'Request failed'); }
   return r.json();
 }
+async function adminPost(path){
+  const r = await fetch(API+path, {method:'POST', headers:{'X-Admin-Password': pw()}});
+  if(r.status===401){ gate('Please log in again.'); throw new Error('auth'); }
+  const b = await r.json().catch(()=>({})); if(!r.ok) throw new Error(b.detail || 'Request failed'); return b;
+}
+// Admin: host checklists list, opened from the More tab (2026-12-22)
+async function showHosts(){
+  const el = document.getElementById('pane-more');
+  el.innerHTML = '<div class="empty">Loading…</div>';
+  try{
+    const d = await api('/api/admin/hub/hosts');
+    const H = (d.hosts||[]).filter(x=>x.date>=d.today);
+    el.innerHTML = '<a href="javascript:void 0" onclick="document.getElementById(\'pane-more\').innerHTML=moreHtml()" style="display:inline-block;margin:4px 0 6px">‹ Back</a>'
+      + '<h2>🧑‍🏫 Host checklists <span class="c">'+H.length+'</span></h2>'
+      + (H.length ? H.map(x=>hostCard(x, d.today, 'admin')).join('') : '<div class="empty">No parties coming up.</div>')
+      + '<div class="sub" style="margin:10px 2px">To change a checklist\'s stations or items, open the booking → Host checklist.</div>';
+  }catch(e){ if(e.message!=='auth') el.innerHTML = '<div class="empty">Couldn\'t load: '+esc(e.message)+'</div>'; }
+}
 // Ops (Shilpa) PIN login (2026-12-21)
 const opin = () => { try{ return localStorage.getItem('ws_ops_pin') || ''; }catch(e){ return ''; } };
 function pinMode(on, keep){ document.getElementById('gTeam').style.display = on?'none':''; document.getElementById('gPin').style.display = on?'':'none'; if(!keep) document.getElementById('gErr').textContent=''; }
@@ -154,7 +172,28 @@ function drawOps(){
       + '<div class="sub">'+esc(j.size)+'</div><div class="sub" style="font-weight:700;color:'+(spyDone(j)?'var(--gr)':'var(--ink)')+'">'+j.done+' of '+j.total+' envelopes done</div>'+bar(j.done, j.total)
       + (j.state==='revoked' ? '<div class="sub" style="color:var(--rd)">Link turned off — ask Shruti or Sid</div>' : '') + '</div>').join('')
     : '<div class="empty">'+(q?'No spy party matches.':'No spy envelopes to prepare.')+'</div>';
+  // Host checklists (2026-12-22, per Shruti)
+  let H = (d.hosts||[]).filter(x=>hit(x.title, x.venue));
+  if(!OPS_ALL && !q) H = H.filter(x=>!past(x));
+  H.sort(OPS_ALL||q ? (a,b)=>asc(b,a) : asc);
+  h += '<h2>🧑‍🏫 Host checklists <span class="c">'+H.length+'</span></h2>' + (H.length ? H.map(x=>hostCard(x, T, 'ops')).join('') : '<div class="empty">'+(q?'No party matches.':'No parties coming up.')+'</div>');
   document.getElementById('pane-home').innerHTML = h;
+}
+function hostCard(x, T, mode){
+  const st = !x.made ? 'Not made yet — tap Open to make it' : (x.total && x.done>=x.total ? '✅ All ticked' : x.done+' of '+x.total+' ticked'+(x.opened?'':' · host hasn\'t opened it'));
+  return '<div class="cd"><div class="r1"><span class="nm">'+esc(x.title)+'</span><span class="dt">'+esc(dLabel(x.date, T))+(x.time?' · '+t12(x.time):'')+'</span></div>'
+    + (x.venue?'<div class="sub">'+esc(x.venue)+'</div>':'')
+    + '<div class="sub" style="font-weight:700">'+st+'</div>'+(x.made?bar(x.done, x.total):'')
+    + '<div class="act" style="display:flex;gap:8px;margin-top:8px"><a href="javascript:void 0" onclick="hostOpen('+x.lead_id+',\''+mode+'\',0)">Open</a>'
+    + '<a class="wa" href="javascript:void 0" onclick="hostOpen('+x.lead_id+',\''+mode+'\',1)">Send to host</a></div></div>';
+}
+async function hostOpen(id, mode, share){
+  try{
+    const r = mode==='ops' ? await opsApi('/api/ops-hub/host/'+id+'/open') : await adminPost('/api/admin/hub/hosts/'+id+'/open');
+    const url = location.origin + r.url;
+    if(share){ window.open('https://wa.me/?text='+encodeURIComponent('Host checklist for the party — please open this at the venue and tick each item as you check it:\n'+url), '_blank'); }
+    else location.href = r.url;
+  }catch(e){ if(e.message!=='auth') alertBox(e.message); }
 }
 async function openSpy(id, url, el){
   if(url){ location.href = url; return; }
@@ -240,11 +279,12 @@ function moreHtml(){
     + T('decor-approvals.html','🎈','Decor approvals','Mockup vs photo')
     + T('packaging.html','📦','Packing lists','')
     + T('spy-clues-admin.html','🕵️','Spy clues','Envelopes & matrices')
+    + '<a class="tile" href="javascript:void 0" onclick="showHosts()"><span class="e">🧑‍🏫</span>Host checklists<small>Send each party\'s to the host</small></a>'
     + T('sales-dashboard.html','📊','Sales dashboard','')
     + T('sales-performance.html','🏆','Sales performance','Commission & payouts')
     + T('venues.html','📍','Venues','')
     + T('index.html','🌐','Website','')
-    + '</div><h2>🔑 Ops PIN (Shilpa)</h2><div class="cd"><div class="sub" style="margin:0 0 8px">Shilpa opens this app and taps "Ops team? Log in with PIN". She sees only packing lists and spy clue envelopes.</div>'
+    + '</div><h2>🔑 Ops PIN (Shilpa)</h2><div class="cd"><div class="sub" style="margin:0 0 8px">Shilpa opens this app and taps "Ops team? Log in with PIN". She sees only packing lists, spy clue envelopes and host checklists.</div>'
     + '<div style="display:flex;gap:8px"><input id="opsPin" type="password" inputmode="numeric" maxlength="8" placeholder="New 4–8 digit PIN" style="flex:1;padding:10px 12px;border:1px solid var(--li2);border-radius:10px;font-size:16px"><button onclick="setOpsPin()" style="border:0;background:var(--pk);color:#fff;border-radius:10px;padding:0 16px;font-weight:700">Save</button></div></div>'
     + '<div style="text-align:center;margin-top:18px"><button onclick="logout()" style="border:1px solid var(--li2);background:#fff;border-radius:10px;padding:9px 16px;color:var(--gy)">Log out</button></div>';
 }
