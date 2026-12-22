@@ -143,7 +143,7 @@ function djDraw(){
     + '<div class="dj-h">2. Decorator, times &amp; venue</div>'
     + '<div class="dj-grid">'
       + row('Decorator', inp('djDecorator', DJ.decorator, 'Partner name', 'list="vendorNamesList" autocomplete="off"'), DJ.partner_row && DJ.partner_row.partner ? 'From Partners &amp; Expenses: '+esc(DJ.partner_row.partner) : '')
-      + row('Ready by', inp('djReady', d.ready_by, a.event_time ? 'Party start: '+a.event_time : 'e.g. 4:30 PM'), 'Shown in the title. Empty = party start time.')
+      + row('Ready by', inp('djReady', d.ready_by, a.event_time ? 'Party start: '+a.event_time : 'e.g. 4:30 PM'), 'Shown in the title. Empty = 1 hour before the party starts.')
       + row('Floor / hall', inp('djFloor', d.floor, 'e.g. 3rd floor, Party Hall'))
       + row('Colours', inp('djColours', d.colours, 'e.g. Pink, lilac, gold'))
     + '</div>'

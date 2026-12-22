@@ -128,6 +128,21 @@ def fmt_date(v: Any) -> str:
     return f"{d.strftime('%a')}, {_ordinal(d.day)} {d.strftime('%b')}"
 
 
+def ready_default(event_time: Any) -> str:
+    """Decor ready by = 1 hour before the party (2026-12-22, per Shruti), as HH:MM."""
+    t = _s(event_time, 40)
+    m = re.fullmatch(r"(\d{1,2})(?::(\d{2}))?(?::\d{2})?\s*([AaPp]\.?\s*[Mm]\.?)?", t)
+    if not m:
+        return t
+    h, mi, ap = int(m.group(1)), int(m.group(2) or 0), (m.group(3) or "").upper().replace(".", "").replace(" ", "")
+    if ap:
+        h = (0 if h == 12 else h) + (12 if ap == "PM" else 0)
+    if h > 23 or mi > 59:
+        return t
+    tot = max(0, h * 60 + mi - 60)
+    return f"{tot // 60:02d}:{tot % 60:02d}"
+
+
 def fmt_time(v: Any) -> str:
     """'16:30' / '4:30 PM' -> '4:30PM'; '15:00' -> '3PM'. Anything else as typed."""
     t = _s(v, 40)
@@ -592,7 +607,7 @@ def _inr(v) -> str:
 
 
 def title_of(auto: dict, data: dict) -> str:
-    ready = fmt_time(data.get("ready_by") or auto.get("event_time"))
+    ready = fmt_time(data.get("ready_by") or ready_default(auto.get("event_time")))
     bits = [fmt_date(auto.get("event_date")) if auto.get("event_date") else "", auto.get("area") or "",
             " ".join(x for x in [auto.get("package") or "Decor", ready] if x)]
     return " | ".join(b for b in bits if b)
@@ -649,7 +664,7 @@ def view_of(card: dict, photos: List[dict]) -> dict:
         "date": fmt_date(a.get("event_date")) if a.get("event_date") else "",
         "area": a.get("area") or "", "package": a.get("package") or "Decor",
         "age": age or "", "theme": a.get("theme") or "", "colours": dt.get("colours") or "",
-        "times": {"handover": fmt_time(a.get("handover")), "ready": fmt_time(dt.get("ready_by") or a.get("event_time")),
+        "times": {"handover": fmt_time(a.get("handover")), "ready": fmt_time(dt.get("ready_by") or ready_default(a.get("event_time"))),
                   "packup": fmt_time(a.get("packup")), "packup_strict": bool(a.get("packup_strict"))},
         "venue": a.get("venue") or "", "floor": dt.get("floor") or "", "venue_notes": dt.get("venue_notes") or "",
         "maps": a.get("maps") or "",
