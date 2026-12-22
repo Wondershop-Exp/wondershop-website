@@ -514,6 +514,7 @@ NON_CONVERT_REASONS = [
     "Seeking more discount", "Went ahead with a competitor", "Play area",
     "We did not pitch on time", "Venue monopoly",
     "Followed up and did not respond",   # 2026-12-22, per Shruti: a reason, not a status
+    "Not celebrating",   # 2026-12-22, per Shruti
     "Others",
 ]
 NON_CONVERT_REASON_OPTIONS = [_opt(x) for x in NON_CONVERT_REASONS]
