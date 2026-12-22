@@ -342,7 +342,7 @@ def minutes_before(role: str, details: str = "", is_spy: bool = False) -> int:
         return 30
     if r == "host" or r.startswith("host"):
         return 60
-    if re.search(r"tattoo|face|\\bart\\b|hair|braid|nail", f"{r} {d}"):
+    if re.search(r"tattoo|face|\bart\b|hair|braid|nail", f"{r} {d}"):
         return 30
     if info_spy_volunteer(r, is_spy):
         return 90
