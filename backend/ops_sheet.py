@@ -463,12 +463,20 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
                     "vtype": val("location_type") or "", "area": _area,
                     "child": ((val("child_names") or "").split(",")[0].strip().split(" ")[0].title()),
                     "age": (val("child_ages") or "").split(",")[0].strip()}
+        from routers.event_team import minutes_before as _mb
+        _spy = "spy" in (val("svc_activities") or "").lower()
+        def _ready_for(r):
+            """Per role (2026-12-22, per Shruti): decor 60, DJ 30, host 60, spy volunteers 90, stations 30."""
+            if not _ev:
+                return ""
+            _m = _ev[0] * 60 + _ev[1] - _mb(r.get("category") or "", r.get("details") or "", _spy)
+            return _t12((_m // 60) % 24, _m % 60)
         trs = []
         for i, r in enumerate(team):
             ph = phones.get(r["partner"].strip().lower())
             trs.append(f"<tr><td class='lbl'>{_e(r.get('category') or '—')}</td><td>{_e(r['partner'])}</td>"
                        f"<td>{_e(r.get('details') or '')}</td><td class='ph'>{_e(ph or '')}</td>"
-                       f"<td class='noprint msgc'><input class='rt' id='rt{i}' value='{_e(ready_default)}' placeholder='Ready by' aria-label='Ready by'>"
+                       f"<td class='noprint msgc'><input class='rt' id='rt{i}' value='{_e(_ready_for(r))}' placeholder='Ready by' aria-label='Ready by'>"
                        f"<button type='button' onclick='copyMsg({i})'>📋 Copy message</button></td></tr>")
         team_js = [{"job": r.get("category") or "", "name": r["partner"], "details": r.get("details") or ""} for r in team]
         out.append("<h2>Team — who is doing what</h2><table class='grid'><thead><tr><th>Job</th><th>Partner</th>"

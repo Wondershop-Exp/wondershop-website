@@ -28,6 +28,7 @@ Host rows also name the host(s) on the feedback form (routers/feedback.py).
 """
 import json
 import logging
+import re
 from datetime import date, datetime
 from typing import List, Optional
 
@@ -330,6 +331,28 @@ async def _team_people(lead_id: int) -> list:
     return out
 
 
+def minutes_before(role: str, details: str = "", is_spy: bool = False) -> int:
+    """How long before the party each person must be ready (2026-12-22, per
+    Shruti): decor 60 · DJ 30 · host 60 · spy volunteers 90 · tattoo / face
+    painting / art station / hair 30 · anyone else 30."""
+    r, d = (role or "").lower(), (details or "").lower()
+    if r.startswith("decor"):
+        return 60
+    if re.search(r"\bdj\b|music|sound", r):
+        return 30
+    if r == "host" or r.startswith("host"):
+        return 60
+    if re.search(r"tattoo|face|\\bart\\b|hair|braid|nail", f"{r} {d}"):
+        return 30
+    if info_spy_volunteer(r, is_spy):
+        return 90
+    return 30
+
+
+def info_spy_volunteer(r: str, is_spy: bool) -> bool:
+    return bool(is_spy and "volunteer" in r)
+
+
 async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, update: bool = False):
     """ONE calendar event per party (2026-11-29, per Shruti — "1 single invite
     to everyone"): every host / volunteer / decorator with an email plus the
@@ -373,17 +396,12 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         before the party; spy-party volunteers 1.5 hours before; other
         volunteers at the reporting time, else 1 hour before."""
         from datetime import timedelta as _td
-        r, d_ = (role or "").lower(), (details or "").lower()
-        ev, ho, rp = info.get("ev_dt"), info.get("ho_dt"), info.get("rep_dt")
-        if r.startswith("decor"):
-            return ho or (ev - _td(hours=2) if ev else st)
+        ev, ho = info.get("ev_dt"), info.get("ho_dt")
+        if (role or "").lower().startswith("decor"):
+            return ho or (ev - _td(hours=2) if ev else st)   # decorator arrives at venue handover
         if not ev:
-            return rp or st
-        if "volunteer" in r and info.get("is_spy") and not re.search(r"tattoo|face|hair", d_):
-            return rp or ev - _td(minutes=90)
-        if r == "host" or re.search(r"tattoo|face paint|hair", d_):
-            return ev - _td(hours=1)
-        return rp or ev - _td(hours=1)
+            return info.get("rep_dt") or st
+        return ev - _td(minutes=minutes_before(role, details, bool(info.get("is_spy"))))   # 2026-12-22 timings
 
     def ics_for(att_lines, desc, start=None):
         start = start or st
