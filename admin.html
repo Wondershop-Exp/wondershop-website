@@ -1076,11 +1076,7 @@ body.role-sales .admin-only{display:none!important}
       <h3>🎈 Decorator Job Card <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">admin only</span></h3>
       <div id="djBlock"></div>
     </div>
-    <!-- Host checklist (2026-12-05, per Shruti) — admin only; js/host-checklist-admin.js -->
-    <div class="log-section" id="hcSection" style="display:none">
-      <h3>✅ Host checklist <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">stations, who's on them, what must be there</span></h3>
-      <div id="hcBlock"></div>
-    </div>
+    <!-- Host checklist moved to host-checklists.html, linked from the ops sheet (2026-12-24, per Shruti) -->
     <div class="log-section" id="teamSection" style="display:none">
       <h3>Partners &amp; Expenses <span style="font-size:11px;font-weight:600;color:var(--gy);text-transform:none;letter-spacing:0">admin only</span></h3>
       <div id="teamBlock"></div>
@@ -7575,7 +7571,6 @@ async function decorRefRemove(btn){
 <script src="js/floor-map.js?v=20261121c"></script>
 <script src="js/lead-venues.js"></script>
 <script src="js/decor-job-admin.js?v=20261206a"></script>
-<script src="js/host-checklist-admin.js?v=20261205a"></script>
 <!-- Back to top (2026-11-23, per Shruti — long booking pages) -->
 <button type="button" id="toTop" title="Back to top" aria-label="Back to top" onclick="window.scrollTo({top:0,behavior:'smooth'})"
   style="position:fixed;right:18px;bottom:22px;z-index:900;width:46px;height:46px;border-radius:50%;border:none;background:#E65A96;color:#fff;font-size:22px;font-weight:700;box-shadow:0 6px 18px rgba(45,33,64,.25);cursor:pointer;display:none">↑</button>

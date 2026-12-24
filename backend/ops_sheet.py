@@ -431,6 +431,22 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
             out.append("<div style='border:2px solid #C53030;background:#FFF6F6;border-radius:10px;padding:10px 14px;margin:12px 0'>"
                        "<b style='color:#C53030'>⚠ Nobody assigned yet — add them in Partners &amp; Expenses:</b><ul style='margin:6px 0 0'>"
                        + "".join(f"<li>{_e(g)}</li>" for g in _gaps) + "</ul></div>")
+    # Host checklist link (2026-12-24, per Shruti — its own page of checkboxes, linked here)
+    if is_admin:
+        try:
+            _hc = await database.fetch_one("SELECT token, stations, ticks, opened_at FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+        except Exception:
+            _hc = None
+        _ed = f"{SITE}host-checklists.html?lead={lead_id}"
+        if _hc:
+            _hl = f"{SITE}host-checklist.html?t={_hc['token']}"
+            out.append(f"<div class='noprint' style='border:1px solid #E3DCEE;border-radius:10px;padding:10px 14px;margin:12px 0'>"
+                       f"<b>🧑‍🏫 Host checklist</b> — <a href='{_e(_hl)}' target='_blank'>open the host's checklist</a> · "
+                       f"<a href='{_e(_ed)}' target='_blank'>edit</a>{'' if _hc['opened_at'] else ' · host hasn’t opened it yet'}"
+                       f"<div style='font-size:12px;word-break:break-all;color:#6C4AB6;margin-top:4px'>{_e(_hl)}</div></div>")
+        else:
+            out.append(f"<div class='noprint' style='border:1px dashed #C53030;border-radius:10px;padding:10px 14px;margin:12px 0'>"
+                       f"<b>🧑‍🏫 Host checklist</b> — not made yet · <a href='{_e(_ed)}' target='_blank'>make it &amp; get the host's link</a></div>")
     out.append("<h2>Services &amp; add-ons</h2><table class='grid svc'><thead><tr><th>Item</th><th>Selection</th>"
                f"<th>{'Partner' if is_admin else ''}</th><th>Booking remarks</th></tr></thead><tbody>"
                + "".join(rows) + "</tbody></table>")
