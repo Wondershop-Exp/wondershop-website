@@ -4600,7 +4600,7 @@ function renderRows(kind){
 
 // ── Bookings list (2026-10-12, per Shruti) ─────────────────────────────
 function _bkLocality(v){ if(window.wsLocality) return wsLocality(v); const p = String(v||'').split(',').map(x=>x.trim()).filter(Boolean); return p.length ? p[p.length-1] : ''; }
-function _bkAgeGender(r){ const g=(r.child_genders||'').toString().trim(); return ((g?g[0].toUpperCase():'')+(r.child_ages||'').toString().trim()) || '—'; }
+function _bkAgeGender(r){ const g=(r.child_genders||'').toString().trim(); return (g.split(',').map(x=>x.trim()[0]||'').join('+').toUpperCase()+(r.child_ages||'').toString().trim()) || '—'; }
 function _bkMoney(n){ return n==null ? '—' : '₹'+Math.round(Number(n)).toLocaleString('en-IN'); }
 const _BK_MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 function _bkFill(id, vals){

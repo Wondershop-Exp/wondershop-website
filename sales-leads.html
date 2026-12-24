@@ -754,7 +754,7 @@ function fmtTs(ts){
 }
 function ageGender(r){
   const g = (r.child_gender||'').toString().trim();
-  const letter = g ? g[0].toUpperCase() : '';
+  const letter = g.split(',').map(x=>x.trim()[0]||'').join('+').toUpperCase();   // twins: "F+M" (2026-12-24)
   const age = (r.child_age||'').toString().trim();
   const combo = letter+age;
   return combo || '—';
@@ -1029,7 +1029,7 @@ function rowPassesFilters(r){
   }
   const ag = msSel('lf_ag');
   const gs = ag.filter(x=>x==='B'||x==='G'), ages = ag.filter(x=>x!=='B'&&x!=='G');
-  if(gs.length && !gs.includes(((r.child_gender||'').trim()[0]||'').toUpperCase())) return false;
+  if(gs.length){ const have = (r.child_gender||'').split(',').map(x=>({M:'B',F:'G',B:'B',G:'G'})[(x.trim()[0]||'').toUpperCase()]); if(!gs.some(x=>have.includes(x))) return false; }
   if(ages.length){
     const age = parseInt(r.child_age,10);
     if(isNaN(age) || !ages.some(x=>{ const [lo,hi]=x.split('-').map(Number); return age>=lo && age<=hi; })) return false;
@@ -2134,10 +2134,15 @@ function sectionClientDetails(){
   const f = (key,label,type,extra) => '<div class="fld"><label>'+label+'</label>'
     +'<input type="'+type+'" id="f_'+key+'" value="'+esc(d[key]==null?'':d[key])+'" '+(extra||'')
     +' onblur="saveField(\''+key+'\', this.value, this.type)"></div>';
+  // 2026-12-24, per Shruti — twins / friends celebrating together:
+  // girl, boy, girl & boy, 2 girls, 2 boys (kept as "Female, Male" etc., in the
+  // same order as the names). An older value stays visible until changed.
+  const G_OPTS = [['Female','Girl'],['Male','Boy'],['Female, Male','Girl & boy'],['Female, Female','2 girls'],['Male, Male','2 boys']];
+  const gCur = String(d.child_gender||'').trim();
   const genderSel = '<div class="fld"><label>Gender</label><select id="f_child_gender" onchange="saveField(\'child_gender\', this.value)">'
     + '<option value="">— select —</option>'
-    + '<option value="Male" '+(d.child_gender==='Male'?'selected':'')+'>Male</option>'
-    + '<option value="Female" '+(d.child_gender==='Female'?'selected':'')+'>Female</option>'
+    + (gCur && !G_OPTS.some(o=>o[0]===gCur) ? '<option value="'+esc(gCur)+'" selected>'+esc(gCur)+'</option>' : '')
+    + G_OPTS.map(o=>'<option value="'+o[0]+'"'+(o[0]===gCur?' selected':'')+'>'+o[1]+'</option>').join('')
     + '</select></div>';
   const tf = (key,label) => '<div class="fld"><label>'+label+'</label>'
     + timeSelectHtml('id="f_'+key+'" onchange="saveField(\''+key+'\', this.value)"', d[key]) + '</div>';
@@ -2192,7 +2197,7 @@ function sectionClientDetails(){
     +     '<input type="datetime-local" id="f_lead_generated_at" value="'+esc(d.lead_generated_input||'')+'" onchange="if(this.value){ DATA.lead_generated_input=this.value; saveField(\'lead_generated_at\', this.value); }">'
     +     '<div style="font-size:11.5px;color:var(--gy);margin-top:4px">Created in system: '+esc(d.created_at||'—')+'</div></div>'
     + '</div>'
-    + '<div class="grid2" style="margin-top:10px">' + f('child_name',"Child's Name",'text') + f('child_age','Celebrating Age','text') + '</div>'
+    + '<div class="grid2" style="margin-top:10px">' + f('child_name',"Child's Name (twins / friends: Aarav, Anaya)",'text','placeholder="e.g. Aarav, Anaya"') + f('child_age','Celebrating Age (e.g. 6, 7)','text','placeholder="e.g. 6 or 6, 7"') + '</div>'
     + '<div class="grid2" style="margin-top:10px">' + genderSel + f('kids_count','# Kids','number') + '</div>'
     + '<div class="grid2" style="margin-top:10px">' + f('event_date','Event Date','date') + themeField() + '</div>'
     + '<div class="grid2" style="margin-top:10px">' + tf('event_start_time','Event Start Time') + tf('event_end_time','Event End Time') + '</div>'
