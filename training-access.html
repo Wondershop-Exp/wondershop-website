@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Training Access — Wondershop</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logo-square.png">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Training access (2026-12-24, per Shruti) — admin login only.
+  Make a 6-digit code per volunteer / host, choose their role and which guides
+  it opens, share it on WhatsApp, switch it off at any time. Also imports the
+  guide content (JSON files kept OUT of the website code — see
+  "Training content (private)/README.txt").
+  Backend: backend/routers/training_portal.py
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--pk:#E65A96;--pu:#8A67BE;--pu-d:#6C4AB6;--li2:#EDE6FA;--li3:#F7F3FF;--bk:#2D2140;--gy:#6B6280;--gr:#1FA855;--rd:#B4232C;--fd:'Lora',serif;--fb:'DM Sans',sans-serif}
+body{font-family:var(--fb);color:var(--bk);background:#FBF9FF;line-height:1.5}
+button,input,select,textarea{font:inherit}
+[hidden]{display:none!important}
+.top{background:#fff;border-bottom:1px solid var(--li2);padding:12px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.top h1{font-family:var(--fd);font-size:21px}
+.top .links{margin-left:auto;display:flex;gap:12px;font-size:13px}
+.top a{color:var(--pu-d)}
+.wrap{max-width:1100px;margin:0 auto;padding:16px}
+.card{background:#fff;border:1px solid var(--li2);border-radius:16px;padding:16px;margin-bottom:16px}
+.card h2{font-family:var(--fd);font-size:18px;margin-bottom:4px}
+.mut{color:var(--gy);font-size:13px}
+.btn{border:0;border-radius:9px;padding:8px 13px;font-weight:700;font-size:13.5px;background:var(--pu-d);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;gap:5px;align-items:center}
+.btn.gh{background:var(--li3);color:var(--pu-d)}
+.btn.wa{background:#E7F8EE;color:#127A3D}
+.btn.rd{background:#FDECEC;color:var(--rd)}
+.btn.sm{padding:5px 9px;font-size:12.5px}
+.btn:disabled{opacity:.5}
+.form{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:12px;align-items:end}
+label.f{display:block;font-size:12.5px;font-weight:700;color:var(--gy)}
+label.f input,label.f select{display:block;width:100%;margin-top:4px;border:1.5px solid var(--li2);border-radius:9px;padding:8px 10px;font-size:14px;color:var(--bk);background:#fff}
+.mods{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.mods label{display:flex;gap:5px;align-items:center;font-size:13px;background:var(--li3);padding:5px 9px;border-radius:99px;cursor:pointer;color:var(--bk);font-weight:500}
+table{width:100%;border-collapse:collapse;font-size:13.5px;margin-top:10px}
+th{text-align:left;font-size:12px;color:var(--gy);font-weight:700;padding:6px;border-bottom:1px solid var(--li2)}
+td{padding:8px 6px;border-bottom:1px solid #F3EFFA;vertical-align:top}
+tr.off td{color:#A99FBA}
+.code{font:700 16px ui-monospace,monospace;letter-spacing:.12em}
+.st{font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:99px}
+.st.active{background:#E7F8EE;color:#127A3D}.st.revoked{background:#FDECEC;color:var(--rd)}.st.expired{background:#F1EEF6;color:var(--gy)}
+.acts{display:flex;gap:5px;flex-wrap:wrap}
+.tw{overflow-x:auto}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--bk);color:#fff;padding:8px 14px;border-radius:99px;font-size:13px;opacity:0;transition:.2s;pointer-events:none}
+.toast.show{opacity:.94}
+#gate{max-width:420px;margin:80px auto;text-align:center;padding:0 16px}
+.role-help{font-size:12.5px;color:var(--gy);margin-top:10px;background:var(--li3);border-radius:10px;padding:8px 10px}
+dialog{border:0;border-radius:16px;padding:18px;max-width:460px;width:92vw;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(45,33,64,.4)}
+</style>
+</head>
+<body>
+<div id="gate" hidden>
+  <h1 style="font-family:var(--fd)">Admin only</h1>
+  <p class="mut" style="margin-top:8px">Log in on the <a href="admin.html">Admin page</a> with the admin password first, then come back here.</p>
+</div>
+<div id="app" hidden>
+  <div class="top"><h1>🎓 Training access</h1>
+    <div class="links"><a href="training.html" target="_blank">Training home</a><a href="admin.html">Admin</a></div></div>
+  <div class="wrap">
+
+    <div class="card">
+      <h2>Give someone a code</h2>
+      <p class="mut">Each person gets their own 6-digit code, so you can switch one person off without affecting anyone else.</p>
+      <div class="form">
+        <label class="f">Name<input id="nName" placeholder="e.g. Riya (volunteer)"></label>
+        <label class="f">WhatsApp number<input id="nPhone" inputmode="tel" placeholder="98200 00000"></label>
+        <label class="f">Role<select id="nRole"></select></label>
+        <label class="f">Expires on (optional)<input id="nExp" type="date"></label>
+        <label class="f">Note (optional)<input id="nNote" placeholder="e.g. HP party 28 Dec, Juhu"></label>
+      </div>
+      <div style="margin-top:10px"><label class="f">Opens these guides</label><div class="mods" id="nMods"></div></div>
+      <div class="role-help"><b>Staff</b>: every section of every guide. <b>Host</b>: host sections (script, quizzes, scoring) + everything volunteers see. <b>Contract volunteer</b>: only the volunteer sections (story, names, spells, station job, safety).</div>
+      <div style="margin-top:12px"><button class="btn" id="nGo">Create code</button></div>
+    </div>
+
+    <div class="card">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><h2 style="margin:0">Codes</h2>
+        <input id="q" placeholder="Search name / phone / note…" style="margin-left:auto;border:1.5px solid var(--li2);border-radius:9px;padding:7px 10px;min-width:220px"></div>
+      <div class="tw"><table><thead><tr><th>Person</th><th>Code</th><th>Role</th><th>Guides</th><th>Expires</th><th>Status</th><th>Last used</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="8" class="mut">Loading…</td></tr></tbody></table></div>
+    </div>
+
+    <div class="card">
+      <h2>Guides (content)</h2>
+      <p class="mut">Guide content is kept in the database, not in the website code, so only people with a code can read it. To add or update a guide, import its .json file (kept in the <b>Training content (private)</b> folder on the Mac).</p>
+      <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"><label class="btn"><input type="file" id="imp" accept=".json,application/json" hidden>⬆ Import guide (.json)</label></div>
+      <div class="tw"><table><thead><tr><th>Guide</th><th>Sections</th><th>Staff / Host / Volunteer see</th><th>Updated</th><th></th></tr></thead><tbody id="mrows"></tbody></table></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="edit"><h2 style="font-family:var(--fd);font-size:18px" id="eTitle">Edit</h2>
+  <div class="form" style="grid-template-columns:1fr 1fr">
+    <label class="f">Name<input id="eName"></label>
+    <label class="f">WhatsApp<input id="ePhone"></label>
+    <label class="f">Role<select id="eRole"></select></label>
+    <label class="f">Expires on<input id="eExp" type="date"></label>
+  </div>
+  <label class="f" style="margin-top:10px">Note<input id="eNote" style="display:block;width:100%;margin-top:4px;border:1.5px solid var(--li2);border-radius:9px;padding:8px 10px"></label>
+  <div style="margin-top:10px"><label class="f">Opens these guides</label><div class="mods" id="eMods"></div></div>
+  <div style="margin-top:14px;display:flex;gap:8px;justify-content:flex-end"><button class="btn gh" id="eCancel">Cancel</button><button class="btn" id="eSave">Save</button></div>
+</dialog>
+<div class="toast" id="toast"></div>
+
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const SITE = 'https://www.wondershopexperiences.com';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+function pw(){ try{ return localStorage.getItem('ws_admin_pw') || ''; }catch(e){ return ''; } }
+function who(){ try{ return localStorage.getItem('ws_admin_name') || ''; }catch(e){ return ''; } }
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), 2200); }
+async function api(path, opts){
+  opts = opts || {};
+  opts.headers = Object.assign({'Content-Type':'application/json', 'X-Admin-Password': pw()}, opts.headers || {});
+  const r = await fetch(API + path, opts);
+  const j = await r.json().catch(()=>({}));
+  if(r.status === 401 || r.status === 403){ $('app').hidden = true; $('gate').hidden = false; throw new Error('unauthorized'); }
+  if(!r.ok) throw new Error(j.detail || ('Request failed (' + r.status + ')'));
+  return j;
+}
+let CODES = [], ROLES = [], MODS = [], EDIT = null;
+
+function modBoxes(el, sel){
+  el.innerHTML = MODS.length ? MODS.map(m => '<label><input type="checkbox" value="' + esc(m.key) + '"' + (sel.includes(m.key) || sel.includes('*') ? ' checked' : '') + '> ' + esc(m.title) + '</label>').join('')
+    : '<span class="mut">Import a guide first (bottom of this page).</span>';
+}
+const picked = el => Array.from(el.querySelectorAll('input:checked')).map(x => x.value);
+const modTitle = k => k === '*' ? 'All guides' : ((MODS.find(m => m.key === k) || {}).title || k);
+
+async function loadAll(){
+  const [c, m] = await Promise.all([api('/api/admin/training/codes'), api('/api/admin/training/modules')]);
+  CODES = c.codes; ROLES = c.roles; MODS = m.modules;
+  const opts = ROLES.map(r => '<option value="' + r.key + '">' + esc(r.label) + '</option>').join('');
+  $('nRole').innerHTML = opts.replace('value="volunteer"', 'value="volunteer" selected'); $('eRole').innerHTML = opts;
+  modBoxes($('nMods'), MODS.length === 1 ? [MODS[0].key] : []);
+  drawCodes(); drawMods();
+}
+function msg(c){
+  const g = c.modules.length === 1 && c.modules[0] !== '*' ? 'training-module.html?m=' + encodeURIComponent(c.modules[0]) : 'training.html';
+  return 'Hi ' + c.person_name.split(' ')[0] + '! 🎓 Here is your Wondershop training guide' + (c.modules.length === 1 ? ' (' + modTitle(c.modules[0]) + ')' : '') + '.\n\n'
+    + 'Open: ' + SITE + '/' + g + '\nYour code: *' + c.code + '*\n\n'
+    + 'Please go through it before the event, and tap 🔊 to practise saying the names and spells. This code is only for you, please don\'t share it.'
+    + (c.expires_on ? '\nIt works until ' + c.expires_on + '.' : '') + '\n\nTeam Wondershop';
+}
+function drawCodes(){
+  const q = $('q').value.trim().toLowerCase();
+  const rows = CODES.filter(c => !q || [c.person_name, c.phone, c.note, c.code].join(' ').toLowerCase().includes(q));
+  $('rows').innerHTML = rows.length ? rows.map(c => {
+    const digits = String(c.phone || '').replace(/\D/g, '');
+    const wa = 'https://wa.me/' + (digits ? (digits.length === 10 ? '91' + digits : digits) : '') + '?text=' + encodeURIComponent(msg(c));
+    return '<tr class="' + (c.state === 'active' ? '' : 'off') + '"><td><b>' + esc(c.person_name) + '</b>' + (c.phone ? '<div class="mut">' + esc(c.phone) + '</div>' : '') + (c.note ? '<div class="mut">' + esc(c.note) + '</div>' : '') + '</td>'
+      + '<td class="code">' + esc(c.code) + '</td><td>' + esc(c.role_label) + '</td>'
+      + '<td>' + (c.modules.length ? c.modules.map(k => esc(modTitle(k))).join('<br>') : '<span class="mut">None</span>') + '</td>'
+      + '<td>' + (c.expires_on ? esc(c.expires_on) : '<span class="mut">Never</span>') + '</td>'
+      + '<td><span class="st ' + c.state + '">' + (c.state === 'active' ? 'Active' : c.state === 'revoked' ? 'Switched off' : 'Expired') + '</span></td>'
+      + '<td>' + (c.last_used_at ? esc(c.last_used_at) + '<div class="mut">' + c.uses + ' times</div>' : '<span class="mut">Not yet</span>') + '</td>'
+      + '<td><div class="acts">'
+      + (c.state === 'active' ? '<a class="btn wa sm" href="' + esc(wa) + '" target="_blank" rel="noopener">WhatsApp</a><button class="btn gh sm" data-copy="' + c.id + '">Copy</button>' : '')
+      + '<button class="btn gh sm" data-edit="' + c.id + '">Edit</button>'
+      + (c.state === 'revoked' ? '<button class="btn gh sm" data-restore="' + c.id + '">Switch on</button>' : '<button class="btn rd sm" data-revoke="' + c.id + '">Switch off</button>')
+      + '<button class="btn gh sm" data-renew="' + c.id + '" title="Give a fresh code; the old one stops working">New code</button>'
+      + '<button class="btn gh sm" data-del="' + c.id + '" title="Delete">🗑</button>'
+      + '</div></td></tr>';
+  }).join('') : '<tr><td colspan="8" class="mut">' + (q ? 'No match.' : 'No codes yet.') + '</td></tr>';
+}
+function drawMods(){
+  $('mrows').innerHTML = MODS.length ? MODS.map(m => '<tr><td><b>' + esc(m.title) + '</b><div class="mut">' + esc(m.key) + '</div></td><td>' + m.sections + '</td>'
+    + '<td>' + m.by_role.staff + ' / ' + m.by_role.host + ' / ' + m.by_role.volunteer + '</td>'
+    + '<td>' + esc(m.updated_at || '') + (m.updated_by ? '<div class="mut">' + esc(m.updated_by) + '</div>' : '') + '</td>'
+    + '<td><div class="acts"><a class="btn gh sm" href="training-module.html?m=' + encodeURIComponent(m.key) + '" target="_blank">Preview ↗</a>'
+    + '<button class="btn gh sm" data-dl="' + esc(m.key) + '">Download .json</button><button class="btn gh sm" data-mdel="' + esc(m.key) + '">🗑</button></div></td></tr>').join('')
+    : '<tr><td colspan="5" class="mut">No guides yet. Import harry-potter.json from the "Training content (private)" folder.</td></tr>';
+}
+
+$('q').oninput = drawCodes;
+$('nGo').onclick = async () => {
+  const body = {person_name: $('nName').value, phone: $('nPhone').value, role: $('nRole').value, modules: picked($('nMods')),
+                expires_on: $('nExp').value, note: $('nNote').value, changed_by: who()};
+  if(!body.person_name.trim()){ toast('Please enter a name'); return; }
+  if(!body.modules.length && body.role !== 'staff' && !confirm('No guide ticked, so the code won\'t open anything yet. Create it anyway?')) return;
+  $('nGo').disabled = true;
+  try{
+    const r = await api('/api/admin/training/codes', {method:'POST', body: JSON.stringify(body)});
+    CODES.unshift(r.code); drawCodes();
+    ['nName','nPhone','nExp','nNote'].forEach(id => $(id).value = '');
+    toast('Code ' + r.code.code + ' created for ' + r.code.person_name);
+  }catch(e){ if(e.message !== 'unauthorized') alert(e.message); }
+  $('nGo').disabled = false;
+};
+$('rows').onclick = async e => {
+  const b = e.target.closest('button'); if(!b) return;
+  const id = +(b.dataset.copy || b.dataset.edit || b.dataset.revoke || b.dataset.restore || b.dataset.renew || b.dataset.del);
+  const c = CODES.find(x => x.id === id); if(!c) return;
+  const swap = r => { CODES = CODES.map(x => x.id === id ? r.code : x); drawCodes(); };
+  try{
+    if(b.dataset.copy){ await navigator.clipboard.writeText(msg(c)); toast('Message copied'); }
+    else if(b.dataset.edit) openEdit(c);
+    else if(b.dataset.revoke){ if(!confirm('Switch off ' + c.person_name + '\'s code? It stops working straight away.')) return; swap(await api('/api/admin/training/codes/' + id + '/revoke', {method:'POST', body: '{}'})); toast('Switched off'); }
+    else if(b.dataset.restore){ swap(await api('/api/admin/training/codes/' + id + '/revoke', {method:'POST', body: JSON.stringify({restore: true})})); toast('Switched on'); }
+    else if(b.dataset.renew){ if(!confirm('Give ' + c.person_name + ' a new code? The old code stops working.')) return; swap(await api('/api/admin/training/codes/' + id + '/new-code', {method:'POST'})); toast('New code made'); }
+    else if(b.dataset.del){ if(!confirm('Delete ' + c.person_name + '\'s code completely?')) return; await api('/api/admin/training/codes/' + id, {method:'DELETE'}); CODES = CODES.filter(x => x.id !== id); drawCodes(); }
+  }catch(err){ if(err.message !== 'unauthorized') alert(err.message); }
+};
+function openEdit(c){
+  EDIT = c; $('eTitle').textContent = 'Edit ' + c.person_name;
+  $('eName').value = c.person_name; $('ePhone').value = c.phone || ''; $('eRole').value = c.role; $('eExp').value = c.expires_on || ''; $('eNote').value = c.note || '';
+  modBoxes($('eMods'), c.modules); $('edit').showModal();
+}
+$('eCancel').onclick = () => $('edit').close();
+$('eSave').onclick = async () => {
+  try{
+    const r = await api('/api/admin/training/codes/' + EDIT.id, {method:'POST', body: JSON.stringify({person_name: $('eName').value, phone: $('ePhone').value, role: $('eRole').value,
+      expires_on: $('eExp').value, note: $('eNote').value, modules: picked($('eMods')), changed_by: who()})});
+    CODES = CODES.map(x => x.id === EDIT.id ? r.code : x); drawCodes(); $('edit').close(); toast('Saved');
+  }catch(e){ if(e.message !== 'unauthorized') alert(e.message); }
+};
+$('imp').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if(!f) return;
+  let content;
+  try{ content = JSON.parse(await f.text()); }catch(err){ alert('That file isn\'t valid JSON.'); return; }
+  if(MODS.some(m => m.key === content.key) && !confirm('Replace the current "' + (content.title || content.key) + '" guide with this file?')) return;
+  try{ const r = await api('/api/admin/training/modules', {method:'POST', body: JSON.stringify({content, changed_by: who()})}); toast('Imported ' + r.sections + ' sections'); await loadAll(); }
+  catch(err){ if(err.message !== 'unauthorized') alert(err.message); }
+};
+$('mrows').onclick = async e => {
+  const b = e.target.closest('button'); if(!b) return;
+  try{
+    if(b.dataset.dl){
+      const j = await api('/api/admin/training/modules/' + encodeURIComponent(b.dataset.dl));
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(j, null, 1)], {type:'application/json'})); a.download = b.dataset.dl + '.json'; a.click();
+    } else if(b.dataset.mdel){
+      if(!confirm('Delete this guide from the server? Codes keep working for other guides. (Keep the .json file to import it again.)')) return;
+      await api('/api/admin/training/modules/' + encodeURIComponent(b.dataset.mdel), {method:'DELETE'}); await loadAll();
+    }
+  }catch(err){ if(err.message !== 'unauthorized') alert(err.message); }
+};
+(function(){ if(!pw()){ $('gate').hidden = false; return; } $('app').hidden = false; loadAll().catch(e => { if(e.message !== 'unauthorized') alert(e.message); }); })();
+</script>
+</body>
+</html>

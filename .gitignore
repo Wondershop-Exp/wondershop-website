@@ -114,3 +114,7 @@ blogs/*.docx
 # Finance / MIS data and finance dashboard — confidential P&L, salaries,
 # customer data. Public repo, so never commit. (2026-10-14, per Shruti)
 /Finance/
+
+# Training guide content (2026-12-24): kept out of git — every repo file is public on the website.
+# Imported into the database from training-access.html instead.
+Training content (private)/

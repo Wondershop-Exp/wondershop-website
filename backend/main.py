@@ -129,6 +129,8 @@ from routers import decor_jobs
 app.include_router(decor_jobs.router, prefix="/api", tags=["Decorator Job Card"])   # 2026-11-16 decorator job card
 from routers import spy_clues
 app.include_router(spy_clues.router, prefix="/api", tags=["Spy Clue Prep"])   # 2026-11-19 spy clue matrices + Shilpa's envelope link (admin only)
+from routers import training_portal
+app.include_router(training_portal.router, prefix="/api", tags=["Training portal"])   # 2026-12-24 code-protected team training
 from routers import training_tts
 app.include_router(training_tts.router, prefix="/api", tags=["Training"])   # 2026-11-12 AI voice for training guides
 

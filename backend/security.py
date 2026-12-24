@@ -69,6 +69,10 @@ PUBLIC_LIMITS = [
     ("POST", "/api/venue-info/", True, 300, 3600),
     # Training guides' AI voice (2026-11-12): public, so keep it tight.
     ("POST", "/api/training/tts", False, 40, 3600),
+    # Team training portal (2026-12-24): code login + guide fetch. Wrong codes
+    # are also counted per IP inside routers/training_portal.py.
+    ("POST", "/api/training/login", False, 30, 900),
+    ("GET", "/api/training/module/", True, 300, 3600),
     # Decorator job card link (2026-11-16): completion photos from the decorator's phone.
     ("POST", "/api/decor-job/", True, 120, 3600),
     # Spy clue prep link (2026-11-19): Shilpa ticks each envelope as she fills it.

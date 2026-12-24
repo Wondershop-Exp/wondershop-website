@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Team Training — Wondershop</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logo-square.png">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Team training — code-protected guide page (2026-12-24, per Shruti).
+    training-module.html?m=harry-potter
+  The page holds NO guide content: it asks for the person's 6-digit code and
+  loads the guide from the server (backend/routers/training_portal.py), which
+  sends only the sections that person's role may see. Codes are made and
+  switched off on training-access.html (admin). An admin login on this
+  browser previews everything.
+  Voice: 🔊 uses the AI voice (backend/routers/training_tts.py) with the
+  "say" spelling of each name, tuned for the right pronunciation; falls back
+  to the phone's own voice.
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--pk:#E65A96;--pu:#8A67BE;--pu-d:#6C4AB6;--li2:#EDE6FA;--li3:#F7F3FF;--bk:#2D2140;--gy:#6B6280;--gr:#1FA855;--gold:#C9A227;--fd:'Lora',serif;--fb:'DM Sans',sans-serif}
+html{scroll-padding-top:110px;-webkit-text-size-adjust:100%}
+body{font-family:var(--fb);color:var(--bk);background:#FBF9FF;line-height:1.55;min-height:100vh;padding-bottom:80px}
+a{color:var(--pu-d)}
+button{font:inherit;cursor:pointer}
+[hidden]{display:none!important}
+.wrap{max-width:780px;margin:0 auto;padding:0 16px}
+/* gate */
+#gate{max-width:380px;margin:0 auto;padding:60px 16px;text-align:center}
+#gate img{height:34px;margin-bottom:18px}
+#gate h1{font-family:var(--fd);font-size:24px;margin-bottom:6px}
+#gate p{color:var(--gy);font-size:14.5px}
+.code{display:flex;gap:8px;justify-content:center;margin:22px 0 10px}
+.code input{width:46px;height:56px;text-align:center;font:700 24px var(--fb);border:2px solid var(--li2);border-radius:12px;background:#fff;color:var(--bk)}
+.code input:focus{outline:none;border-color:var(--pu)}
+.err{color:#B4232C;font-size:14px;min-height:20px;margin-top:6px}
+.btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:14.5px;background:var(--pu-d);color:#fff}
+.btn.gh{background:var(--li3);color:var(--pu-d)}
+.btn.sm{padding:6px 10px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.55}
+/* header */
+.hero{background:linear-gradient(135deg,#2D2140 0%,#5B3F8F 100%);color:#fff;padding:22px 16px 26px}
+.hero .wrap{padding:0}
+.hero .tag{display:inline-block;font-size:12px;font-weight:700;background:rgba(255,255,255,.14);padding:3px 10px;border-radius:99px;letter-spacing:.03em}
+.hero h1{font-family:var(--fd);font-size:28px;line-height:1.2;margin:10px 0 4px}
+.hero p{opacity:.85;font-size:15px}
+.who{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px;font-size:13px}
+.who b{background:var(--gold);color:#2D2140;padding:2px 9px;border-radius:99px}
+.who a{color:#F7D9E8;cursor:pointer}
+.nav{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--li2);overflow-x:auto;white-space:nowrap;padding:10px 16px;scrollbar-width:none}
+.nav::-webkit-scrollbar{display:none}
+.nav a{display:inline-block;font-size:13px;font-weight:700;text-decoration:none;color:var(--pu-d);background:var(--li3);padding:6px 12px;border-radius:99px;margin-right:6px}
+.nav a.host{background:#FFF3D6;color:#8A5A00}
+.voicebar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:14px 0 4px;font-size:13px;color:var(--gy)}
+.voicebar select{font:inherit;font-size:13px;padding:5px 8px;border-radius:8px;border:1px solid var(--li2);background:#fff}
+/* sections */
+.sec{background:#fff;border:1px solid var(--li2);border-radius:18px;padding:18px 16px;margin-top:16px}
+.sec.hostsec{border-color:#F2D58A}
+.sec h2{font-family:var(--fd);font-size:21px;line-height:1.25;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-family:var(--fb);font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:#FFF3D6;color:#8A5A00;letter-spacing:.03em}
+.intro{color:var(--gy);font-size:14.5px;margin-top:6px}
+.sechead{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.para{margin-top:10px;font-size:15.5px}
+.para.speaking,.term.speaking,.step.speaking{background:#FFF1F7;border-radius:10px}
+/* terms */
+.terms{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-top:12px}
+.term{border:1px solid var(--li2);border-radius:14px;padding:12px;transition:background .2s}
+.term .nm{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.term h3{font-size:16.5px;line-height:1.25}
+.say{flex:none;width:38px;height:38px;border-radius:50%;border:0;background:var(--pu-d);color:#fff;font-size:17px;display:grid;place-items:center}
+.say.busy{background:var(--pk);animation:pulse 1s infinite}
+@keyframes pulse{50%{opacity:.6}}
+.pron{display:inline-block;margin-top:4px;font-size:13px;font-weight:700;color:var(--pk);background:#FFF1F7;padding:2px 8px;border-radius:8px;letter-spacing:.02em}
+.term p{font-size:14px;margin-top:6px}
+.term .x{font-size:13px;color:var(--gy);margin-top:4px}
+.term .use{font-size:13.5px;margin-top:6px;background:var(--li3);border-radius:8px;padding:6px 8px}
+.term .tip{font-size:13px;margin-top:6px;border-left:3px solid var(--pk);padding-left:8px;color:#5B2140}
+.chips{display:flex;gap:5px;flex-wrap:wrap;margin-top:6px}
+.chips span{font-size:12px;background:var(--li3);color:var(--pu-d);padding:2px 8px;border-radius:99px}
+/* lists */
+ol.l,ul.l{margin:10px 0 0 22px;font-size:15px}
+ol.l li,ul.l li{margin:6px 0}
+.ck label{display:flex;gap:10px;padding:8px 0;border-top:1px dashed var(--li2);font-size:15px;cursor:pointer}
+.ck label:first-child{border-top:0}
+.ck input{width:20px;height:20px;accent-color:var(--pu-d);flex:none;margin-top:2px}
+.ck label:has(input:checked){color:var(--gy);text-decoration:line-through}
+/* script */
+.step{border-left:4px solid var(--pu);padding:10px 12px;margin-top:12px;background:#FCFAFF;border-radius:0 12px 12px 0}
+.step h3{font-size:15.5px;display:flex;justify-content:space-between;gap:8px;align-items:center}
+.reads{margin-top:6px;font-size:15.5px;font-style:italic}
+.reads b{font-style:normal;font-size:11.5px;letter-spacing:.05em;color:var(--pu-d);display:block}
+.after{margin-top:6px;font-weight:700;font-size:15px}
+.note{margin-top:6px;font-size:13.5px;background:#FFF8E6;border-radius:8px;padding:6px 9px;color:#6B4A00}
+/* quiz */
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.tabs button{border:1.5px solid var(--li2);background:#fff;border-radius:99px;padding:6px 12px;font-size:13.5px;font-weight:700;color:var(--bk)}
+.tabs button.on{background:var(--pu-d);border-color:var(--pu-d);color:#fff}
+.qq{border-top:1px dashed var(--li2);padding:10px 0;display:flex;gap:10px;align-items:flex-start}
+.qq .n{flex:none;width:26px;height:26px;border-radius:50%;background:var(--li3);color:var(--pu-d);font-weight:700;font-size:13px;display:grid;place-items:center}
+.qq .b{flex:1;font-size:15px}
+.ans{margin-top:6px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ans .a{font-weight:700;color:var(--gr)}
+.tipbox{margin-top:10px;background:var(--li3);border-radius:12px;padding:10px 12px;font-size:13.5px}
+.tipbox summary{font-weight:700;cursor:pointer;color:var(--pu-d)}
+.tipbox ul{margin:6px 0 0 18px}
+/* guess in 10 */
+.g10{margin-top:12px;border:2px solid var(--li2);border-radius:16px;padding:14px;background:#FCFAFF}
+.g10 .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.g10 .pts{font:700 28px var(--fd);color:var(--pk)}
+.g10 .pts small{font:500 12px var(--fb);color:var(--gy);display:block}
+.cl{margin-top:8px;display:flex;gap:8px;font-size:15.5px;padding:6px 8px;border-radius:8px}
+.cl.cur{background:#fff;border:1px solid var(--li2);font-weight:700}
+.cl i{font-style:normal;color:var(--gy);font-weight:700;min-width:22px}
+.reveal{margin-top:12px;font:700 20px var(--fd);color:var(--gr)}
+.g10 .ctrl{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+/* videos */
+.vid{margin-top:12px}
+.vid .ph{border:2px dashed var(--li2);border-radius:12px;padding:20px;text-align:center;color:var(--gy);font-size:14px}
+.vid iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:var(--bk);color:#fff;padding:9px 15px;border-radius:10px;font-size:14px;transition:.25s;z-index:50;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.load{text-align:center;color:var(--gy);padding:60px 16px}
+@media(max-width:520px){.hero h1{font-size:24px}.terms{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div id="gate" hidden>
+  <img src="logo-horizontal.png" alt="Wondershop">
+  <h1>Team training</h1>
+  <p>Enter the 6-digit code the Wondershop team sent you.</p>
+  <div class="code" id="codeBox"></div>
+  <div class="err" id="gateErr"></div>
+  <button class="btn" id="gateBtn" style="margin-top:10px">Open my guide</button>
+  <p style="margin-top:24px;font-size:13px">Don't have a code? Ask the person who booked you for the event.</p>
+</div>
+
+<div id="app" hidden>
+  <header class="hero"><div class="wrap">
+    <span class="tag" id="tag">Team training</span>
+    <h1 id="title"></h1>
+    <p id="subtitle"></p>
+    <div class="who" id="who"></div>
+  </div></header>
+  <nav class="nav" id="nav"></nav>
+  <main class="wrap">
+    <div class="voicebar">🔊 Voice:
+      <select id="voiceSel"><option value="female">Female</option><option value="male">Male</option></select>
+      <select id="speedSel"><option value="0.8">Slow</option><option value="0.9" selected>Normal</option><option value="1.05">Fast</option></select>
+      <span>Tap 🔊 to hear any name or spell.</span>
+    </div>
+    <div id="sections"></div>
+    <p style="text-align:center;color:var(--gy);font-size:12.5px;margin-top:24px" id="foot"></p>
+  </main>
+</div>
+<div class="load" id="loading">Loading…</div>
+<div class="toast" id="toast"></div>
+
+<script src="js/training-voice.js"></script>
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const KEY = new URLSearchParams(location.search).get('m') || 'harry-potter';
+const store = {
+  get(k){ try{ return localStorage.getItem(k) || ''; }catch(e){ return ''; } },
+  set(k,v){ try{ v ? localStorage.setItem(k,v) : localStorage.removeItem(k); }catch(e){} }
+};
+function toast(t){ const el = $('toast'); el.textContent = t; el.classList.add('show'); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('show'), 3200); }
+
+/* ── gate ── */
+function showGate(msg){
+  $('loading').hidden = true; $('app').hidden = true; $('gate').hidden = false;
+  $('gateErr').textContent = msg || '';
+  const box = $('codeBox');
+  box.innerHTML = Array.from({length:6}, (_,i)=>'<input inputmode="numeric" maxlength="1" aria-label="Digit '+(i+1)+'" data-i="'+i+'">').join('');
+  const ins = Array.from(box.querySelectorAll('input'));
+  ins.forEach((inp, i) => {
+    inp.addEventListener('input', () => {
+      const d = inp.value.replace(/\D/g,'');
+      if(d.length > 1){ d.split('').slice(0, 6 - i).forEach((c, k) => { ins[i+k].value = c; }); (ins[Math.min(5, i + d.length)] || inp).focus(); }
+      else { inp.value = d; if(d && i < 5) ins[i+1].focus(); }
+      if(ins.every(x => x.value)) login();
+    });
+    inp.addEventListener('keydown', e => { if(e.key === 'Backspace' && !inp.value && i) ins[i-1].focus(); if(e.key === 'Enter') login(); });
+  });
+  ins[0].focus();
+}
+$('gateBtn').onclick = () => login();
+async function login(){
+  const code = Array.from($('codeBox').querySelectorAll('input')).map(x=>x.value).join('');
+  if(code.length !== 6){ $('gateErr').textContent = 'Please enter all 6 digits.'; return; }
+  $('gateBtn').disabled = true; $('gateErr').textContent = '';
+  try{
+    const r = await fetch(API + '/api/training/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code})});
+    const j = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(j.detail || 'Something went wrong. Please try again.');
+    store.set('ws_train_code', code);
+    if(!j.modules.some(m => m.key === KEY)){
+      if(j.modules.length){ location.href = 'training-module.html?m=' + encodeURIComponent(j.modules[0].key); return; }
+      throw new Error('Your code works, but no guide is open for it yet. Please ask the Wondershop team.');
+    }
+    load();
+  }catch(e){ $('gateErr').textContent = e.message; Array.from($('codeBox').querySelectorAll('input')).forEach(x=>x.value=''); $('codeBox').querySelector('input').focus(); }
+  $('gateBtn').disabled = false;
+}
+function logout(){ store.set('ws_train_code', ''); TrainingVoice.stop(); showGate(); }
+
+/* ── load ── */
+let MOD = null, ROLE = null;
+async function load(){
+  const code = store.get('ws_train_code'), admin = store.get('ws_admin_pw');
+  if(!code && !admin){ showGate(); return; }
+  const h = {}; if(code) h['X-Training-Code'] = code; else h['X-Admin-Password'] = admin;
+  $('loading').hidden = false; $('gate').hidden = true;
+  try{
+    let r = await fetch(API + '/api/training/module/' + encodeURIComponent(KEY), {headers: h});
+    if(!r.ok && code && admin && (r.status === 401 || r.status === 403)){ r = await fetch(API + '/api/training/module/' + encodeURIComponent(KEY), {headers:{'X-Admin-Password': admin}}); }
+    const j = await r.json().catch(()=>({}));
+    if(r.status === 401 || r.status === 403){ store.set('ws_train_code', ''); showGate(j.detail); return; }
+    if(!r.ok) throw new Error(j.detail || 'Could not load the guide.');
+    MOD = j.module; ROLE = j.role;
+    render(j);
+  }catch(e){ $('loading').textContent = e.message; }
+}
+
+/* ── voice ── */
+const blobs = {};
+let curAudio = null, curBtn = null;
+function stopAudio(){ if(curAudio){ curAudio.pause(); curAudio = null; } if(curBtn){ curBtn.classList.remove('busy'); curBtn = null; } TrainingVoice.stop(); }
+async function speak(text, btn, slow){
+  if(curBtn === btn){ stopAudio(); return; }
+  stopAudio();
+  curBtn = btn; if(btn) btn.classList.add('busy');
+  const sp = +$('speedSel').value * (slow ? .9 : 1), key = $('voiceSel').value + '|' + sp + '|' + text;
+  try{
+    if(!blobs[key]) blobs[key] = await TrainingVoice.aiVoice(text, $('voiceSel').value, Math.round(sp*100)/100);
+    if(curBtn !== btn) return;
+    curAudio = new Audio(URL.createObjectURL(blobs[key]));
+    curAudio.onended = () => { if(curBtn === btn) stopAudio(); };
+    await curAudio.play();
+  }catch(e){
+    // AI voice unavailable: fall back to the phone's own voice
+    if(curBtn !== btn) return;
+    if(TrainingVoice.supported){ TrainingVoice.play([{text}], null); setTimeout(()=>{ if(curBtn === btn){ btn && btn.classList.remove('busy'); curBtn = null; } }, 1500); }
+    else { toast('Voice is not available right now.'); stopAudio(); }
+  }
+}
+
+/* ── render ── */
+const ROLE_LABEL = {staff:'Staff', host:'Host', volunteer:'Volunteer'};
+function isHostOnly(s){ return !(s.roles || []).includes('volunteer'); }
+function render(j){
+  const m = MOD;
+  document.title = m.title + ' — Wondershop Training';
+  $('tag').textContent = (m.icon ? m.icon + ' ' : '') + 'Team training';
+  $('title').textContent = m.title;
+  $('subtitle').textContent = m.subtitle || '';
+  $('who').innerHTML = 'Hi ' + esc(j.name) + ' <b>' + esc(ROLE_LABEL[j.role] || j.role) + '</b>'
+    + (store.get('ws_train_code') ? ' <a onclick="logout()">Not you? Log out</a>' : ' <span style="opacity:.8">(admin preview: you see every section)</span>');
+  $('nav').innerHTML = m.sections.map(s => '<a href="#s-' + esc(s.id) + '"' + (isHostOnly(s) ? ' class="host"' : '') + '>' + esc(s.title.replace(/\s*\(.*\)$/, '').replace(/:.*$/, '')) + '</a>').join('');
+  $('sections').innerHTML = m.sections.map(sectionHtml).join('');
+  $('foot').textContent = j.updated_at ? 'Guide updated ' + j.updated_at : '';
+  $('loading').hidden = true; $('app').hidden = false;
+  wire();
+}
+function sectionHtml(s){
+  const host = isHostOnly(s);
+  let h = '<section class="sec' + (host ? ' hostsec' : '') + '" id="s-' + esc(s.id) + '"><div class="sechead"><h2>' + esc(s.title) + (host ? '<span class="badge">HOST</span>' : '') + '</h2>';
+  if(s.type === 'text' || s.type === 'list' || s.type === 'checklist') h += '<button class="btn gh sm" data-listen="' + esc(s.id) + '">▶ Listen</button>';
+  h += '</div>' + (s.intro ? '<p class="intro">' + esc(s.intro) + '</p>' : '');
+  const T = {text, terms, list, checklist, script, quiz, guess10, videos}[s.type];
+  return h + (T ? T(s) : '') + '</section>';
+}
+function text(s){ return s.body.map((p,i) => '<p class="para" data-p="' + i + '">' + esc(p) + '</p>').join(''); }
+function terms(s){
+  return '<div class="terms">' + s.items.map((t,i) => '<div class="term" id="t-' + esc(s.id) + '-' + i + '">'
+    + '<div class="nm"><div><h3>' + esc(t.name) + '</h3><span class="pron">' + esc(t.pron) + '</span></div>'
+    + '<button class="say" title="Hear how to say it" aria-label="Hear how to say ' + esc(t.name) + '" data-say="' + esc(t.say || t.name) + '">🔊</button></div>'
+    + ((t.colours || t.animal) ? '<div class="chips">' + [t.colours, t.animal].filter(Boolean).map(c => '<span>' + esc(c) + '</span>').join('') + '</div>' : '')
+    + '<p>' + esc(t.about) + '</p>'
+    + (t.extra ? '<div class="x">' + esc(t.extra) + '</div>' : '')
+    + (t.use ? '<div class="use"><b>At the party:</b> ' + esc(t.use) + '</div>' : '')
+    + (t.tip ? '<div class="tip">' + esc(t.tip) + '</div>' : '')
+    + '<button class="btn gh sm" style="margin-top:8px" data-explain="' + esc(s.id) + '|' + i + '">▶ Listen to this</button>'
+    + '</div>').join('') + '</div>';
+}
+function list(s){ const tag = s.numbered ? 'ol' : 'ul'; return '<' + tag + ' class="l">' + s.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</' + tag + '>'; }
+function checklist(s){
+  let ticks = {}; try{ ticks = JSON.parse(store.get('ws_train_ck_' + KEY + '_' + s.id) || '{}'); }catch(e){}
+  return '<div class="ck" data-ck="' + esc(s.id) + '">' + s.items.map((x,i) => '<label><input type="checkbox" data-i="' + i + '"' + (ticks[i] ? ' checked' : '') + '> ' + esc(x) + '</label>').join('') + '</div>'
+    + '<button class="btn gh sm" style="margin-top:8px" data-ckreset="' + esc(s.id) + '">Clear ticks</button>';
+}
+function script(s){
+  return s.items.map((st,i) => '<div class="step" data-step="' + i + '"><h3>' + esc(st.title) + '<button class="btn gh sm" data-stepl="' + esc(s.id) + '|' + i + '">▶</button></h3>'
+    + (st.reads ? '<div class="reads"><b>HOST READS</b>“' + esc(st.reads) + '”</div>' : '')
+    + (st.after ? '<div class="after">' + esc(st.after) + '</div>' : '')
+    + (st.note ? '<div class="note">' + esc(st.note) + '</div>' : '') + '</div>').join('');
+}
+function tips(s){ return s.tips ? '<details class="tipbox"><summary>How to play</summary><ul>' + s.tips.map(t => '<li>' + esc(t) + '</li>').join('') + '</ul></details>' : ''; }
+function quiz(s){
+  return tips(s) + '<div class="tabs" data-qtabs="' + esc(s.id) + '">' + s.levels.map((l,i) => '<button data-lv="' + i + '"' + (i ? '' : ' class="on"') + '>' + esc(l.level) + '</button>').join('') + '</div>'
+    + s.levels.map((l,li) => '<div data-qlv="' + li + '"' + (li ? ' hidden' : '') + '>' + (l.note ? '<p class="intro">' + esc(l.note) + ' · ' + l.questions.length + ' questions</p>' : '')
+      + l.questions.map((q,qi) => '<div class="qq"><span class="n">' + (qi+1) + '</span><div class="b">' + esc(q.q)
+        + '<div class="ans"><button class="btn gh sm" data-show>Show answer</button><span class="a" hidden>' + esc(q.a) + '</span></div></div></div>').join('') + '</div>').join('');
+}
+const G10 = {};
+function guess10(s){
+  const lv = [...new Set(s.cards.map(c => c.level))];
+  G10[s.id] = {lv: lv[0], card: 0, clue: 0, shown: false};
+  return tips(s) + '<div class="tabs" data-gtabs="' + esc(s.id) + '">' + lv.map((l,i) => '<button data-glv="' + esc(l) + '"' + (i ? '' : ' class="on"') + '>' + esc(l) + '</button>').join('') + '</div>'
+    + '<div class="g10" data-g10="' + esc(s.id) + '"></div>';
+}
+function drawG10(id){
+  const s = MOD.sections.find(x => x.id === id), st = G10[id];
+  const cards = s.cards.filter(c => c.level === st.lv), c = cards[st.card];
+  const el = document.querySelector('[data-g10="' + id + '"]');
+  const pts = st.shown ? 0 : 10 - st.clue;
+  el.innerHTML = '<div class="top"><div><b>Card ' + (st.card+1) + ' of ' + cards.length + '</b> · ' + esc(st.lv) + '</div>'
+    + '<div class="pts">' + (st.shown ? '—' : pts) + '<small>points if they guess now</small></div></div>'
+    + c.clues.slice(0, st.clue + 1).map((cl,i) => '<div class="cl' + (i === st.clue && !st.shown ? ' cur' : '') + '"><i>' + (i+1) + '</i>' + esc(cl) + '</div>').join('')
+    + (st.shown ? '<div class="reveal">✓ ' + esc(c.answer) + '</div>' : '')
+    + '<div class="ctrl">'
+    + (!st.shown && st.clue < 9 ? '<button class="btn" data-gnext>Next clue</button>' : '')
+    + (!st.shown ? '<button class="btn gh" data-gshow>' + (st.clue < 9 ? 'They got it! / Reveal' : 'Reveal answer') + '</button>' : '')
+    + '<button class="btn gh" data-gcard="-1"' + (st.card ? '' : ' disabled') + '>← Card</button>'
+    + '<button class="btn gh" data-gcard="1"' + (st.card < cards.length - 1 ? '' : ' disabled') + '>Card →</button></div>';
+  el.querySelectorAll('[data-gnext]').forEach(b => b.onclick = () => { st.clue++; drawG10(id); });
+  el.querySelectorAll('[data-gshow]').forEach(b => b.onclick = () => { st.shown = true; drawG10(id); toast('Worth ' + (10 - st.clue) + ' points (clue ' + (st.clue + 1) + ')'); });
+  el.querySelectorAll('[data-gcard]').forEach(b => b.onclick = () => { st.card += +b.dataset.gcard; st.clue = 0; st.shown = false; drawG10(id); });
+}
+function yt(u){ const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; }
+function videos(s){
+  return s.items.map(v => '<div class="vid"><b style="font-size:15px">' + esc(v.title) + '</b>'
+    + (yt(v.url) ? '<iframe src="https://www.youtube-nocookie.com/embed/' + yt(v.url) + '" allowfullscreen loading="lazy" title="' + esc(v.title) + '"></iframe>'
+       : v.url ? '<p><a href="' + esc(v.url) + '" target="_blank" rel="noopener">Open video ↗</a></p>' : '<div class="ph">🎬 Video coming soon</div>') + '</div>').join('');
+}
+
+function wire(){
+  const S = id => MOD.sections.find(x => x.id === id);
+  document.querySelectorAll('[data-say]').forEach(b => b.onclick = () => speak(b.dataset.say, b, true));
+  document.querySelectorAll('[data-explain]').forEach(b => b.onclick = () => {
+    const [sid, i] = b.dataset.explain.split('|'), t = S(sid).items[+i];
+    speak(t.say + '. ' + t.about + (t.use ? ' At the party: ' + t.use : ''), b);
+  });
+  document.querySelectorAll('[data-listen]').forEach(b => b.onclick = () => {
+    const s = S(b.dataset.listen);
+    const txt = s.type === 'text' ? s.body.join(' ') : s.items.map((x,i) => (s.numbered ? (i+1) + '. ' : '') + x).join(' ');
+    speak(s.title + '. ' + txt, b);
+  });
+  document.querySelectorAll('[data-stepl]').forEach(b => b.onclick = () => {
+    const [sid, i] = b.dataset.stepl.split('|'), st = S(sid).items[+i];
+    speak([st.reads, st.after].filter(Boolean).join(' ').replace(/\s*\[[^\]]*\]/g, ''), b);
+  });
+  document.querySelectorAll('[data-ck]').forEach(box => box.addEventListener('change', () => {
+    const t = {}; box.querySelectorAll('input').forEach(x => { if(x.checked) t[x.dataset.i] = 1; });
+    store.set('ws_train_ck_' + KEY + '_' + box.dataset.ck, JSON.stringify(t));
+  }));
+  document.querySelectorAll('[data-ckreset]').forEach(b => b.onclick = () => {
+    store.set('ws_train_ck_' + KEY + '_' + b.dataset.ckreset, '');
+    document.querySelectorAll('[data-ck="' + b.dataset.ckreset + '"] input').forEach(x => x.checked = false);
+  });
+  document.querySelectorAll('[data-qtabs]').forEach(tb => tb.querySelectorAll('button').forEach(b => b.onclick = () => {
+    tb.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    tb.parentNode.querySelectorAll('[data-qlv]').forEach(d => d.hidden = d.dataset.qlv !== b.dataset.lv);
+  }));
+  document.querySelectorAll('[data-show]').forEach(b => b.onclick = () => {
+    const a = b.nextElementSibling; a.hidden = !a.hidden; b.textContent = a.hidden ? 'Show answer' : 'Hide';
+  });
+  document.querySelectorAll('[data-gtabs]').forEach(tb => tb.querySelectorAll('button').forEach(b => b.onclick = () => {
+    tb.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    const id = tb.dataset.gtabs; Object.assign(G10[id], {lv: b.dataset.glv, card: 0, clue: 0, shown: false}); drawG10(id);
+  }));
+  Object.keys(G10).forEach(drawG10);
+}
+load();
+</script>
+</body>
+</html>

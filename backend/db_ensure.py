@@ -77,6 +77,7 @@ SAFE_MIGRATIONS = [
     "099_video_invite_rename.sql",   # 2026-12-12 Video + Reminder -> Video Invite
     "100_status_followed_up_no_response.sql",   # 2026-12-13 new lead status
     "101_finance_reimbursed_to.sql",   # 2026-12-18 + Other costs: Reimbursed to
+    "102_training_portal.sql",   # 2026-12-24 team training: 6-digit codes + guide content
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 
