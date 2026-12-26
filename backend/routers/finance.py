@@ -171,6 +171,36 @@ async def _insert_cost(body, spent_on):
          "a": body.amount, "p": body.paid_via != "Pending", "pv": body.paid_via, "by": (body.by or "").strip() or None})
 
 
+@router.put("/finance/costs/{cost_id}")
+async def update_cost(cost_id: int, body: CostIn, x_admin_password: Optional[str] = Header(None)):
+    """+ Other costs (2026-12-26): edit every field of a cost. Same rules as adding one."""
+    _admin_only(x_admin_password)
+    try:
+        spent_on = date.fromisoformat((body.spent_on or "")[:10])
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Date must be YYYY-MM-DD.")
+    ym = spent_on.strftime("%Y%m")
+    if ym < START_YM:
+        raise HTTPException(status_code=400, detail="Month must be Oct 2026 or later.")
+    if body.category not in CATEGORIES:
+        raise HTTPException(status_code=400, detail="Unknown category.")
+    if body.paid_via not in PAID_VIA:
+        raise HTTPException(status_code=400, detail="Unknown payment mode.")
+    partner = (body.partner or "").strip() or None
+    try:
+        await database.execute(
+            """UPDATE finance_costs SET ym = :ym, spent_on = :so, category = :c, partner = :pt, reimbursed_to = :rt,
+                   lead_source = :ls, description = :d, amount = :a, paid = :p, paid_via = :pv WHERE id = :id""",
+            {"ym": ym, "so": spent_on, "c": body.category, "pt": partner,
+             "rt": (body.reimbursed_to or "").strip() or partner,
+             "ls": ((body.lead_source or "").strip() or default_lead_source(body.partner)) if body.category == "mkt" else None,
+             "d": (body.description or "").strip() or None, "a": body.amount,
+             "p": body.paid_via != "Pending", "pv": body.paid_via, "id": cost_id})
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Could not save the cost: {exc}")
+    return {"ok": True}
+
+
 @router.delete("/finance/costs/{cost_id}")
 async def delete_cost(cost_id: int, x_admin_password: Optional[str] = Header(None)):
     _admin_only(x_admin_password)
