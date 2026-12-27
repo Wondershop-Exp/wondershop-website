@@ -46,7 +46,7 @@ table{width:100%;border-collapse:collapse;font-size:15px}td,th{padding:6px;borde
   <div class="card">
     <h2>Booking</h2>
     <select id="bk"><option>Loading confirmed bookings…</option></select>
-    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="showAll" style="width:auto;margin:0">Show all parties (not only those with Spy in the activities)</label>
+    <label style="display:flex;gap:6px;align-items:center;margin-top:8px;font-size:14px"><input type="checkbox" id="showAll" style="width:auto;margin:0">Show all parties (not only Spy activities or Harry Potter themes)</label>
     <div id="bkInfo" class="grid" style="margin-top:12px"></div>
   </div>
 
@@ -134,7 +134,7 @@ async function boot(){if(!pw()){showLogin("");return}
 let allRows=[];
 $("#showAll").onchange=()=>fillBookings();
 function fillBookings(){const q=new URLSearchParams(location.search).get("lead_id");
-  rows=$("#showAll").checked?allRows:allRows.filter(r=>r.is_spy||String(r.lead_id)===q);
+  rows=$("#showAll").checked?allRows:allRows.filter(r=>r.is_spy||/harry|potter|hogwarts/i.test(r.theme||"")||String(r.lead_id)===q);   // 2026-12-27: Spy activity OR a Harry Potter theme
   const today=new Date().toISOString().slice(0,10);
   const up=rows.filter(r=>r.event_date&&r.event_date>=today).sort((a,b)=>a.event_date<b.event_date?-1:1),past=rows.filter(r=>!(r.event_date&&r.event_date>=today));
   const o=r=>`<option value="${r.lead_id}">${esc(label(r))}</option>`;
