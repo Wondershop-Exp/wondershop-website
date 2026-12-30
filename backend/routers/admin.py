@@ -2774,8 +2774,10 @@ async def _do_convert_lead(lead_id: int, who: str) -> None:
         _pb, _ov = None, None
     if _pb and "restaurant" in f"{_pb['venue_type'] or ''} {_pb['location_type'] or ''}".lower() \
             and not (_pb["packup_time"] or (_ov and _ov["customer_choice_override"])) \
-            and await _has_decor(lead_id):   # no decor → packup doesn't matter (2026-12-30, per Shruti, #1520)
-        raise HTTPException(status_code=400, detail="This party is at a restaurant with decor — please fill the Packup Time first.")
+            and await _has_decor(lead_id):
+        # 2026-12-30, per Shruti: never block — convert, and the ops sheet
+        # shows the missing packup time in red (the sales page warns too).
+        logger.info(f"Lead #{lead_id}: converted without a packup time (restaurant with decor)")
 
     now = datetime.utcnow()
     set_clauses = ["is_booking = TRUE", "status = 'New'", "non_convert_reason = NULL", "non_convert_reason_other = NULL"]

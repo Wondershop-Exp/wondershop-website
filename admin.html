@@ -4829,7 +4829,7 @@ async function quickConvert(leadId){
     showToast('✓ Converted to booking.');
     doSearch();
   }catch(e){
-    if(e.message!=='unauthorized') showToast(e.message);
+    if(e.message!=='unauthorized') alert("Couldn't convert this lead:\n\n"+e.message);   // popup (2026-12-30)
   }
 }
 async function quickCancel(leadId){
@@ -5037,7 +5037,7 @@ async function convertLeadDetail(){
     showToast('✓ Converted to booking.');
     await loadDetail();
   }catch(e){
-    if(e.message!=='unauthorized') showToast(e.message);
+    if(e.message!=='unauthorized') alert("Couldn't convert this lead:\n\n"+e.message);   // popup (2026-12-30)
   }
 }
 async function sendSummaryEmailDetail(){

@@ -672,8 +672,10 @@ async function checkDupPhone(v, prompt){
 function closeDupModal(){ const o=document.getElementById('dupModal'); if(o) o.style.display='none'; }
 function showToast(msg){
   const t=document.getElementById('toast');
-  t.textContent=msg; t.classList.add('show');
-  setTimeout(()=>t.classList.remove('show'),2200);
+  // Errors stay longer and in red (2026-12-30, per Shruti — "the user did not see any error")
+  const bad = /^⚠|couldn|failed|error|please|not |invalid|required/i.test(String(msg||'')) && !/^✓/.test(String(msg||''));
+  t.textContent=msg; t.classList.add('show'); t.style.background = bad ? '#C53030' : '';
+  clearTimeout(t._h); t._h = setTimeout(()=>{ t.classList.remove('show'); t.style.background=''; }, bad ? 7000 : 2200);
 }
 // Status pill next to "Editing as" — 2026-09-22, per Shruti: "give an
 // option to save, without any button - I don't know whether data is being
@@ -2055,10 +2057,13 @@ async function convertLeadDetail(){
         payment_method: pm||null,
       })});
     showToast('✓ Converted to booking and sent to ops.');
+    const _pk = document.getElementById('f_packup_time');
+    if(/restaurant/i.test((DATA&&DATA.venue_type)||'') && !((DATA&&DATA.packup_time)||(_pk&&_pk.value)))
+      setTimeout(()=>alert('Booked ✓\n\nPackup time is missing for this restaurant party. It shows in red on the ops sheet — please add it once the venue confirms.'), 300);
     if(window.WSCelebrate) WSCelebrate.booking('Booking converted!', 'Brilliant work, '+(who||'team')+'!');
     renderDetail();
   }catch(e){
-    showToast(e.message||"Couldn't save that.");
+    alert("Couldn't convert this lead:\n\n" + (e.message||'Something went wrong.'));   // a popup, not a toast (2026-12-30)
   }
 }
 
@@ -2207,7 +2212,7 @@ function sectionClientDetails(){
     +   (/^https?:\/\//i.test(d.venue_maps_link||'') ? ' <a href="'+esc(d.venue_maps_link)+'" target="_blank" rel="noopener" style="font-weight:600;text-transform:none;letter-spacing:0;margin-left:6px">Open in Maps</a>' : '')
     +   '</label><input type="url" id="f_venue_maps_link" value="'+esc(d.venue_maps_link||'')+'" placeholder="Paste the Google Maps link" onblur="saveField(\'venue_maps_link\', this.value.trim(), this.type)"></div>'
     + '<div class="fld" style="margin-top:10px"><label>Venue list</label><div id="venMaster"></div></div>'
-    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time <span id="packupReq" style="color:#C53030;text-transform:none;letter-spacing:0'+(/restaurant/i.test(d.venue_type||'')?'':';display:none')+'">* required for restaurants with decor</span>') + '</div>'
+    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time <span id="packupReq" style="color:#C53030;text-transform:none;letter-spacing:0'+(/restaurant/i.test(d.venue_type||'')?'':';display:none')+'">* restaurants with decor — booking still goes through, shown in red on the ops sheet if empty</span>') + '</div>'
     // 2026-12-05, per Shruti — strict packup (restaurants), highlighted on the
     // ops sheet, decorator page/message and the T-1 email.
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer"><input type="checkbox" '+(d.packup_strict==='Yes'?'checked':'')+' onchange="saveField(\'packup_strict\', this.checked?\'Yes\':\'\')"> Packup time is strict (venue must be cleared by then)</label>'

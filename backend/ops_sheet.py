@@ -230,7 +230,8 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
     out.append("<h2>Event &amp; customer</h2>" + kv_grid([
         ("Event date", _e(_ed)), ("Event time", _e(t12("event_time"))),
         ("Venue handover", _e(t12("venue_handover_time") or "To be confirmed")),
-        ("Packup", _e(t12("packup_time") or "To be confirmed")
+        ("Packup", (_e(t12("packup_time")) if t12("packup_time") else
+                    ("<b style='color:#C53030'>⚠ Not given yet — get it from the venue</b>" if "restaurant" in (val("location_type") or "").lower() else "To be confirmed"))
                    + (" <span style='background:#C53030;color:#fff;border-radius:4px;padding:1px 6px;font-size:11px'>STRICT — venue must be cleared by then</span>"
                       if str(val("packup_strict")).strip().lower() in ("yes", "true", "1") else "")),
         ("Venue", _e(val("venue")) + (f" · <a href='{_e(maps)}'>Map</a>" if maps else "")),
