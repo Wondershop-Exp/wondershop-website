@@ -2740,6 +2740,20 @@ async def _copy_sales_data_to_admin_overrides(lead_id: int, who: str) -> None:
             )
 
 
+async def _has_decor(lead_id: int) -> bool:
+    """Is decor booked on this lead? (True when unsure, so the check stays on.)"""
+    try:
+        d = await get_booking_detail(lead_id, settings.ADMIN_PASSWORD)
+        f = next((x for sec in d.get("sections") or [] for x in sec.get("fields") or [] if x.get("field_key") == "svc_decor"), None)
+        if not f or f.get("removed"):
+            return False
+        v = str(f.get("customer_choice") or f.get("assigned_value") or "").strip().lower()
+        return v not in ("", "no", "none", "no selection", "not required", "not selected", "no decor")
+    except Exception:
+        logger.exception(f"Lead #{lead_id}: couldn't check decor for the packup rule")
+        return True
+
+
 async def _do_convert_lead(lead_id: int, who: str) -> None:
     lead_row = await database.fetch_one("SELECT status, is_booking, converted_on FROM leads WHERE lead_id = :id", values={"id": lead_id})
     if not lead_row:
@@ -2759,8 +2773,9 @@ async def _do_convert_lead(lead_id: int, who: str) -> None:
     except Exception:
         _pb, _ov = None, None
     if _pb and "restaurant" in f"{_pb['venue_type'] or ''} {_pb['location_type'] or ''}".lower() \
-            and not (_pb["packup_time"] or (_ov and _ov["customer_choice_override"])):
-        raise HTTPException(status_code=400, detail="This party is at a restaurant — please fill the Packup Time first.")
+            and not (_pb["packup_time"] or (_ov and _ov["customer_choice_override"])) \
+            and await _has_decor(lead_id):   # no decor → packup doesn't matter (2026-12-30, per Shruti, #1520)
+        raise HTTPException(status_code=400, detail="This party is at a restaurant with decor — please fill the Packup Time first.")
 
     now = datetime.utcnow()
     set_clauses = ["is_booking = TRUE", "status = 'New'", "non_convert_reason = NULL", "non_convert_reason_other = NULL"]
