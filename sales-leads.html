@@ -2207,7 +2207,7 @@ function sectionClientDetails(){
     +   (/^https?:\/\//i.test(d.venue_maps_link||'') ? ' <a href="'+esc(d.venue_maps_link)+'" target="_blank" rel="noopener" style="font-weight:600;text-transform:none;letter-spacing:0;margin-left:6px">Open in Maps</a>' : '')
     +   '</label><input type="url" id="f_venue_maps_link" value="'+esc(d.venue_maps_link||'')+'" placeholder="Paste the Google Maps link" onblur="saveField(\'venue_maps_link\', this.value.trim(), this.type)"></div>'
     + '<div class="fld" style="margin-top:10px"><label>Venue list</label><div id="venMaster"></div></div>'
-    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time <span id="packupReq" style="color:#C53030;text-transform:none;letter-spacing:0'+(/restaurant/i.test(d.venue_type||'')?'':';display:none')+'">* required for restaurants</span>') + '</div>'
+    + '<div class="grid2" style="margin-top:10px">' + tf('venue_handover_time','Venue Handover Time') + tf('packup_time','Packup Time <span id="packupReq" style="color:#C53030;text-transform:none;letter-spacing:0'+(/restaurant/i.test(d.venue_type||'')?'':';display:none')+'">* required for restaurants with decor</span>') + '</div>'
     // 2026-12-05, per Shruti — strict packup (restaurants), highlighted on the
     // ops sheet, decorator page/message and the T-1 email.
     + '<label style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:13px;cursor:pointer"><input type="checkbox" '+(d.packup_strict==='Yes'?'checked':'')+' onchange="saveField(\'packup_strict\', this.checked?\'Yes\':\'\')"> Packup time is strict (venue must be cleared by then)</label>'
