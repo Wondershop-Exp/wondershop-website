@@ -302,6 +302,7 @@ LEAD_FIELD_MAP = {
     "child_name": "child_names",
     "child_age": "child_ages",
     "child_gender": "child_genders",
+    "child_birth_date": "child_birth_date",   # 2026-12-30 (migration 103)
     "event_date": "event_date",
     "event_start_time": "event_time",
     "venue": "venue",
@@ -924,6 +925,7 @@ async def _full_detail(lead_row) -> dict:
         "child_name": lead.get("child_names"),
         "child_age": lead.get("child_ages"),
         "child_gender": lead.get("child_genders"),
+        "child_birth_date": str(lead["child_birth_date"]) if lead.get("child_birth_date") else None,
         "event_date": str(lead["event_date"]) if lead.get("event_date") else None,
         "event_start_time": lead.get("event_time"),
         "venue": lead.get("venue"),
@@ -1536,7 +1538,7 @@ async def patch_sheet(lead_id: int, body: PatchIn, x_admin_password: Optional[st
                     val = int(val)
                 except (TypeError, ValueError):
                     raise HTTPException(status_code=400, detail=f"{key} must be a number")
-            elif col == "event_date":
+            elif col in ("event_date", "child_birth_date"):
                 val = _to_date(val)
             elif col == "email":
                 val = (str(val).strip().lower() or None) if val is not None else None
