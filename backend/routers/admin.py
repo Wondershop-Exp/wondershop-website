@@ -1831,9 +1831,50 @@ async def _push_event_photos_to_sheet(lead_id: int, lead: dict, snap: dict, phot
         logger.error(f"Lead #{lead_id}: Event Photos sheet update failed — {exc}")
 
 
+def _quote_gap(pricing: Optional[dict]) -> float:
+    """Sum of (list − sales quote) over the lines quoted below list."""
+    if not pricing or not pricing.get("line_quotes_set"):
+        return 0.0
+    return round(sum(max(0.0, float(i.get("amount") or 0) - float(i["quote"]))
+                     for i in pricing.get("items") or [] if i.get("quote") is not None), 2)
+
+
 @router.post("/bookings/{lead_id}/field")
 async def update_booking_field(lead_id: int, body: FieldUpdateRequest, x_admin_password: Optional[str] = Header(None)):
+    """2026-12-30, per Shruti (#1520 — art station removed, its ₹1,000 gap
+    stayed in the discount, so the ventriloquist's ₹7,000 showed as ₹6,000;
+    "this has happened earlier as well"): when a change takes a quoted line
+    off the bill, its below-list gap comes out of the stored discount too."""
     _require_admin(x_admin_password)
+    pricey = body.field_key.startswith(("svc_", "addon_")) and not body.field_key.startswith("bill_")
+    before = None
+    if pricey:
+        try:
+            before = await get_booking_detail(lead_id, x_admin_password)
+        except Exception:
+            before = None
+    out = await _update_booking_field(lead_id, body, x_admin_password)
+    if before and (before.get("pricing") or {}).get("line_quotes_set"):
+        try:
+            after = await get_booking_detail(lead_id, x_admin_password)
+            drop = round(_quote_gap(before.get("pricing")) - _quote_gap(after.get("pricing")), 2)
+            f = {x["field_key"]: x for sec in after.get("sections") or [] for x in sec.get("fields") or []}
+            dtype = str((f.get("bill_discount_type") or {}).get("customer_choice") or "").lower()
+            from booking_pricing import money
+            cur = money((f.get("bill_discount_value") or {}).get("customer_choice"))
+            if drop > 0.005 and dtype == "value" and cur:
+                new = max(0.0, round(cur - drop, 2))
+                await _update_booking_field(lead_id, FieldUpdateRequest(
+                    field_key="bill_discount_value", customer_choice_override=f"{new:g}", assigned_value="",
+                    remarks=(f.get("bill_discount_value") or {}).get("remarks") or "",
+                    changed_by=f"{body.changed_by} (auto: quoted item removed)"), x_admin_password)
+                logger.info(f"Lead #{lead_id}: discount {cur} → {new} (quote gap of removed lines {drop})")
+        except Exception:
+            logger.exception(f"Lead #{lead_id}: couldn't re-sync the discount after {body.field_key}")
+    return out
+
+
+async def _update_booking_field(lead_id: int, body: FieldUpdateRequest, x_admin_password: Optional[str] = None):
 
     if not body.changed_by or not body.changed_by.strip():
         raise HTTPException(status_code=400, detail="changed_by is required.")
