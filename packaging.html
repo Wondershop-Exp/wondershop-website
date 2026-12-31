@@ -187,6 +187,16 @@ table.list tr:hover td{background:var(--li3)}
     </div>
 
     <div class="card">
+      <h3>Copy from an earlier party</h3>
+      <div style="font-size:12px;color:var(--gy);margin:-4px 0 8px">Adds only the items this list doesn't have yet — nothing here is removed or un-ticked. ★ = same kind of party (spy / Harry Potter).</div>
+      <div style="position:relative;max-width:560px">
+        <input type="text" id="cpQ" placeholder="🔍 Search all earlier parties…" autocomplete="off"
+               onfocus="cpOpen()" oninput="cpDraw()" style="width:100%;padding:10px 12px;border:1px solid var(--li2);border-radius:8px;font-size:14px">
+        <div id="cpDrop" style="display:none;position:absolute;z-index:20;left:0;right:0;top:100%;margin-top:4px;background:#fff;border:1px solid var(--li2);border-radius:10px;max-height:340px;overflow:auto;box-shadow:0 8px 24px rgba(0,0,0,.08)"></div>
+      </div>
+    </div>
+
+    <div class="card">
       <h3>Insert a saved template</h3>
       <div class="tpl-row">
         <select id="tplSelect"><option value="">Loading templates…</option></select>
@@ -561,6 +571,50 @@ function insertTemplate(){
   SECTIONS.push({header:t.name, items:(t.items||[]).map(txt=>({text:txt, checked:false, qty:null}))});
   renderSections();
   showToast('Inserted "'+t.name+'".');
+}
+// Copy / refill from an earlier party's list (2027-01-01, per Shruti)
+let CP = null, CP_FOR = null;
+async function cpOpen(){
+  const lid = parseInt((document.getElementById('cLeadId')||{}).value, 10) || '';
+  if(!CP || CP_FOR !== lid){
+    try{ CP = await apiCall('/api/admin/packaging/sources'+(lid?'?lead_id='+lid:'')); CP_FOR = lid; }
+    catch(e){ showToast(e.message); return; }
+  }
+  document.getElementById('cpDrop').style.display = 'block'; cpDraw();
+}
+function cpDraw(){
+  if(!CP) return;
+  const q = document.getElementById('cpQ').value.trim().toLowerCase();
+  const KL = {spy:'🕵️ Spy', hp:'⚡ Harry Potter', 'hp-spy':'⚡🕵️ HP spy'};
+  let L = CP.lists.filter(x => !q || (x.title+' '+x.theme+' '+(KL[x.kind]||'')).toLowerCase().includes(q));
+  const sug = L.filter(x=>x.match), rest = L.filter(x=>!x.match);
+  const row = x => '<div onmousedown="event.preventDefault();cpPick('+x.id+')" style="padding:9px 12px;cursor:pointer;border-top:1px solid var(--li2);'+(x.match?'background:#FFF7E6':'')+'">'
+    + (x.match?'★ ':'')+'<b>'+esc(x.title)+'</b> <span style="color:var(--gy);font-size:12px">'+esc(x.date||'')+(KL[x.kind]?' · '+KL[x.kind]:'')+' · '+x.items+' items</span></div>';
+  document.getElementById('cpDrop').innerHTML =
+    (sug.length ? '<div style="padding:6px 12px;font-size:11px;font-weight:700;color:#B7791F;text-transform:uppercase">Suggested — '+esc(KL[CP.kind]||'same kind')+' parties</div>'+sug.slice(0,30).map(row).join('') : '')
+    + (rest.length ? '<div style="padding:6px 12px;font-size:11px;font-weight:700;color:var(--gy);text-transform:uppercase">'+(sug.length?'All other parties':'Earlier parties')+'</div>'+rest.slice(0,q?200:60).map(row).join('') : '')
+    + (!L.length ? '<div style="padding:12px;color:var(--gy)">No party matches.</div>' : '');
+}
+document.addEventListener('click', e=>{ if(!e.target.closest || !e.target.closest('#cpQ,#cpDrop')){ const d=document.getElementById('cpDrop'); if(d) d.style.display='none'; } });
+async function cpPick(id){
+  document.getElementById('cpDrop').style.display = 'none';
+  let src; try{ src = await apiCall('/api/admin/packaging/lists/'+id); }catch(e){ showToast(e.message); return; }
+  let added = 0;
+  (src.sections||[]).forEach(ss=>{
+    const h = (ss.header||'').trim();
+    let tgt = SECTIONS.find(x=>(x.header||'').trim().toLowerCase()===h.toLowerCase());
+    if(!tgt){ tgt = {header:h, items:[]}; SECTIONS.push(tgt); }
+    tgt.items = tgt.items.filter(it=>(it.text||'').trim());   // drop empty placeholder rows
+    const have = new Set(tgt.items.map(it=>(it.text||'').trim().toLowerCase()));
+    (ss.items||[]).forEach(it=>{
+      const t = (it.text||'').trim();
+      if(t && !have.has(t.toLowerCase())){ tgt.items.push({text:t, checked:false, qty:it.qty==null?null:it.qty}); have.add(t.toLowerCase()); added++; }
+    });
+  });
+  SECTIONS = SECTIONS.filter(x=>(x.header||'').trim() || x.items.length);
+  renderSections();
+  document.getElementById('cpQ').value = '';
+  showToast(added ? '✓ Added '+added+' item'+(added>1?'s':'')+' from "'+src.title+'" — Save to keep them.' : 'Nothing new — this list already has everything from "'+src.title+'".');
 }
 function openTemplatesModal(){ document.getElementById('tplModalBg').classList.add('show'); loadTemplates(); }
 function closeTemplatesModal(){ document.getElementById('tplModalBg').classList.remove('show'); }

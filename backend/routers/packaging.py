@@ -245,6 +245,46 @@ async def list_packaging_lists(search: Optional[str] = None, x_admin_password: O
     return {"lists": out}
 
 
+def _kind(theme: str, acts: str) -> str:
+    t, a = (theme or "").lower(), (acts or "").lower()
+    hp = "harry" in t or "potter" in t or "hogwarts" in t
+    spy = "spy" in a or "spy" in t
+    return "hp-spy" if hp and spy else "hp" if hp else "spy" if spy else ""
+
+
+@router.get("/admin/packaging/sources")
+async def copy_sources(lead_id: Optional[int] = None, x_admin_password: Optional[str] = Header(None)):
+    """Earlier packing lists to copy / refill from (2027-01-01, per Shruti):
+    all of them, newest first; the ones matching this party's kind (spy,
+    Harry Potter, Harry Potter spy) are flagged as suggested."""
+    _require_admin(x_admin_password)
+    want = ""
+    if lead_id:
+        r = await database.fetch_one("SELECT theme, " + _ACT_SQL + " AS acts FROM leads l WHERE lead_id = :id", values={"id": lead_id})
+        if r:
+            want = _kind(r["theme"], r["acts"])
+    rows = await database.fetch_all(
+        """SELECT p.id, p.title, p.lead_id, ld.event_date AS ev, p.event_date AS ev_txt, ld.theme, """ + _ACT_SQL.replace("l.", "ld.") + """ AS acts,
+                  (SELECT COUNT(*) FROM packaging_items i JOIN packaging_sections s ON i.section_id = s.id WHERE s.packaging_list_id = p.id) AS n
+           FROM packaging_lists p LEFT JOIN leads ld ON ld.lead_id = p.lead_id
+           ORDER BY COALESCE(ld.event_date, p.created_at::date) DESC, p.id DESC LIMIT 1000""", values={})
+    out = []
+    for r in rows:
+        if lead_id and r["lead_id"] == lead_id:
+            continue
+        k = _kind(f"{r['theme'] or ''} {r['title'] or ''}", f"{r['acts'] or ''} {r['title'] or ''}")
+        out.append({"id": r["id"], "title": r["title"], "date": r["ev"].isoformat() if r["ev"] else (r["ev_txt"] or ""),
+                    "theme": r["theme"] or "", "kind": k, "items": r["n"] or 0,
+                    "match": bool(want) and (k == want or (want == "hp-spy" and k in ("hp", "spy")) or (k == "hp-spy" and want in ("hp", "spy")))})
+    return {"kind": want, "lists": out}
+
+
+# activities on the booking: the admin override if any, else the lead's own
+_ACT_SQL = ("(COALESCE((SELECT o.customer_choice_override FROM booking_field_overrides o WHERE o.lead_id = l.lead_id "
+            "AND o.field_key = 'svc_activities' LIMIT 1), '') || "
+            "CASE WHEN EXISTS (SELECT 1 FROM spy_clue_jobs j WHERE j.lead_id = l.lead_id) THEN ' spy' ELSE '' END)")
+
+
 @router.post("/admin/packaging/lists")
 async def create_list(body: ListCreateIn, x_admin_password: Optional[str] = Header(None)):
     _require_admin(x_admin_password)
