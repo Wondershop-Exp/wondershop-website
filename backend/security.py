@@ -43,7 +43,8 @@ PARTNER_FORM_MAX_BYTES = 60 * 1024 * 1024
 VENUE_MEDIA_MAX_BYTES = 32 * 1024 * 1024
 _VENUE_MEDIA_RX = re.compile(r"/api/venue-info/[A-Za-z0-9_-]+/media|/api/admin/venues/\d+/media"
                              # decorator job card videos, up to 30 MB (2026-11-21)
-                             r"|/api/decor-job/[A-Za-z0-9_-]+/photo/[a-z0-9-]+|/api/admin/decor-job/\d+/photo/[a-z0-9-]+")
+                             r"|/api/decor-job/[A-Za-z0-9_-]+/photo/[a-z0-9-]+|/api/admin/decor-job/\d+/photo/[a-z0-9-]+"
+                             r"|/api/admin/packaging/lists/\d+/icards")   # spy icards (2027-01-01)
 # Partner catalogue upload in the Partners tab (2026-11-12): PDFs up to 40 MB.
 CATALOGUE_MAX_BYTES = 45 * 1024 * 1024
 _CATALOGUE_RX = re.compile(r"/api/admin/vendors/\d+/items/import")

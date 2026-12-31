@@ -234,6 +234,14 @@ function render(){
     pty.child_ages ? 'Age '+pty.child_ages : '',
     pty.child_genders ? pty.child_genders : ''].filter(Boolean);
   document.getElementById('listMeta').textContent = metaBits.join('  ·  ');
+  // Spy icards to check while packing (2027-01-01, per Shruti)
+  let ic = document.getElementById('icBtn');
+  if(DATA.icards){
+    if(!ic){ ic = document.createElement('a'); ic.id='icBtn'; ic.target='_blank'; ic.rel='noopener';
+      ic.style.cssText='display:inline-block;margin-top:8px;background:#6C4AB6;color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;text-decoration:none;font-size:14px';
+      document.getElementById('listMeta').after(ic); }
+    ic.href = DATA.icards.url; ic.textContent = '🪪 View icards';
+  }else if(ic){ ic.remove(); }
   document.getElementById('whoBadge').textContent = 'Packing as ' + getStaffName();
   const p = DATA.progress || {checked:0,total:0};
   const pct = p.total ? Math.round(100*p.checked/p.total) : 0;

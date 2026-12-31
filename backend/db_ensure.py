@@ -79,6 +79,7 @@ SAFE_MIGRATIONS = [
     "101_finance_reimbursed_to.sql",   # 2026-12-18 + Other costs: Reimbursed to
     "102_training_portal.sql",   # 2026-12-24 team training: 6-digit codes + guide content
     "103_child_birth_date.sql",   # 2026-12-30 child's birth date (sales panel)
+    "104_packing_icards.sql",   # 2027-01-01 icards on spy packing lists
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 

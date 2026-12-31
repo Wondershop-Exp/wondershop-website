@@ -250,7 +250,7 @@ table.list tr:hover td{background:var(--li3)}
 const API = 'https://wondershop-website-production.up.railway.app';
 let SECTIONS = [];       // in-memory composer state: [{header, items:[{text,checked}]}]
 let CURRENT_LIST_ID = null;
-let CURRENT_SHARE_URL = null;
+let CURRENT_SHARE_URL = null, CURRENT_ICARDS = null;
 let TEMPLATES = [];
 
 function getPw(){ return localStorage.getItem('ws_admin_pw') || ''; }
@@ -362,7 +362,7 @@ function copyShareLink(path){
 
 // ── Composer ─────────────────────────────────────────────────────────────
 function openComposer(){
-  CURRENT_LIST_ID = null; CURRENT_SHARE_URL = null; SECTIONS = [];
+  CURRENT_LIST_ID = null; CURRENT_SHARE_URL = null; CURRENT_ICARDS = null; SECTIONS = [];
   document.getElementById('cTitle').value='';
   document.getElementById('cEventLead').value='';
   document.getElementById('cLeadId').value='';
@@ -396,7 +396,7 @@ async function editList(id){
   try{
     const d = await apiCall('/api/admin/packaging/lists/'+id);
     CURRENT_LIST_ID = d.id;
-    CURRENT_SHARE_URL = d.share_url;
+    CURRENT_SHARE_URL = d.share_url; CURRENT_ICARDS = d.icards || null;
     document.getElementById('cTitle').value = d.title||'';
     document.getElementById('cEventLead').value = d.event_lead||'';
     document.getElementById('cLeadId').value = d.lead_id||'';
@@ -423,7 +423,30 @@ function renderShareBox(){
   const full = location.origin + location.pathname.replace(/packaging\.html$/,'') + CURRENT_SHARE_URL.replace(/^\//,'');
   wrap.innerHTML = '<div class="share-box"><code>'+esc(full)+'</code>'
     +'<button class="btn sm gh" onclick="navigator.clipboard.writeText(\''+esc(full)+'\').then(()=>showToast(\'Copied.\'))">Copy link</button>'
-    +'<a class="btn sm bk" href="'+esc(full)+'" target="_blank" style="text-decoration:none;display:inline-block">Open staff view</a></div>';
+    +'<a class="btn sm bk" href="'+esc(full)+'" target="_blank" style="text-decoration:none;display:inline-block">Open staff view</a></div>'
+    // Spy icards for the packing team to check (2027-01-01, per Shruti)
+    +'<div class="share-box" style="margin-top:8px;flex-wrap:wrap"><b style="font-size:13px">🪪 Icards</b> '
+    + (CURRENT_ICARDS ? '<a href="'+esc(CURRENT_ICARDS.url)+'" target="_blank" style="font-size:13px">'+esc(CURRENT_ICARDS.name)+'</a> <span style="font-size:12px;color:var(--gy)">'+esc(CURRENT_ICARDS.at||'')+'</span>'
+                      +' <button class="btn sm gh" onclick="removeIcards()">Remove</button>'
+                      : '<span style="font-size:12px;color:var(--gy)">For spy parties — upload the icards preview picture (or the PDF); the packing team sees a "View icards" button.</span>')
+    +' <label class="btn sm pk" style="cursor:pointer">'+(CURRENT_ICARDS?'Replace':'Upload')+'<input type="file" accept="image/*,application/pdf" style="display:none" onchange="uploadIcards(this)"></label></div>';
+}
+async function uploadIcards(inp){
+  const f = inp.files && inp.files[0]; if(!f || !CURRENT_LIST_ID) return;
+  if(f.size > 30*1024*1024){ showToast('That file is over 30 MB — upload the icards preview picture instead.'); return; }
+  const fd = new FormData(); fd.append('file', f); fd.append('uploaded_by', getName());
+  showToast('Uploading icards…');
+  try{
+    const r = await fetch(API+'/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards', {method:'POST', headers:{'X-Admin-Password':getPw()}, body:fd});
+    const d = await r.json().catch(()=>({}));
+    if(!r.ok) throw new Error(d.detail || 'Upload failed');
+    CURRENT_ICARDS = d.icards || null; renderShareBox(); showToast('✓ Icards uploaded.');
+  }catch(e){ showToast(e.message); }
+}
+async function removeIcards(){
+  if(!confirm('Remove the icards from this list?')) return;
+  try{ const d = await apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards', {method:'DELETE'}); CURRENT_ICARDS = d.icards || null; renderShareBox(); }
+  catch(e){ showToast(e.message); }
 }
 
 // ── Paste-and-parse ──────────────────────────────────────────────────────
@@ -776,7 +799,7 @@ async function saveList(){
       })});
     }
     CURRENT_LIST_ID = d.id;
-    CURRENT_SHARE_URL = d.share_url;
+    CURRENT_SHARE_URL = d.share_url; CURRENT_ICARDS = d.icards || null;
     SECTIONS = (d.sections||[]).map(s=>({header:s.header, items:(s.items||[]).map(it=>({
       text:it.text, checked:!!it.checked, qty:(it.qty===undefined?null:it.qty),
       remark:it.remark||'', remarkBy:it.remark_by||'', remarkAt:it.remark_at||''

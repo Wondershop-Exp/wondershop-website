@@ -34,7 +34,8 @@ import secrets
 from datetime import datetime, timedelta
 from typing import Optional, List
 
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import Response
 from pydantic import BaseModel
 
 from database import database
@@ -205,6 +206,14 @@ async def _hydrate(lst) -> dict:
     d["submitted_at"] = _to_ist_str(d.get("submitted_at"))
     d["progress"] = {"checked": checked_count, "total": total}
     d["share_url"] = f"/pack.html?t={d['share_token']}"
+    # Spy icards (2027-01-01): the packing team opens them from the list
+    try:
+        f = await database.fetch_one("SELECT filename, created_at FROM packaging_files WHERE list_id = :id AND kind = 'icards'", values={"id": d["id"]})
+    except Exception:
+        f = None
+    d["icards"] = ({"name": f["filename"], "at": _to_ist_str(f["created_at"]),
+                    "url": f"{_API_BASE}/api/pack/{d['share_token']}/icards"}
+                   if f else None)
     # The booking's kids' ages / genders and kids count, read live from the
     # booking (2026-10-06, per Shruti — "age, gender and no. of kids to be
     # mentioned"); nothing extra stored on the list.
@@ -595,6 +604,51 @@ async def delete_list(list_id: int, x_admin_password: Optional[str] = Header(Non
     _require_admin(x_admin_password)
     await database.execute("DELETE FROM packaging_lists WHERE id = :id", values={"id": list_id})
     return {"ok": True}
+
+
+_API_BASE = "https://wondershop-website-production.up.railway.app"
+_ICARD_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
+
+
+@router.post("/admin/packaging/lists/{list_id}/icards")
+async def upload_icards(list_id: int, file: UploadFile = File(...), uploaded_by: Optional[str] = Form(None),
+                        x_admin_password: Optional[str] = Header(None)):
+    """Icards for a spy party's packing list — the preview picture or the PDF (up to 30 MB)."""
+    _require_admin(x_admin_password)
+    if not await database.fetch_one("SELECT id FROM packaging_lists WHERE id = :id", values={"id": list_id}):
+        raise HTTPException(status_code=404, detail="Packaging list not found.")
+    mime = (file.content_type or "").lower()
+    if mime not in _ICARD_TYPES:
+        raise HTTPException(status_code=400, detail="Upload the icards as a PDF or a picture (JPG / PNG).")
+    data = await file.read()
+    if not data or len(data) > 30 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="The file must be under 30 MB — the icards preview picture works best on phones.")
+    await database.execute(
+        """INSERT INTO packaging_files (list_id, kind, filename, mime, data, uploaded_by)
+           VALUES (:l, 'icards', :n, :m, :d, :by)
+           ON CONFLICT (list_id, kind) DO UPDATE SET filename = EXCLUDED.filename, mime = EXCLUDED.mime,
+               data = EXCLUDED.data, uploaded_by = EXCLUDED.uploaded_by, created_at = NOW()""",
+        values={"l": list_id, "n": (file.filename or "icards")[:200], "m": mime, "d": data, "by": (uploaded_by or "")[:80] or None})
+    return await _full_list(list_id)
+
+
+@router.delete("/admin/packaging/lists/{list_id}/icards")
+async def delete_icards(list_id: int, x_admin_password: Optional[str] = Header(None)):
+    _require_admin(x_admin_password)
+    await database.execute("DELETE FROM packaging_files WHERE list_id = :id AND kind = 'icards'", values={"id": list_id})
+    return await _full_list(list_id)
+
+
+@router.get("/pack/{share_token}/icards")
+async def view_icards(share_token: str):
+    r = await database.fetch_one(
+        """SELECT f.data, f.mime, f.filename FROM packaging_files f JOIN packaging_lists l ON l.id = f.list_id
+           WHERE l.share_token = :t AND f.kind = 'icards'""", values={"t": share_token})
+    if not r:
+        raise HTTPException(status_code=404, detail="No icards uploaded for this party yet.")
+    name = (r["filename"] or "icards").replace('"', "")
+    return Response(content=bytes(r["data"]), media_type=r["mime"],
+                    headers={"Content-Disposition": f'inline; filename="{name}"', "Cache-Control": "private, max-age=300"})
 
 
 # ─── staff tablet endpoints — token auth only, no admin password ──────────
