@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Quick How-tos — Wondershop Training</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" type="image/png" href="logo-square.png">
+<link href="https://fonts.googleapis.com/css2?family=Lora:wght@600;700&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!--
+  Quick How-tos (2027-01-01, per Shruti — "we don't need a code for
+  everything, can we remove code for small things like setting up an easel").
+  Open page, no code: small practical guides with steps + YouTube videos.
+  To add a how-to, add an entry to HOWTOS below.
+-->
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--pk:#E65A96;--pu:#8A67BE;--pu-d:#6C4AB6;--li2:#EDE6FA;--li3:#F7F3FF;--bk:#2D2140;--gy:#6B6280;--fd:'Lora',serif;--fb:'DM Sans',sans-serif}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:60px}
+body{font-family:var(--fb);color:var(--bk);background:#FBF9FF;line-height:1.55;padding-bottom:60px}
+[hidden]{display:none!important}
+.top{position:sticky;top:0;z-index:10;background:#fff;border-bottom:1px solid var(--li2);display:flex;align-items:center;padding:10px 16px}
+.top a{font-weight:700;font-size:14px;text-decoration:none;color:var(--pu-d)}
+.top img{height:26px;margin-left:auto}
+.hero{background:linear-gradient(135deg,#F7B6D2 0%,#C9B3EE 100%);padding:24px 16px 28px}
+.wrap{max-width:760px;margin:0 auto;padding:0 16px}
+.hero .wrap{padding:0}
+h1{font-family:var(--fd);font-size:28px;margin-bottom:4px}
+.toc{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+.toc a{background:#fff;color:var(--pu-d);font-weight:700;font-size:13px;padding:6px 12px;border-radius:99px;text-decoration:none}
+.sec{background:#fff;border:1px solid var(--li2);border-radius:18px;padding:18px 16px;margin-top:16px}
+.sec h2{font-family:var(--fd);font-size:22px}
+.intro{color:var(--gy);font-size:14.5px;margin-top:4px}
+h3{font-size:15px;margin-top:16px;color:var(--pu-d)}
+ol,ul{margin:8px 0 0 22px;font-size:15.5px}
+li{margin:7px 0}
+li.speaking{background:#FFF1F7;border-radius:8px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+.btn{border:0;border-radius:9px;padding:7px 12px;font:700 13px var(--fb);background:var(--li3);color:var(--pu-d);cursor:pointer}
+.btn.wa{background:#E7F8EE;color:#127A3D}
+.btn.on{background:var(--pk);color:#fff}
+.vid{margin-top:12px}
+.vid b{font-size:14px}
+.vid iframe{display:block;width:100%;aspect-ratio:16/9;border:0;border-radius:12px;margin-top:6px}
+.vid iframe.short{aspect-ratio:9/16;max-width:320px}
+.tv-toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,30px);opacity:0;background:var(--bk);color:#fff;padding:9px 15px;border-radius:10px;font-size:14px;transition:.25s;z-index:50}
+.tv-toast.show{opacity:1;transform:translate(-50%,0)}
+</style>
+</head>
+<body>
+<div class="top"><a href="training.html">← All training</a><img src="logo-horizontal.png" alt="Wondershop"></div>
+<header class="hero"><div class="wrap">
+  <h1>🛠️ Quick How-tos</h1>
+  <p>Short guides for small jobs at a party. Watch the video once, then follow the steps at the venue.</p>
+  <nav class="toc" id="toc"></nav>
+</div></header>
+<main class="wrap" id="list"></main>
+
+<script src="js/training-voice.js"></script>
+<script>
+/* ============ HOW-TOS — add new ones here ============ */
+const HOWTOS = [
+  {
+    id: 'easel', title: 'How to set up an easel',
+    intro: 'Easels hold canvases or boards for painting stations. About 2 minutes per easel.',
+    steps: [
+      'Lay the folded easel on the floor or a table and take off any strap or band holding the legs together.',
+      'Stand it up and open the legs into a tripod (an "A" shape with the back leg behind). Spread the legs wide enough that the easel stands firm on its own.',
+      'Tighten the screw or wing nut on the back leg (or hook the chain or bar) so the legs can\'t slide open or fold back.',
+      'Set the bottom ledge (the canvas holder) at the right height: the middle of the canvas should be at the child\'s eye level. For small kids, keep it low.',
+      'Place the canvas or board on the bottom ledge, then bring the top clamp down until it holds the canvas firmly. Tighten the top screw.',
+      'Shake it gently. If it wobbles, open the legs a little wider or tighten the screws again. On a smooth floor, put the legs on a mat so they don\'t slip.',
+      'Put a mat or newspaper under the easel to catch paint drips. Keep paints and water on a table next to it, not on the easel ledge.',
+    ],
+    tipsTitle: 'Safety & pack-up',
+    tips: [
+      'Keep easels away from walkways and doors so children don\'t bump into them.',
+      'One child per easel. Don\'t let children lean on or pull the easel.',
+      'Pack-up: take off the canvas, loosen the screws, fold the legs together, and put the strap back on.',
+      'Wipe off wet paint before folding, and count the easels before you leave the venue.',
+    ],
+    videos: [
+      {title: 'Setting up an easel', url: 'https://youtu.be/BFSOgUfVho8'},
+      {title: 'Easel setup (short video)', url: 'https://youtube.com/shorts/Epk-3_Afqqk'},
+    ],
+  },
+];
+/* ===================================================== */
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const yt = u => { const m = String(u).match(/(?:youtu\.be\/|v=|shorts\/|embed\/)([\w-]{11})/); return m ? m[1] : null; };
+$('toc').innerHTML = HOWTOS.map(h => '<a href="#' + h.id + '">' + esc(h.title.replace(/^How to /, '')) + '</a>').join('');
+$('list').innerHTML = HOWTOS.map(h => '<section class="sec" id="' + h.id + '"><h2>' + esc(h.title) + '</h2>'
+  + (h.intro ? '<p class="intro">' + esc(h.intro) + '</p>' : '')
+  + '<div class="btns"><button class="btn" data-play="' + h.id + '">▶ Listen</button><button class="btn wa" data-share="' + h.id + '">Share on WhatsApp</button></div>'
+  + '<h3>Steps</h3><ol>' + h.steps.map(s => '<li>' + esc(s) + '</li>').join('') + '</ol>'
+  + (h.tips ? '<h3>' + esc(h.tipsTitle || 'Tips') + '</h3><ul>' + h.tips.map(s => '<li>' + esc(s) + '</li>').join('') + '</ul>' : '')
+  + (h.videos && h.videos.length ? '<h3>Watch how</h3>' + h.videos.map(v => '<div class="vid"><b>' + esc(v.title) + '</b>'
+      + (yt(v.url) ? '<iframe class="' + (/shorts\//.test(v.url) ? 'short' : '') + '" src="https://www.youtube-nocookie.com/embed/' + yt(v.url) + '" allowfullscreen loading="lazy" title="' + esc(v.title) + '"></iframe>'
+                   : '<p><a href="' + esc(v.url) + '" target="_blank" rel="noopener">Open video ↗</a></p>') + '</div>').join('') : '')
+  + '</section>').join('');
+document.addEventListener('click', e => {
+  const p = e.target.closest('[data-play]'), s = e.target.closest('[data-share]');
+  if(p){
+    const h = HOWTOS.find(x => x.id === p.dataset.play), lis = document.querySelectorAll('#' + h.id + ' ol li');
+    TrainingVoice.play([{text: h.title + '. ' + (h.intro || '')}].concat(h.steps.map((t, i) => ({text: 'Step ' + (i + 1) + '. ' + t, el: lis[i]}))), p);
+  }
+  if(s){
+    const h = HOWTOS.find(x => x.id === s.dataset.share);
+    TrainingVoice.shareText(h.title, h.steps.map((t, i) => (i + 1) + '. ' + t).join('\n') + (h.videos && h.videos[0] ? '\n\nVideo: ' + h.videos[0].url : ''));
+  }
+});
+</script>
+</body>
+</html>
