@@ -2357,6 +2357,11 @@ function drawVenueBlock(){
     + '<div class="fb-meta">'+[VEN.emailed_at?'Emailed '+esc(VEN.emailed_at):null, VEN.whatsapp_at?'WhatsApp '+esc(VEN.whatsapp_at):null,
         VEN.opened_at?'Opened '+esc(VEN.opened_at):null, VEN.updated_at?'Last updated '+esc(VEN.updated_at):null,
         VEN.tnc_accepted_at?'T&amp;C accepted '+esc(VEN.tnc_accepted_at):null].filter(Boolean).join(' · ')+'</div>';
+  // answers, floor map & photos folded away — click to open (2027-01-01, per Shruti)
+  const _venMiss = VEN.rows.filter(r=>!r.answer && r.required && (!r.team_only || VEN.recce_at)).length;
+  h += '<details class="ven-fold"'+(window.VEN_OPEN?' open':'')+' ontoggle="window.VEN_OPEN=this.open" style="margin-top:12px;border:1px solid #EDE6FA;border-radius:12px;padding:0 14px">'
+    + '<summary style="cursor:pointer;padding:12px 0;font-weight:700;font-size:14px;list-style:revert">Venue answers, floor map &amp; photos'
+    + ' <span style="font-weight:500;color:var(--gy)">— '+(VEN.answered||0)+' answered'+(_venMiss?' · <span style="color:#B42318">'+_venMiss+' not answered</span>':'')+(VEN.media.length?' · '+VEN.media.length+' photos / videos':'')+'</span></summary><div style="padding-bottom:12px">';
   if(VEN.answered || VEN.media.length){
     let last = '';
     h += '<table class="ven-tbl">' + VEN.rows.map(r=>{
@@ -2373,6 +2378,7 @@ function drawVenueBlock(){
         + '<figcaption><div class="vm-tags">'+(m.tags.length?m.tags.map(t=>'<span>'+esc(lbl[t]||t)+'</span>').join(''):'<i style="color:var(--gy)">No tag</i>')+'</div>'
         + (m.caption?esc(m.caption):'')+'</figcaption></figure>').join('') + '</div>';
   }
+  h += '</div></details>';
   block.innerHTML = h;
   // thumbnails need the admin header, so fetch them as blobs (photos only; videos on click)
   VEN.media.filter(m=>m.kind==='image').forEach(async m=>{
