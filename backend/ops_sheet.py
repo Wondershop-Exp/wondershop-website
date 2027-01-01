@@ -536,11 +536,12 @@ function ordAge(a){var n=parseInt(a,10);if(!n)return a;var s=(n%100>=11&&n%100<=
 function copyMsg(i){
   var m=WS_MSG,t=WS_TEAM[i],ready=(document.getElementById('rt'+i).value||'').trim();
   var first=(t.name||'').trim().split(/\s+/)[0];
-  var head='*Event confirmed: '+m.day+(m.area?' | '+m.area:'')+(m.time?' | '+m.time.replace(/\s+/g,''):'')+'*';
-  var L=[head,'Hi '+first+'! 👋',''];
-  if(m.child) L.push('🎂 '+m.child+"'s"+(m.age?' '+ordAge(m.age):'')+' birthday');
-  L.push('📅 '+m.day+(m.time?' · party starts '+m.time:''));
-  if(ready) L.push('⏰ Please be ready by *'+ready+'*');
+  // 2027-01-01, per Shruti: no party start time; volunteers "reach by", others "be ready by"
+  var vol=/volunteer/i.test(t.job||'');
+  var head='*Event confirmed: '+m.day+(ready?' | '+ready.replace(/\s+/g,''):'')+'*';
+  var L=[head,'','Hi '+first+'! 👋',''];
+  L.push('📅 '+m.day);
+  if(ready) L.push('⏰ Please '+(vol?'reach':'be ready')+' by *'+ready+'*');
   L.push('🎯 Your job: '+(t.job||'')+(t.details?' – '+t.details:''));
   if(m.venue) L.push('📍 '+m.venue);
   if(m.vtype) L.push('🏠 Venue type: '+m.vtype);
