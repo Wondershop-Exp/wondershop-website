@@ -178,13 +178,13 @@ function playGame(i){
     close();
   } else {
     const g = G.g;
-    if(g.how) h += '<div style="margin:6px 0 10px">'+g.how.split('\n').filter(Boolean).map(para).join('')+'</div>';
+    if(g.how) h += '<div class="cd" style="background:#F7F3FF;border-color:#E6DEF6"><div style="font-weight:800;font-size:17px">Rules</div><ul style="margin:6px 0 0 20px;padding:0;font-size:17px;line-height:1.6">'+g.how.split('\n').filter(Boolean).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></div>';
     (g.items||[]).forEach((it,i)=>{
       const p = it.split('|');
       if(p.length < 2){ h += '<div class="cd" style="font-size:18px">'+esc(it)+'</div>'; return; }
       const cl = p.slice(1).join('|').split(/\|\|?/).map(c=>c.trim()).filter(Boolean);
       h += '<div class="cd" style="padding:14px 18px"><div style="font-size:22px;font-weight:800;color:#1F9D74;margin-bottom:6px">'+esc(p[0].trim().replace(/^card\s*\d+\s*[-—:]?\s*/i,''))+'</div>'
-        + cl.map((c,j)=>'<div style="display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--li)"><span style="flex:0 0 52px;font-weight:800;color:#6C4AB6;font-size:15px">'+(10-j)+' pts</span><span style="font-size:18px;line-height:1.45">'+esc(c)+'</span></div>').join('')+'</div>';
+        + '<ul style="margin:4px 0 0 20px;padding:0">'+cl.map((c,j)=>'<li style="padding:6px 0;font-size:18px;line-height:1.45"><span>'+esc(c)+'</span> <span style="white-space:nowrap;font-size:13px;font-weight:800;color:#6C4AB6;background:#EEE8FA;border-radius:6px;padding:1px 6px;margin-left:4px">'+(10-j)+' pts</span></li>').join('')+'</ul></div>';
     });
   }
   app.innerHTML = back + h; window.scrollTo(0,0);

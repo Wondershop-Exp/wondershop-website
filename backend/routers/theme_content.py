@@ -289,7 +289,7 @@ def split_guess(c: dict) -> dict:
     for g in games:
         if re.search(r"guess", g.get("name") or "", re.I) and (not (g.get("how") or "").strip() or len(g.get("how") or "") < 40):
             g["how"] = GUESS_RULES
-    return dict(c, quiz=normalize_quiz(quiz), games=games)
+    return dict(c, quiz=dedupe_quiz_sets(normalize_quiz(quiz)), games=games)
 
 
 
@@ -362,3 +362,25 @@ def merge_guess(games: list) -> list:
             if "|" in it and k and k not in seen:
                 seen.add(k); g10["items"].append(it)
     return out
+
+
+
+def dedupe_quiz_sets(quiz: list) -> list:
+    """Two quiz sets with mostly the same answers are one quiz (2027-01-01, per
+    Shruti — "spell duel and quiz are the same"): keep the one from the
+    library (named), drop the copy."""
+    sets, order = {}, []
+    for q in quiz:
+        n = q.get("set") or "Quiz"
+        if n not in sets:
+            sets[n] = []; order.append(n)
+        sets[n].append(q)
+    ans = {n: {re.sub(r"[^a-z]", "", (q.get("a") or "").lower()) for q in qs if q.get("a")} - {""} for n, qs in sets.items()}
+    drop = set()
+    for i, a in enumerate(order):
+        for b in order[i + 1:]:
+            if a in drop or b in drop or not ans[a] or not ans[b]:
+                continue
+            if len(ans[a] & ans[b]) >= 0.6 * min(len(ans[a]), len(ans[b])):
+                drop.add(a if a == "Quiz" else b)   # keep the named (library) set
+    return [q for q in quiz if (q.get("set") or "Quiz") not in drop]
