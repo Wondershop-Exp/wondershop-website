@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Host content — Wondershop</title>
+<link rel="manifest" href="team.webmanifest">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="js/app-shell.js" defer></script>
+<!-- Host app content — 2027-01-01, per Shruti. Themes (Harry Potter, Spy,
+     Cricket, Under the sea…): storyline, script, quiz, games. ?lead=ID = one
+     party (from the ops sheet): extra questions / games / script + the host
+     brief. Backend: routers/theme_content.py -->
+<style>
+:root{--ink:#1B1B1F;--gy:#6B7280;--li:#ECEEF1;--bg:#F4F6F8;--gr:#1F9D74;--rd:#C53030;--pu:#6C4AB6;--pk:#D6609A}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--bg);margin:0;font-size:16px}
+.wrap{max-width:760px;margin:0 auto;padding:16px 12px 90px}
+h1{font-size:24px;margin:4px 0}
+h2{font-size:16px;margin:0 0 6px;color:var(--pu)}
+.sub{color:var(--gy);font-size:14px}
+.cd{background:#fff;border:1px solid var(--li);border-radius:16px;padding:14px 16px;margin-top:12px}
+.lst{display:block;color:inherit;text-decoration:none;cursor:pointer}
+label{display:block;font-size:13px;color:var(--gy);margin:10px 0 4px}
+input[type=text],textarea,select{width:100%;font:inherit;font-size:15px;border:1px solid #D5D9DE;border-radius:10px;padding:9px 11px;background:#fff}
+textarea{min-height:110px;line-height:1.5}
+.btn{border:0;background:var(--pk);color:#fff;border-radius:10px;padding:11px 16px;font-weight:700;font-size:15px;cursor:pointer}
+.btn.g{background:#fff;color:var(--pk);border:1px solid var(--pk)}
+.bar{position:sticky;bottom:0;background:var(--bg);padding:10px 0;display:flex;gap:8px;flex-wrap:wrap}
+.game{border:1px dashed #D5D9DE;border-radius:12px;padding:10px 12px;margin-top:10px}
+.pill{display:inline-block;background:#EEE9F8;color:var(--pu);font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin:4px 4px 0 0}
+.ro{white-space:pre-wrap;font-size:14px;color:#374151;max-height:160px;overflow:auto;background:#F8F9FA;border-radius:10px;padding:8px 10px}
+a{color:var(--pu)}
+</style>
+</head>
+<body><div class="wrap" id="app"><div class="sub">Loading…</div></div>
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const pw = () => { try{ return localStorage.getItem('ws_admin_pw')||''; }catch(e){ return ''; } };
+const who = () => { try{ return localStorage.getItem('ws_admin_name')||'Admin'; }catch(e){ return 'Admin'; } };
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const app = document.getElementById('app');
+const LEAD = (/[?&]lead=(\d+)/.exec(location.search)||[])[1];
+async function call(path, body){
+  const r = await fetch(API+path, body ? {method:'POST', headers:{'X-Admin-Password':pw(),'Content-Type':'application/json'}, body:JSON.stringify(body)} : {headers:{'X-Admin-Password':pw()}});
+  const b = await r.json().catch(()=>({}));
+  if(r.status===401){ app.innerHTML='<div class="cd">Please log in on the <a href="admin.html">admin page</a> first, then come back.</div>'; throw new Error('auth'); }
+  if(!r.ok) throw new Error(b.detail||'Request failed'); return b;
+}
+/* ── shared content editor ── */
+function editorHtml(c, opts){
+  c = c || {}; opts = opts || {};
+  const q = (c.quiz||[]).map(x=>x.q+(x.a?' | '+x.a:'')).join('\n');
+  return (opts.brief!==undefined ? '<div class="cd"><h2>📋 Host brief</h2><div class="sub">Anything the host must know for this party — shown at the top of their event brief.</div><textarea id="e_brief" placeholder="e.g. Dad will do a surprise magic trick after cake; keep the kids seated.">'+esc(c.brief||'')+'</textarea></div>' : '')
+    + '<div class="cd"><h2>📖 Storyline</h2>'+(opts.hint?'<div class="sub">'+opts.hint+'</div>':'')+'<textarea id="e_story" placeholder="The story of the party, in short paragraphs.">'+esc(c.storyline||'')+'</textarea></div>'
+    + '<div class="cd"><h2>🎤 Script</h2><textarea id="e_script" placeholder="What the host says, when. One cue per line, e.g.&#10;Entry: Welcome, young wizards…">'+esc(c.script||'')+'</textarea></div>'
+    + '<div class="cd"><h2>❓ Quiz</h2><div class="sub">One question per line. Answer after a | sign, e.g. <i>What is Harry\'s owl called? | Hedwig</i></div><textarea id="e_quiz" style="min-height:160px">'+esc(q)+'</textarea></div>'
+    + '<div class="cd"><h2>🎲 Games</h2><div class="sub">e.g. Guess in 10 — the words / clues one per line.</div><div id="e_games">'+(c.games||[]).map(gameHtml).join('')+'</div>'
+    + '<button class="btn g" style="margin-top:10px" onclick="addGame()">+ Add a game</button></div>';
+}
+function gameHtml(g){
+  g = g || {name:'', how:'', items:[]};
+  return '<div class="game"><input type="text" class="g_name" placeholder="Game name, e.g. Guess in 10" value="'+esc(g.name)+'">'
+    + '<label>How to play (short)</label><textarea class="g_how" style="min-height:60px">'+esc(g.how||'')+'</textarea>'
+    + '<label>Words / questions / clues — one per line</label><textarea class="g_items">'+esc((g.items||[]).join('\n'))+'</textarea>'
+    + '<div style="text-align:right"><a href="javascript:void 0" onclick="this.closest(\'.game\').remove()" style="color:var(--rd);font-size:13px">Remove game</a></div></div>';
+}
+function addGame(){ document.getElementById('e_games').insertAdjacentHTML('beforeend', gameHtml()); }
+function readEditor(){
+  const v = id => (document.getElementById(id)||{}).value || '';
+  return {
+    brief: v('e_brief'), storyline: v('e_story'), script: v('e_script'),
+    quiz: v('e_quiz').split('\n').map(l=>l.trim()).filter(Boolean).map(l=>{ const i=l.indexOf('|'); return i<0 ? {q:l, a:''} : {q:l.slice(0,i).trim(), a:l.slice(i+1).trim()}; }),
+    games: [...document.querySelectorAll('#e_games .game')].map(g=>({name:g.querySelector('.g_name').value.trim(), how:g.querySelector('.g_how').value.trim(),
+      items:g.querySelector('.g_items').value.split('\n').map(x=>x.trim()).filter(Boolean)})).filter(g=>g.name)
+  };
+}
+/* ── themes ── */
+async function themes(){
+  history.replaceState(null,'',location.pathname);
+  let d; try{ d = await call('/api/admin/theme-content'); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; }
+  app.innerHTML = '<a href="hub.html">‹ Team app</a><h1>🎤 Host content</h1><div class="sub">Storyline, script, quiz and games per theme — hosts see them in the Host app for every party of that theme. For one party\'s extras, use the link on its ops sheet.</div>'
+    + d.themes.map(t=>'<div class="cd lst" onclick="openTheme(\''+esc(t.key)+'\')"><b>'+esc(t.title)+'</b>'
+      + '<div>'+(t.counts.storyline?'<span class="pill">Storyline</span>':'')+(t.counts.script?'<span class="pill">Script</span>':'')
+      + (t.counts.quiz?'<span class="pill">'+t.counts.quiz+' quiz questions</span>':'')+(t.counts.games?'<span class="pill">'+t.counts.games+' games</span>':'')
+      + (!t.counts.storyline&&!t.counts.script&&!t.counts.quiz&&!t.counts.games?'<span class="sub">Nothing added yet</span>':'')+'</div></div>').join('')
+    + '<div class="cd"><b>+ New theme</b><input type="text" id="nt" placeholder="e.g. Jungle safari" style="margin-top:8px"><div style="margin-top:8px"><button class="btn" onclick="newTheme()">Add theme</button></div></div>';
+}
+function newTheme(){ const t = document.getElementById('nt').value.trim(); if(!t) return; openTheme(t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), t); }
+let TH = null;
+async function openTheme(key, newTitle){
+  history.replaceState(null,'','?theme='+key);
+  if(newTitle) TH = {key, title:newTitle, match_words:newTitle.toLowerCase(), content:{}};
+  else { try{ TH = await call('/api/admin/theme-content/'+encodeURIComponent(key)); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; } }
+  app.innerHTML = '<a href="javascript:void 0" onclick="themes()">‹ All themes</a><h1>'+esc(TH.title)+'</h1>'
+    + (TH.updated_at?'<div class="sub">Last saved '+esc(TH.updated_at)+(TH.updated_by?' by '+esc(TH.updated_by):'')+'</div>':'')
+    + '<div class="cd"><label style="margin-top:0">Theme name</label><input type="text" id="t_title" value="'+esc(TH.title)+'">'
+    + '<label>Used for bookings whose theme or activities mention (comma separated)</label><input type="text" id="t_words" value="'+esc(TH.match_words)+'"></div>'
+    + editorHtml(TH.content)
+    + '<div class="bar"><button class="btn" onclick="saveTheme()">Save</button><span class="sub" id="msg"></span></div>';
+}
+async function saveTheme(){
+  try{ TH = await call('/api/admin/theme-content/'+encodeURIComponent(TH.key), {title:document.getElementById('t_title').value, match_words:document.getElementById('t_words').value, content:readEditor(), changed_by:who()});
+       document.getElementById('msg').textContent = '✓ Saved'; }
+  catch(e){ if(e.message!=='auth') alert(e.message); }
+}
+/* ── one party (from the ops sheet) ── */
+let PT = null;
+async function party(){
+  try{ PT = await call('/api/admin/party-host-content/'+LEAD); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; }
+  const th = PT.theme, tc = (th||{}).content||{};
+  app.innerHTML = '<h1>'+esc(PT.title)+'</h1><div class="sub">What the host sees in the Host app for this party. Extras are added on top of the theme\'s content.</div>'
+    + '<div class="cd"><label style="margin-top:0">Theme content used</label><select id="p_theme"><option value="">'+(th&&!PT.theme_key?'Automatic — '+esc(th.title):'Automatic')+'</option>'
+    + PT.themes.map(t=>'<option value="'+esc(t.key)+'"'+(PT.theme_key===t.key?' selected':'')+'>'+esc(t.title)+'</option>').join('')+'</select>'
+    + (th ? '<div class="sub" style="margin-top:8px">From '+esc(th.title)+': '+(tc.storyline?'storyline, ':'')+(tc.script?'script, ':'')+(tc.quiz||[]).length+' quiz questions, '+(tc.games||[]).length+' games · <a href="theme-content.html?theme='+esc(th.key)+'" target="_blank">edit the theme</a></div>'
+          : '<div class="sub" style="margin-top:8px">No theme matches this booking — pick one above, or add everything below.</div>')+'</div>'
+    + editorHtml(PT.content, {brief:true, hint:'Extra for this party only — added after the theme\'s storyline.'})
+    + '<div class="bar"><button class="btn" onclick="saveParty()">Save</button><span class="sub" id="msg"></span></div>';
+}
+async function saveParty(){
+  try{ PT = await call('/api/admin/party-host-content/'+LEAD, {theme_key:document.getElementById('p_theme').value||null, content:readEditor(), changed_by:who()});
+       document.getElementById('msg').textContent = '✓ Saved — the host sees it now'; }
+  catch(e){ if(e.message!=='auth') alert(e.message); }
+}
+(function(){ const t = (/[?&]theme=([a-z0-9-]+)/.exec(location.search)||[])[1]; if(LEAD) party(); else if(t) openTheme(t); else themes(); })();
+</script>
+</body>
+</html>

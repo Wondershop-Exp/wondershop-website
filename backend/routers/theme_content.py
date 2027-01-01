@@ -1,0 +1,183 @@
+"""
+Host app content — 2027-01-01, per Shruti: "a page for the event/theme, like
+for harry potter/spy/cricket/under the sea to add in this content (mobile
+friendly) and then also an option in the ops sheet in case I need to add any
+more questions etc. The event brief also should be edited in the ops sheet."
+
+  theme_content       per theme: storyline, script, quiz [{q,a}], games
+                      [{name, how, items[]}]; match_words pick the theme for a
+                      booking (its theme + activities).
+  party_host_content  per booking: extra quiz questions / games / script
+                      notes added on top of the theme's, plus the host brief.
+
+  GET  /api/admin/theme-content                 themes
+  GET  /api/admin/theme-content/{key}           one theme
+  POST /api/admin/theme-content/{key}           save (creates a new theme)
+  GET  /api/admin/party-host-content/{lead_id}  the party's theme + extras
+  POST /api/admin/party-host-content/{lead_id}  save extras / brief / theme
+Page: theme-content.html (themes) · theme-content.html?lead=ID (one party,
+linked from the ops sheet). Migration 105.
+"""
+import json
+import re
+from typing import Optional
+
+from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel
+
+from database import database
+from routers.admin import _require_admin, _to_ist_str
+
+router = APIRouter()
+
+
+def _admin(pw):
+    if _require_admin(pw) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+
+
+def _j(v, d):
+    if v is None:
+        return d
+    if isinstance(v, (dict, list)):
+        return v
+    try:
+        return json.loads(v)
+    except (TypeError, ValueError):
+        return d
+
+
+def _s(v, n) -> str:
+    return str(v or "").strip()[:n]
+
+
+def clean(c: dict, party: bool = False) -> dict:
+    c = c if isinstance(c, dict) else {}
+    out = {
+        "storyline": _s(c.get("storyline"), 20000),
+        "script": _s(c.get("script"), 20000),
+        "quiz": [{"q": _s(x.get("q"), 300), "a": _s(x.get("a"), 200)} for x in (c.get("quiz") or [])[:200]
+                 if isinstance(x, dict) and _s(x.get("q"), 300)],
+        "games": [{"name": _s(g.get("name"), 80), "how": _s(g.get("how"), 2000),
+                   "items": [_s(i, 200) for i in (g.get("items") or [])[:300] if _s(i, 200)]}
+                  for g in (c.get("games") or [])[:30] if isinstance(g, dict) and _s(g.get("name"), 80)],
+    }
+    if party:
+        out["brief"] = _s(c.get("brief"), 5000)
+    return out
+
+
+class ThemeIn(BaseModel):
+    title: str
+    match_words: Optional[str] = ""
+    content: dict = {}
+    changed_by: Optional[str] = None
+
+
+class PartyIn(BaseModel):
+    theme_key: Optional[str] = None
+    content: dict = {}
+    changed_by: Optional[str] = None
+
+
+def _row(r) -> dict:
+    return {"key": r["key"], "title": r["title"], "match_words": r["match_words"] or "",
+            "content": clean(_j(r["content"], {})), "updated_at": _to_ist_str(r["updated_at"]), "updated_by": r["updated_by"]}
+
+
+@router.get("/admin/theme-content")
+async def themes(x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    rows = await database.fetch_all("SELECT * FROM theme_content ORDER BY title")
+    out = []
+    for r in rows:
+        c = clean(_j(r["content"], {}))
+        out.append({"key": r["key"], "title": r["title"], "match_words": r["match_words"] or "",
+                    "counts": {"storyline": bool(c["storyline"]), "script": bool(c["script"]),
+                               "quiz": len(c["quiz"]), "games": len(c["games"])},
+                    "updated_at": _to_ist_str(r["updated_at"])})
+    return {"themes": out}
+
+
+@router.get("/admin/theme-content/{key}")
+async def theme(key: str, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    r = await database.fetch_one("SELECT * FROM theme_content WHERE key = :k", values={"k": key})
+    if not r:
+        raise HTTPException(status_code=404, detail="Theme not found.")
+    return _row(r)
+
+
+@router.post("/admin/theme-content/{key}")
+async def save_theme(key: str, body: ThemeIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    key = re.sub(r"[^a-z0-9-]+", "-", key.lower()).strip("-")[:40]
+    if not key or not body.title.strip():
+        raise HTTPException(status_code=400, detail="Give the theme a name.")
+    await database.execute(
+        """INSERT INTO theme_content (key, title, match_words, content, updated_by, updated_at)
+           VALUES (:k, :t, :m, CAST(:c AS JSONB), :by, NOW())
+           ON CONFLICT (key) DO UPDATE SET title = EXCLUDED.title, match_words = EXCLUDED.match_words,
+               content = EXCLUDED.content, updated_by = EXCLUDED.updated_by, updated_at = NOW()""",
+        values={"k": key, "t": _s(body.title, 80), "m": _s(body.match_words, 200),
+                "c": json.dumps(clean(body.content)), "by": _s(body.changed_by, 80) or None})
+    return await theme(key, x_admin_password)
+
+
+async def match_theme(lead_id: int) -> Optional[dict]:
+    """The theme for a booking: the one chosen on the party, else the first
+    whose match words appear in the booking's theme / activities / title."""
+    p = await database.fetch_one("SELECT theme_key FROM party_host_content WHERE lead_id = :id", values={"id": lead_id})
+    if p and p["theme_key"]:
+        r = await database.fetch_one("SELECT * FROM theme_content WHERE key = :k", values={"k": p["theme_key"]})
+        if r:
+            return _row(r)
+    lead = await database.fetch_one(
+        """SELECT l.theme, COALESCE((SELECT o.customer_choice_override FROM booking_field_overrides o
+                  WHERE o.lead_id = l.lead_id AND o.field_key = 'svc_activities' LIMIT 1), '') AS acts,
+                  COALESCE((SELECT o.customer_choice_override FROM booking_field_overrides o
+                  WHERE o.lead_id = l.lead_id AND o.field_key = 'theme' LIMIT 1), '') AS theme2,
+                  EXISTS (SELECT 1 FROM spy_clue_jobs j WHERE j.lead_id = l.lead_id) AS spyjob
+           FROM leads l WHERE l.lead_id = :id""", values={"id": lead_id})
+    if not lead:
+        return None
+    blob = f"{lead['theme'] or ''} {lead['theme2'] or ''} {lead['acts'] or ''} {'spy' if lead['spyjob'] else ''}".lower()
+    rows = await database.fetch_all("SELECT * FROM theme_content ORDER BY title")
+    # Harry Potter spy → Harry Potter first (its own story), spy otherwise
+    rows = sorted(rows, key=lambda r: 0 if r["key"] == "harry-potter" else 1)
+    for r in rows:
+        words = [w.strip().lower() for w in (r["match_words"] or "").split(",") if w.strip()]
+        if any(w in blob for w in words):
+            return _row(r)
+    return None
+
+
+async def party_content(lead_id: int) -> dict:
+    p = await database.fetch_one("SELECT * FROM party_host_content WHERE lead_id = :id", values={"id": lead_id})
+    return {"theme_key": p["theme_key"] if p else None, "content": clean(_j(p["content"], {}) if p else {}, party=True),
+            "updated_at": _to_ist_str(p["updated_at"]) if p else None, "updated_by": p["updated_by"] if p else None}
+
+
+@router.get("/admin/party-host-content/{lead_id}")
+async def get_party(lead_id: int, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    th = await match_theme(lead_id)
+    all_t = await database.fetch_all("SELECT key, title FROM theme_content ORDER BY title")
+    lead = await database.fetch_one("SELECT child_names, event_date FROM leads WHERE lead_id = :id", values={"id": lead_id})
+    child = (str(lead["child_names"] or "").split(",")[0] or "").strip().split(" ")[0].title() if lead else ""
+    return {"lead_id": lead_id, "title": (f"{child}'s party" if child else "Party") + f" · #{lead_id}",
+            "theme": th, "themes": [{"key": r["key"], "title": r["title"]} for r in all_t],
+            **(await party_content(lead_id))}
+
+
+@router.post("/admin/party-host-content/{lead_id}")
+async def save_party(lead_id: int, body: PartyIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await database.execute(
+        """INSERT INTO party_host_content (lead_id, theme_key, content, updated_by, updated_at)
+           VALUES (:id, :t, CAST(:c AS JSONB), :by, NOW())
+           ON CONFLICT (lead_id) DO UPDATE SET theme_key = EXCLUDED.theme_key, content = EXCLUDED.content,
+               updated_by = EXCLUDED.updated_by, updated_at = NOW()""",
+        values={"id": lead_id, "t": _s(body.theme_key, 40) or None, "c": json.dumps(clean(body.content, party=True)),
+                "by": _s(body.changed_by, 80) or None})
+    return await get_party(lead_id, x_admin_password)

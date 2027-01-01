@@ -436,6 +436,24 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
     if (val("child_entry") or "").strip():
         out.append("<div style='border:2px solid #F6C667;background:#FFF7E6;border-radius:10px;padding:10px 14px;margin:12px 0'>"
                    f"<b>🎂 Birthday child entry</b><div style='white-space:pre-wrap;margin-top:4px'>{_nl(val('child_entry'))}</div></div>")
+    # Host app content + host brief for this party (2027-01-01, per Shruti)
+    if is_admin:
+        try:
+            from routers.theme_content import match_theme, party_content
+            _th = await match_theme(lead_id)
+            _pc = (await party_content(lead_id))["content"]
+        except Exception:
+            _th, _pc = None, {}
+        _tc = (_th or {}).get("content") or {}
+        _bits = [f"{len(_tc.get('quiz') or []) + len(_pc.get('quiz') or [])} quiz questions",
+                 f"{len(_tc.get('games') or []) + len(_pc.get('games') or [])} games",
+                 "storyline" if (_tc.get("storyline") or _pc.get("storyline")) else "no storyline",
+                 "script" if (_tc.get("script") or _pc.get("script")) else "no script"]
+        out.append("<div class='noprint' style='border:1px solid #E3DCEE;border-radius:10px;padding:10px 14px;margin:12px 0'>"
+                   f"<b>🎤 Host app</b> — {_e((_th or {}).get('title') or 'no theme matched')}: {_e(', '.join(_bits))} · "
+                   f"<a href='{SITE}theme-content.html?lead={lead_id}' target='_blank'>add questions / games / host brief</a>"
+                   + (f"<div style='margin-top:6px;white-space:pre-wrap'><b>📌 Host brief:</b> {_nl(_pc.get('brief'))}</div>" if _pc.get("brief") else "")
+                   + "</div>")
     # Host checklist link (2026-12-24, per Shruti — its own page of checkboxes, linked here)
     if is_admin:
         try:

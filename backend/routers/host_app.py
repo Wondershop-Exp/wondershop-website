@@ -173,7 +173,20 @@ async def party(lead_id: int, body: CodeIn, request: Request):
     except Exception:
         pass
 
+    # Host content (2027-01-01): the theme's, plus this party's extras
+    from routers.theme_content import match_theme, party_content
+    th = await match_theme(lead_id)
+    pc = (await party_content(lead_id))["content"]
+    tc = (th or {}).get("content") or {}
+    content = {
+        "storyline": "\n\n".join(x for x in [tc.get("storyline", ""), pc.get("storyline", "")] if x),
+        "script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
+        "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
+        "games": (tc.get("games") or []) + (pc.get("games") or []),
+    }
+
     return {
+        "content": content, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
         "lead_id": lead_id, "title": (f"{x['child']}'s party" if x["child"] else "Party") + f" · #{lead_id}",
         "my_roles": x["roles"], "theme": val("theme") or x["theme"],
         "brief": {
