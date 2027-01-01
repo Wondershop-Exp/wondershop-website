@@ -435,6 +435,8 @@ async def print_doc(token: str, hid: int):
            WHERE p.share_token = :t AND d.id = :id""", values={"t": token, "id": hid})
     if not r:
         raise HTTPException(404, "This document isn't on this packing list any more.")
+    if r["kind"] == "score" and r["lead_id"] and r["file_data"] is None:
+        return await score_sheet(r["lead_id"])
     if r["file_data"] is not None:
         return Response(content=bytes(r["file_data"]), media_type=r["file_mime"] or "application/octet-stream",
                         headers={"Content-Disposition": f'inline; filename="{(r["file_name"] or "file").replace(chr(34), "")}"'})
@@ -574,6 +576,8 @@ async def print_what(token: str, what: str):
             facts = {"Date": l["event_date"].strftime("%d %b %Y") if l["event_date"] else "",
                      "Birthday child": str(l["child_names"] or "").split(",")[0].strip(), "Age": str(l["child_ages"] or ""),
                      "Kids": str(l["kids_count"] or ""), "Host": ""}
+    if what == "score" and lst["lead_id"]:   # always this party's own sheet, agreed format (2027-01-01)
+        return await score_sheet(lst["lead_id"])
     doc = await database.fetch_one("SELECT * FROM packaging_host_docs WHERE list_id = :l AND kind = :k AND file_data IS NULL ORDER BY id LIMIT 1",
                                    values={"l": lst["id"], "k": what})
     if doc:   # an edited copy in this list's Host folder wins
