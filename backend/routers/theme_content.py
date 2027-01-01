@@ -345,6 +345,20 @@ def parse_guess_lines(items: list) -> list:
     return [f"{a} | " + " || ".join(c) for a, c in cards if c] or items
 
 
+def split_run_on(item: str) -> str:
+    """A card whose clues came as one run of sentences ("ANSWER | I am x. I
+    belong y. …") → one clue per sentence (2027-01-01, per Shruti)."""
+    if "|" not in item:
+        return item
+    ans, _, rest = item.partition("|")
+    parts = [c.strip() for c in re.split(r"\|\|?", rest) if c.strip()]
+    if len(parts) == 1:
+        sents = [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z])", parts[0]) if x.strip()]
+        if len(sents) >= 3:
+            parts = sents
+    return f"{ans.strip()} | " + " || ".join(parts)
+
+
 def merge_guess(games: list) -> list:
     """One Guess in 10 game: every Guess in 10 source merged, each answer once
     (2027-01-01, per Shruti — "duplicate guess in 10")."""
@@ -352,7 +366,7 @@ def merge_guess(games: list) -> list:
     for g in games:
         if not re.search(r"guess", g.get("name") or "", re.I):
             out.append(g); continue
-        items = parse_guess_lines(list(g.get("items") or []))
+        items = [split_run_on(i) for i in parse_guess_lines(list(g.get("items") or []))]
         if g10 is None:
             g10 = {"name": "Guess in 10", "how": g.get("how") or "", "items": []}
             out.append(g10)
