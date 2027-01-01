@@ -103,6 +103,7 @@ function runCard(){
     const n = s.items.length, d = s.items.filter((_,i)=>(T[s.key+'|'+i]||{}).done).length;
     h += '<div class="sec">'+esc(s.name)+(s.auto?' <span class="auto">auto from the booking</span>':'')+'<span>'+d+'/'+n+'</span></div>'
       + (s.who ? '<div class="sub" style="padding:8px 16px 0">👤 '+esc(s.who)+'</div>' : '')
+      + (s.bullets?'<ul style="margin:8px 16px 4px 34px;padding:0;color:#374151;font-size:15px;line-height:1.6">'+s.bullets.map(b=>'<li>'+esc(b)+'</li>').join('')+'</ul>':'')
       + (s.pic ? '<img src="'+esc(s.pic)+'" alt="" style="display:block;margin:10px 16px 4px;border-radius:12px;max-height:200px;max-width:calc(100% - 32px);object-fit:cover">' : '')
       + (s.plans||[]).map(fp=>'<div style="margin:10px 16px 4px"><div style="font-size:12px;color:#6B7280;margin-bottom:4px">🗺️ '+esc(fp.name)+'</div>'+(fp.img?'<a href="'+esc(fp.img)+'" target="_blank" rel="noopener"><img src="'+esc(fp.img)+'" alt="Floor plan" style="display:block;width:100%;border-radius:10px;border:1px solid #ECEEF1"></a>':((window.FloorMap&&FloorMap.svg(fp.map))||''))+'</div>').join('')
       + (s.key==='furniture' ? '<div style="margin:8px 16px"><label class="btn g" style="cursor:pointer;display:inline-block;font-size:13px;padding:7px 12px">📤 Upload floor plan picture<input type="file" accept="image/*" style="display:none" onchange="fpUpload(this)"></label>'+((s.plans||[]).some(p=>p.img)?' <a href="javascript:void 0" onclick="fpRemove()" style="color:var(--rd);font-size:13px">remove uploaded plan</a>':'')+'</div>' : '');

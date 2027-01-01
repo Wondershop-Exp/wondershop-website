@@ -249,8 +249,8 @@ async def _plans(lead_id: int) -> list:
     return out
 
 
-STANDARD = ["decor", "auto-hygiene", "furniture", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
-            "auto-briefing", "auto-client"]
+STANDARD = ["auto-client", "auto-hygiene", "decor", "furniture", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
+            "auto-briefing"]
 
 
 async def live(lead_id: int, stations: list) -> list:
@@ -282,23 +282,39 @@ async def live(lead_id: int, stations: list) -> list:
     # "No" asks who / what and becomes a red flag.
     hygiene = {"key": "auto-hygiene", "name": "Hygiene & team", "who": "", "auto": True,
                "items": ["Team ready by", "No garbage on the floor", "Team neatly dressed — Wondershop T-shirt, hair tied",
+                         "Proper dress code", "Host badge on", "Host folder with the host", "App set up on the host's phone",
                          "Everyone on time"],
-               "types": ["time", "yn", "yn", "yn"], "ask": ["", "What / where?", "Who isn't?", "Who was late?"]}
-    briefing = {"key": "auto-briefing", "name": "Team briefing", "who": hosts, "auto": True, "items": brief}
+               "types": ["time", "yn", "yn", "yn", "yn", "yn", "yn", "yn"],
+               "ask": ["", "What / where?", "Who isn't?", "Who isn't?", "What happened?", "What's missing?", "What's not working?", "Who was late?"]}
+    # one tick for the whole briefing (2027-01-01, per Shruti) — the points are bullets
+    briefing = {"key": "auto-briefing", "name": "Team briefing", "who": hosts, "auto": True, "bullets": brief,
+                "items": ["Team briefing done — covered all the points above"]}
     client = {"key": "auto-client", "name": "Meet the client", "who": hosts, "auto": True,
               "items": ["Meet the client — introduce yourself, confirm timings & the plan"]}
     spy = []
+    by_no = {}
+    for r in team:
+        m = re.search(r"station\s*(\d+)", f"{r.get('details') or ''} {r.get('category') or ''}", re.I)
+        if m:
+            by_no.setdefault(int(m.group(1)), r["partner"].strip())
     try:
         job = await database.fetch_one(
             "SELECT station_setup FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
+        if not job:   # jobs made without the booking: same date + the child's name in the title
+            ld = await database.fetch_one("SELECT event_date, child_names FROM leads WHERE lead_id = :id", values={"id": lead_id})
+            child = (str(ld["child_names"] or "").split(",")[0].strip().split(" ")[0]) if ld else ""
+            if ld and ld["event_date"] and child:
+                job = await database.fetch_one(
+                    "SELECT station_setup FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
+                    values={"d": ld["event_date"], "c": f"%{child}%"})
         for n, x in enumerate(_j(job["station_setup"], []) if job else [], 1):
-            bits = [x.get("room") or f"Station {n}", x.get("activity") or "", x.get("volunteer") or ""]
-            spy.append(f"Station {n}: " + " — ".join(b for b in bits if b) if x.get("room") else " — ".join(b for b in bits if b))
+            who = by_no.get(n) or x.get("volunteer") or ""
+            bits = [x.get("room") or f"Station {n}", x.get("activity") or "", who]
+            spy.append(" — ".join(b for b in bits if b))
     except Exception:
         logger.exception(f"Lead #{lead_id}: host checklist couldn't read the spy matrix")
     if not spy:
-        rows = [(int(m.group(1)), r) for r in team for m in [re.search(r"station\s*(\d+)", (r.get("details") or ""), re.I)] if m]
-        spy = [f"Station {n} — {r['partner'].strip()}" for n, r in sorted(rows, key=lambda x: x[0])]
+        spy = [f"Station {n} — {w}" for n, w in sorted(by_no.items())]
 
     # Standard sections (2027-01-01, per Shruti): saved edits win; sections
     # a saved list doesn't have yet come from a fresh build of the booking.
@@ -329,6 +345,17 @@ async def live(lead_id: int, stations: list) -> list:
         sec = dict(sec)
         if k == "furniture":
             sec["plans"] = await _plans(lead_id)
+        if k == "engagement":
+            from ops_sheet import activity_coverage
+            names = [r["partner"].strip() for r in team]
+            items = []
+            for it in sec.get("items") or []:
+                base = re.split(r"\s+[-—–]\s+", it)[0]
+                if "spy" in base.lower() or any(n.lower() in it.lower() for n in names):
+                    items.append(it); continue
+                who = [w for _a, ws in activity_coverage([base], [r for r in team if not re.search(r"station\s*\d", r.get("details") or "", re.I)]) for w in ws]
+                items.append(it + (f" — {', '.join(who)}" if who else ""))
+            sec["items"] = items
         if k == "decor":
             sec["who"] = ""   # the host doesn't need the decorator's name
             sec["items"] = [i for i in sec.get("items") or [] if not re.search(r"wondershop t-?shirt", i, re.I)]   # now under Hygiene
