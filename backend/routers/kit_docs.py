@@ -310,6 +310,21 @@ async def delete_host_doc(hid: int, x_admin_password: Optional[str] = Header(Non
 
 # ─── print page for the packing team ──────────────────────────────────────
 
+def guess_html(items: list) -> str:
+    """Guess in 10 cards: 'ANSWER | clue 1 || clue 2 …' → a card per answer
+    with its 10 clues (points 10 → 1); plain lines stay a numbered list."""
+    e = html.escape
+    if not any("|" in i for i in items):
+        return "<ol class='g'>" + "".join(f"<li>{e(i)}</li>" for i in items) + "</ol>"
+    out = []
+    for n, it in enumerate(items, 1):
+        ans, _, clues = it.partition("|")
+        cl = [c.strip() for c in clues.split("||") if c.strip()]
+        out.append(f"<div class='q' style='break-inside:avoid;padding:8px 0'><b>Card {n:02d} — {e(ans.strip().upper())}</b>"
+                   + "<ol style='margin:4px 0 0 18px;padding:0'>" + "".join(f"<li>{e(c)} <span style='color:#999;font-size:12px'>({10 - i} pts)</span></li>" for i, c in enumerate(cl)) + "</ol></div>")
+    return "".join(out)
+
+
 def _render(kind: str, body: str, facts: dict) -> str:
     e = html.escape
     if kind == "score":
@@ -344,8 +359,7 @@ def _render(kind: str, body: str, facts: dict) -> str:
             out.append(f"<div class='q'><b>{n}.</b> {e(q.strip())}" + (f"<div class='a'>Answer: {e(a.strip())}</div>" if a.strip() else "") + "</div>")
         return "".join(out)
     if kind == "guess":
-        items = [l.strip() for l in body.splitlines() if l.strip()]
-        return "<ol class='g'>" + "".join(f"<li>{e(i)}</li>" for i in items) + "</ol>"
+        return guess_html([l.strip() for l in body.splitlines() if l.strip()])
     return f"<div class='tx'>{e(body)}</div>"
 
 
@@ -499,7 +513,7 @@ async def print_what(token: str, what: str):
         if gs:
             body = "".join(f"<h2 style='font-size:17px;margin:14px 0 4px'>{e(g['name'])}</h2>"
                            + (f"<div class='tx' style='color:#555'>{e(g.get('how') or '')}</div>" if g.get("how") else "")
-                           + "<ol class='g'>" + "".join(f"<li>{e(x)}</li>" for x in g.get("items") or []) + "</ol>" for g in gs)
+                           + guess_html(g.get("items") or []) for g in gs)
             return _a4("Guess in 10", facts, body)
     if what == "score":
         lib = await database.fetch_one("SELECT body FROM kit_docs WHERE kind = 'score' ORDER BY id LIMIT 1", values={})

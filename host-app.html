@@ -124,7 +124,10 @@ function view(k){
       + (q.a?'<div class="ans" style="display:none;margin-top:6px;color:var(--gr);font-weight:700">'+esc(q.a)+'</div>':'')+'</div>').join('');
   else if(k==='games') h = '<h1>🎲 Games</h1>' + C.games.map(g=>'<div class="cd"><b style="font-size:17px">'+esc(g.name)+'</b>'
       + (g.how?'<div class="sub" style="white-space:pre-wrap;margin-top:4px">'+esc(g.how)+'</div>':'')
-      + g.items.map((x,i)=>'<div class="tm"><span>'+(i+1)+'. '+esc(x)+'</span></div>').join('')+'</div>').join('');
+      + g.items.map((x,i)=>{ const p = x.split('|'); if(p.length<2) return '<div class="tm"><span>'+(i+1)+'. '+esc(x)+'</span></div>';
+          const cl = p.slice(1).join('|').split('||').map(c=>c.trim()).filter(Boolean);
+          return '<div class="tm" style="display:block"><b>Card '+(i+1)+'</b> <a href="javascript:void 0" onclick="this.nextElementSibling.style.display=\'inline\';this.remove()" style="font-size:13px">show answer</a><b style="display:none;color:var(--gr)"> — '+esc(p[0].trim())+'</b>'
+            + '<ol style="margin:4px 0 0 18px;padding:0;font-size:15px">'+cl.map((c,j)=>'<li>'+esc(c)+' <span class="sub">('+(10-j)+')</span></li>').join('')+'</ol></div>'; }).join('')+'</div>').join('');
   app.innerHTML = back + h;
   window.scrollTo(0,0);
 }
