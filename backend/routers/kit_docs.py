@@ -350,7 +350,7 @@ def guess_html(items: list) -> str:
     out = []
     for n, it in enumerate(items, 1):
         ans, _, clues = it.partition("|")
-        cl = [c.strip() for c in clues.split("||") if c.strip()]
+        cl = [c.strip() for c in re.split(r"\|\|?", clues) if c.strip()]
         out.append(f"<div class='q' style='break-inside:avoid;padding:8px 0'><b>Card {n:02d} — {e(ans.strip().upper())}</b>"
                    + "<ol style='margin:4px 0 0 18px;padding:0'>" + "".join(f"<li>{e(c)} <span style='color:#999;font-size:12px'>({10 - i} pts)</span></li>" for i, c in enumerate(cl)) + "</ol></div>")
     return "".join(out)
@@ -450,9 +450,10 @@ async def _party_bits(lead_id: int) -> dict:
     pc = (await party_content(lead_id))["content"]
     tc = await theme_full(th)
     fill = await fill_names(lead_id)
-    return fill({"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
+    from routers.theme_content import split_guess
+    return fill(split_guess({"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
             "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
-            "games": (tc.get("games") or []) + (pc.get("games") or [])})
+            "games": (tc.get("games") or []) + (pc.get("games") or [])}))
 
 
 async def _hunt_for(lead_id: int) -> Optional[dict]:

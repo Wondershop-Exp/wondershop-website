@@ -127,12 +127,17 @@ function view(k){
   else if(k==='quiz') h = '<h1>❓ Theme quiz</h1><div class="sub">Tap a question to see the answer.</div>'
     + C.quiz.map((q,i)=>'<div class="cd" onclick="this.querySelector(\'.ans\').style.display=\'block\'"><b>'+(i+1)+'. '+esc(q.q)+'</b>'
       + (q.a?'<div class="ans" style="display:none;margin-top:6px;color:var(--gr);font-weight:700">'+esc(q.a)+'</div>':'')+'</div>').join('');
-  else if(k==='games') h = '<h1>🎲 Games</h1>' + C.games.map(g=>'<div class="cd"><b style="font-size:17px">'+esc(g.name)+'</b>'
-      + (g.how?'<div class="sub" style="white-space:pre-wrap;margin-top:4px">'+esc(g.how)+'</div>':'')
-      + g.items.map((x,i)=>{ const p = x.split('|'); if(p.length<2) return '<div class="tm"><span>'+(i+1)+'. '+esc(x)+'</span></div>';
-          const cl = p.slice(1).join('|').split('||').map(c=>c.trim()).filter(Boolean);
-          return '<div class="tm" style="display:block"><b>Card '+(i+1)+'</b> <a href="javascript:void 0" onclick="this.nextElementSibling.style.display=\'inline\';this.remove()" style="font-size:13px">show answer</a><b style="display:none;color:var(--gr)"> — '+esc(p[0].trim())+'</b>'
-            + '<ol style="margin:4px 0 0 18px;padding:0;font-size:15px">'+cl.map((c,j)=>'<li>'+esc(c)+' <span class="sub">('+(10-j)+')</span></li>').join('')+'</ol></div>'; }).join('')+'</div>').join('');
+  else if(k==='games') h = '<h1>🎲 Games</h1>' + C.games.map(g=>{
+      const cards = g.items.filter(x=>x.indexOf('|')>=0);
+      let x = '<div class="cd" style="background:#F7F3FF;border-color:#E6DEF6"><div style="font-size:20px;font-weight:800">'+esc(g.name)+'</div>'
+        + (g.how ? '<div style="margin-top:6px;font-size:14px;line-height:1.55"><b>Rules</b><ul style="margin:4px 0 0 18px;padding:0">'+g.how.split('\n').filter(Boolean).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></div>' : '')
+        + (cards.length ? '<div class="sub" style="margin-top:6px">'+cards.length+' cards · tap “show answer” only after the guess</div>' : '') + '</div>';
+      x += g.items.map((it,i)=>{ const p = it.split('|'); if(p.length<2) return '<div class="cd">'+(i+1)+'. '+esc(it)+'</div>';
+        const cl = p.slice(1).join('|').split(/\|\|?/).map(c=>c.trim()).filter(Boolean);
+        return '<div class="cd"><div style="display:flex;justify-content:space-between;align-items:center"><b>Card '+(i+1)+'</b>'
+          + '<a href="javascript:void 0" data-a="'+esc(p[0].trim())+'" onclick="this.textContent=this.dataset.a;this.style.color=\'#1F9D74\';this.style.fontWeight=\'800\'" style="font-size:14px;color:var(--pu)">show answer</a></div>'
+          + '<ul style="margin:8px 0 0;padding:0;list-style:none">'+cl.map((c,j)=>'<li style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--li)"><span style="flex:0 0 auto;background:var(--grl);color:var(--gr);font-weight:800;font-size:12px;border-radius:6px;padding:2px 6px;min-width:46px;text-align:center">'+(10-j)+' pts</span><span style="font-size:15px;line-height:1.4">'+esc(c)+'</span></li>').join('')+'</ul></div>'; }).join('');
+      return x; }).join('');
   app.innerHTML = back + h;
   window.scrollTo(0,0);
 }

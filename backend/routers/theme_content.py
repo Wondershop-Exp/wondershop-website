@@ -239,6 +239,8 @@ async def theme_docs(th: Optional[dict]) -> dict:
         lines = [l.strip() for l in (r["body"] or "").splitlines() if l.strip()]
         if r["kind"] == "script":
             out["script"] += ("\n\n" if out["script"] else "") + (r["body"] or "")
+        elif r["kind"] == "quiz" and sum(l.count("|") >= 2 for l in lines) > len(lines) / 2:
+            out["games"].append({"name": "Guess in 10", "how": "", "items": lines})
         elif r["kind"] == "quiz":
             for l in lines:
                 q, _, a = l.partition("|")
@@ -256,3 +258,34 @@ async def theme_full(th: Optional[dict]) -> dict:
             "script": "\n\n".join(x for x in [tc.get("script", ""), d["script"]] if x),
             "quiz": (tc.get("quiz") or []) + d["quiz"],
             "games": (tc.get("games") or []) + d["games"]}
+
+
+
+GUESS_RULES = ("The host reads one clue at a time, starting with clue 1.\n"
+               "After each clue, a team may make one guess. Stop as soon as a team gets it right.\n"
+               "Points: clue 1 = 10, clue 2 = 9 … clue 10 = 1. The earlier they guess, the more they earn.\n"
+               "If nobody guesses after clue 10, reveal the answer.")
+
+
+def split_guess(c: dict) -> dict:
+    """Guess in 10 cards saved as quiz questions ("HEDWIG | clue | clue …")
+    move into a Guess in 10 game (2027-01-01, per Shruti)."""
+    quiz, cards = [], []
+    for q in c.get("quiz") or []:
+        a = q.get("a") or ""
+        if a.count("|") >= 2:
+            cards.append(f"{q.get('q', '').strip()} | " + " || ".join(x.strip() for x in re.split(r"\|\|?", a) if x.strip()))
+        else:
+            quiz.append(q)
+    games = list(c.get("games") or [])
+    if cards:
+        g = next((x for x in games if re.search(r"guess", x.get("name") or "", re.I)), None)
+        if g:
+            have = {i.split("|")[0].strip().lower() for i in g.get("items") or []}
+            g["items"] = list(g.get("items") or []) + [x for x in cards if x.split("|")[0].strip().lower() not in have]
+        else:
+            games.insert(0, {"name": "Guess in 10", "how": GUESS_RULES, "items": cards})
+    for g in games:
+        if re.search(r"guess", g.get("name") or "", re.I) and not (g.get("how") or "").strip():
+            g["how"] = GUESS_RULES
+    return dict(c, quiz=quiz, games=games)

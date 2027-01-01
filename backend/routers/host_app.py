@@ -243,7 +243,8 @@ async def party(lead_id: int, body: CodeIn, request: Request):
         "games": (tc.get("games") or []) + (pc.get("games") or []),
     }
 
-    content = _fill(content)
+    from routers.theme_content import split_guess
+    content = _fill(split_guess(content))
     return {
         "content": content, "event_lead": event_lead, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
         "lead_id": lead_id, "title": x["title"], "venue_type": x.get("venue_type"), "engagement": x.get("engagement"),
