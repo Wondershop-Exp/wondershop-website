@@ -183,8 +183,9 @@ function playGame(i){
       const p = it.split('|');
       if(p.length < 2){ h += '<div class="cd" style="font-size:18px">'+esc(it)+'</div>'; return; }
       const cl = p.slice(1).join('|').split(/\|\|?/).map(c=>c.trim()).filter(Boolean);
-      h += '<div class="cd" style="padding:14px 18px"><div style="font-size:22px;font-weight:800;color:#1F9D74;margin-bottom:6px">'+esc(p[0].trim().replace(/^card\s*\d+\s*[-—:]?\s*/i,''))+'</div>'
-        + '<ul style="margin:4px 0 0 20px;padding:0">'+cl.map((c,j)=>'<li style="padding:6px 0;font-size:18px;line-height:1.45"><span>'+esc(c)+'</span> <span style="white-space:nowrap;font-size:13px;font-weight:800;color:#6C4AB6;background:#EEE8FA;border-radius:6px;padding:1px 6px;margin-left:4px">'+(10-j)+' pts</span></li>').join('')+'</ul></div>';
+      h += '<div class="cd" style="padding:14px 18px"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;padding-bottom:8px;border-bottom:1px solid var(--li)"><b style="font-size:18px">Card '+(i+1)+'</b>'
+        + '<b style="font-size:17px;color:#1F9D74;text-align:right">'+esc(p[0].trim().replace(/^card\s*\d+\s*[-—:]?\s*/i,''))+'</b></div>'
+        + cl.map((c,j)=>'<div style="display:flex;gap:12px;align-items:flex-start;padding:9px 0;border-bottom:'+(j<cl.length-1?'1px solid var(--li)':'0')+'"><span style="flex:0 0 auto;min-width:54px;text-align:center;background:#E3F6EF;color:#1F9D74;font-weight:800;font-size:14px;border-radius:8px;padding:3px 6px">'+(10-j)+' pts</span><span style="font-size:18px;line-height:1.45">'+esc(c)+'</span></div>').join('')+'</div>';
     });
   }
   app.innerHTML = back + h; window.scrollTo(0,0);
