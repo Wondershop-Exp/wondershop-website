@@ -107,7 +107,7 @@ function runCard(){
     s.items.forEach((it,i)=>{ num++; const k = s.key+'|'+i, t = T[k]||{};
       h += '<div class="row'+(t.done?' on':'')+'"><div class="cbx'+(t.done?' on':'')+'" onclick="rcTick(\''+esc(k)+'\')">'+(t.done?'✓':'')+'</div><div class="n">'+num+'</div>'
         + '<div class="tx" onclick="if(event.target.tagName!==\'A\')rcTick(\''+esc(k)+'\')"><div class="t">'+esc(it).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">open link ↗</a>')+'</div>'
-        + (t.done?'<div class="ok">Checked'+(t.by?' by '+esc(t.by):'')+(t.at?' · '+esc(t.at):'')+'</div>':'')
+        + (t.done?'<div class="ok">'+(t.value?'⏰ '+esc(t.value)+' · ':'')+(t.flag?'Answered No':'Checked')+(t.by?' by '+esc(t.by):'')+(t.at?' · '+esc(t.at):'')+'</div>':'')
         + (t.flag?'<span class="rf">⚑ Red flag'+(t.note?': '+esc(t.note):'')+'</span>':'')+'</div></div>'; });
   });
   return h + '</div>';

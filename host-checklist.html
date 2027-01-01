@@ -89,7 +89,22 @@ function draw(){
       + (s.pic ? '<a href="'+esc(s.pic)+'" target="_blank" rel="noopener"><img class="pic" src="'+esc(s.pic)+'" alt="Decor picture"></a>' : '');
     s.items.forEach((it,i)=>{
       num++;
-      const k = s.key+'|'+i, t = V.ticks[k]||{};
+      const k = s.key+'|'+i, t = V.ticks[k]||{}, ty = (s.types||[])[i];
+      if(ty === 'time'){   // host types the time (2027-01-01)
+        h += '<div class="row'+(t.done?' on':'')+'"><div class="cb'+(t.done?' on':'')+'"></div><div class="n">'+num+'</div><div class="tx"><div class="t">'+esc(it)+'</div>'
+          + '<input type="time" value="'+esc(t.value||'')+'" onchange="setTime(\''+esc(k)+'\',this.value)" style="margin-top:6px;padding:6px 8px;border:1px solid var(--li);border-radius:8px;font-size:16px">'
+          + (t.done ? '<div class="meta ok">'+(t.by?esc(t.by)+' · ':'')+esc(t.at||'')+'</div>' : '')+'</div></div>';
+        return;
+      }
+      if(ty === 'yn'){   // Yes / No — No asks who / what and is a red flag
+        const yes = t.done && !t.flag, no = !!t.flag;
+        h += '<div class="row'+(yes?' on':'')+'"><div class="cb'+(yes?' on':'')+'"></div><div class="n">'+num+'</div><div class="tx"><div class="t">'+esc(it)+'</div>'
+          + (no ? '<span class="badge r">⚑ '+esc(t.note||'No')+'</span>' : '')
+          + (t.done||no ? '<div class="meta'+(yes?' ok':'')+'">'+(t.by?esc(t.by)+' · ':'')+esc(t.at||'')+'</div>' : '')+'</div>'
+          + '<div style="display:flex;gap:6px"><button class="fl'+(yes?' on':'')+'" style="'+(yes?'border-color:var(--gr);color:var(--gr);background:var(--grl)':'')+'" onclick="yn(\''+esc(k)+'\',true)">Yes</button>'
+          + '<button class="fl'+(no?' on':'')+'" onclick="yn(\''+esc(k)+'\',false,\''+esc((s.ask||[])[i]||'What happened?')+'\')">No</button></div></div>';
+        return;
+      }
       h += '<div class="row'+(t.done?' on':'')+'">'
         + '<div class="cb'+(t.done?' on':'')+'" role="checkbox" aria-checked="'+(t.done?'true':'false')+'" onclick="tick(\''+esc(k)+'\')"></div>'
         + '<div class="n">'+num+'</div>'
@@ -113,6 +128,12 @@ async function save(key, st){
     if(!r.ok) throw new Error(b.detail || 'Could not save');
     V.ticks = b.ticks; V.progress = b.progress; draw();
   }catch(e){ toast('⚠ '+e.message+' — check your internet'); draw(); }
+}
+function setTime(key, v){ save(key, {done: !!v, value: v, flag:false, note:''}); }
+function yn(key, ok, ask){
+  if(ok){ save(key, {done:true, flag:false, note:''}); return; }
+  const who = prompt(ask || 'What happened?'); if(who === null) return;
+  save(key, {done:true, flag:true, note: who.trim() || 'No'});
 }
 function tick(key){ const t = V.ticks[key]||{}; save(key, {done: !t.done, flag: !!t.flag, note: t.note||''}); }
 function flag(key){

@@ -126,7 +126,6 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
     if has("addon_decor_welcome") or has("addon_decor_welcome_board"):
         decor.append("Welcome board — pick up from the decor job card")
     decor.append("A4 poster — pick up from the decor job card")
-    decor.append("Team in Wondershop T-shirts")
     pic = None
     if has("svc_decor"):
         decor.append("Main decor (backdrop) — matches the picture")
@@ -215,7 +214,7 @@ async def _row(lead_id: int):
     return await database.fetch_one("SELECT * FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
 
 
-STANDARD = ["decor", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
+STANDARD = ["decor", "auto-hygiene", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
             "auto-briefing", "auto-client"]
 
 
@@ -244,6 +243,12 @@ async def live(lead_id: int, stations: list) -> list:
              "Medical help — first-aid kit, nearest clinic", "Event flow & timings", "Chants (if we're doing them)"]
     if re.search(r"scavenger|horcrux|spy|treasure", blob):
         brief.append("Scavenger / Horcrux hunt — rules & hiding spots")
+    # Hygiene & team (2027-01-01, per Shruti): answers, not just ticks —
+    # "No" asks who / what and becomes a red flag.
+    hygiene = {"key": "auto-hygiene", "name": "Hygiene & team", "who": "", "auto": True,
+               "items": ["Team ready by", "No garbage on the floor", "Team neatly dressed — Wondershop T-shirt, hair tied",
+                         "Everyone on time"],
+               "types": ["time", "yn", "yn", "yn"], "ask": ["", "What / where?", "Who isn't?", "Who was late?"]}
     briefing = {"key": "auto-briefing", "name": "Team briefing", "who": hosts, "auto": True, "items": brief}
     client = {"key": "auto-client", "name": "Meet the client", "who": hosts, "auto": True,
               "items": ["Meet the client — introduce yourself, confirm timings & the plan"]}
@@ -281,12 +286,15 @@ async def live(lead_id: int, stations: list) -> list:
             order.append(briefing); continue
         if k == "auto-client":
             order.append(client); continue
+        if k == "auto-hygiene":
+            order.append(hygiene); continue
         sec = saved.pop(k, None) or fresh.get(k)
         if not sec:
             continue
         sec = dict(sec)
         if k == "decor":
             sec["who"] = ""   # the host doesn't need the decorator's name
+            sec["items"] = [i for i in sec.get("items") or [] if not re.search(r"wondershop t-?shirt", i, re.I)]   # now under Hygiene
         order.append(sec)
         if k == "engagement" and spy:
             order.append({"key": "auto-spy", "name": "🕵️ Spy stations", "who": "", "auto": True, "items": spy})
@@ -324,6 +332,7 @@ class TickIn(BaseModel):
     by: Optional[str] = None
     flag: bool = False          # red flag: something missing / wrong (2027-01-01)
     note: Optional[str] = None
+    value: Optional[str] = None  # e.g. "team ready by" time
 
 
 def _admin(pw):
@@ -410,7 +419,8 @@ async def public_tick(token: str, body: TickIn):
         values={"k": body.key, "id": r["id"],
                 "v": json.dumps({"done": bool(body.done), "by": _s(body.by, 40) or None,
                                  "at": datetime.now(IST).strftime("%I:%M %p"),
-                                 "flag": bool(body.flag), "note": _s(body.note, 200) or None})})
+                                 "flag": bool(body.flag), "note": _s(body.note, 200) or None,
+                                 "value": _s(body.value, 40) or None})})
     r = await _by_token(token)
     ticks = _j(r["ticks"], {})
     return {"ticks": ticks, "progress": _progress(st, ticks)}
