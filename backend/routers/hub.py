@@ -244,6 +244,7 @@ async def _host_lists(today) -> list:
         out.append({"lead_id": r["lead_id"], "title": (f"{child}'s party" if child else (r["parent_name"] or "Party")) + f" · #{r['lead_id']}",
                     "date": r["event_date"].isoformat(), "time": str(r["event_time"] or "")[:8], "venue": r["venue"] or "",
                     "made": bool(r["token"]), "opened": bool(r["opened_at"]), "done": done, "total": total,
+                    "flags": (sum(1 for x in st or [] for i in range(len(x.get("items") or [])) if ((tk or {}).get(f"{x.get('key')}|{i}") or {}).get("flag")) if r["token"] else 0),
                     "url": f"/host-checklist.html?t={r['token']}" if r["token"] else ""})
     return out
 

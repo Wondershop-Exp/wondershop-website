@@ -67,7 +67,7 @@ function drawList(){
     + '<input id="q" type="text" placeholder="🔍 Search a party…" value="'+esc(Q)+'" oninput="Q=this.value;drawList();const i=document.getElementById(\'q\');i.focus();i.setSelectionRange(i.value.length,i.value.length)">'
     + (H.length ? H.map(x=>'<div class="cd" onclick="openParty('+x.lead_id+')"><div class="r1"><span>'+esc(x.title)+'</span><span class="dt">'+esc(dLabel(x.date, T))+'</span></div>'
         + (x.venue?'<div class="sub">'+esc(x.venue)+'</div>':'')
-        + '<div class="sub" style="font-weight:700;margin-top:4px">'+(!x.made?'Not made yet':(x.total&&x.done>=x.total?'✅ All ticked':x.done+' of '+x.total+' ticked'+(x.opened?'':' · host hasn\'t opened it')))+'</div></div>').join('')
+        + '<div class="sub" style="font-weight:700;margin-top:4px">'+(!x.made?'Not made yet':(x.total&&x.done>=x.total?'✅ All ticked':x.done+' of '+x.total+' ticked'+(x.opened?'':' · host hasn\'t opened it')))+'</div>'+(x.flags?'<div style="color:var(--rd);font-weight:700;font-size:14px">⚑ '+x.flags+' red flag'+(x.flags>1?'s':'')+'</div>':'')+'</div>').join('')
       : '<div class="cd">No parties coming up.</div>');
 }
 async function openParty(id){
@@ -79,7 +79,7 @@ function drawParty(){
   const x = (LIST && LIST.hosts.find(h=>h.lead_id===CUR_ID)) || {title:'#'+CUR_ID};
   let h = '<a href="javascript:void 0" onclick="list()">‹ All parties</a><h1>'+esc(x.title)+'</h1>'
     + (x.date ? '<div class="sub">'+esc(dLabel(x.date, LIST.today))+(x.venue?' · '+esc(x.venue):'')+'</div>' : '')
-    + (CUR.saved ? '<div class="cd" style="margin-top:10px"><div class="sub">Host link'+(CUR.opened_at?' · opened '+esc(CUR.opened_at):' · not opened yet')+' · '+CUR.progress.done+'/'+CUR.progress.total+' ticked</div><div class="lnk">'+esc(CUR.link)+'</div>'
+    + (CUR.saved ? '<div class="cd" style="margin-top:10px"><div class="sub">Host link'+(CUR.opened_at?' · opened '+esc(CUR.opened_at):' · not opened yet')+' · '+CUR.progress.done+'/'+CUR.progress.total+' ticked</div>'+((CUR.progress.flags||[]).length?'<div style="color:var(--rd);font-size:14px;margin-top:4px"><b>⚑ Red flags:</b><br>'+CUR.progress.flags.map(f=>'• '+esc(f)).join('<br>')+'</div>':'')+'<div class="lnk">'+esc(CUR.link)+'</div>'
         + '<div class="bar"><button class="btn w" onclick="send()">Send to host on WhatsApp</button><button class="btn g" onclick="copyLink()">Copy link</button><a class="btn g" href="'+esc(CUR.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open</a></div></div>'
       : '<div class="sub" style="margin:10px 0">Not saved yet — check the list below and tap <b>Save & make link</b>.</div>');
   h += '<div class="sub" style="margin:6px 0 8px">One point per line. Keep them short.</div>';

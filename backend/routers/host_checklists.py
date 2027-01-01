@@ -207,7 +207,10 @@ async def _row(lead_id: int):
 def _progress(stations, ticks) -> dict:
     total = sum(len(s["items"]) for s in stations)
     done = sum(1 for s in stations for i in range(len(s["items"])) if (ticks.get(f"{s['key']}|{i}") or {}).get("done"))
-    return {"done": done, "total": total}
+    flags = [f"{s['name']}: {s['items'][i]}" + (f" — {t.get('note')}" if t.get("note") else "")
+             for s in stations for i in range(len(s["items"]))
+             for t in [ticks.get(f"{s['key']}|{i}") or {}] if t.get("flag")]
+    return {"done": done, "total": total, "flags": flags}
 
 
 def _link(token: str) -> str:
@@ -223,6 +226,8 @@ class TickIn(BaseModel):
     key: str
     done: bool = True
     by: Optional[str] = None
+    flag: bool = False          # red flag: something missing / wrong (2027-01-01)
+    note: Optional[str] = None
 
 
 def _admin(pw):
@@ -305,7 +310,8 @@ async def public_tick(token: str, body: TickIn):
         "UPDATE host_checklists SET ticks = jsonb_set(COALESCE(ticks, '{}'::jsonb), ARRAY[:k], CAST(:v AS JSONB)) WHERE id = :id",
         values={"k": body.key, "id": r["id"],
                 "v": json.dumps({"done": bool(body.done), "by": _s(body.by, 40) or None,
-                                 "at": datetime.now(IST).strftime("%I:%M %p")})})
+                                 "at": datetime.now(IST).strftime("%I:%M %p"),
+                                 "flag": bool(body.flag), "note": _s(body.note, 200) or None})})
     r = await _by_token(token)
     ticks = _j(r["ticks"], {})
     return {"ticks": ticks, "progress": _progress(st, ticks)}

@@ -184,6 +184,7 @@ function hostCard(x, T, mode){
   return '<div class="cd"><div class="r1"><span class="nm">'+esc(x.title)+'</span><span class="dt">'+esc(dLabel(x.date, T))+(x.time?' · '+t12(x.time):'')+'</span></div>'
     + (x.venue?'<div class="sub">'+esc(x.venue)+'</div>':'')
     + '<div class="sub" style="font-weight:700">'+st+'</div>'+(x.made?bar(x.done, x.total):'')
+    + (x.flags?'<div class="sub" style="color:var(--rd);font-weight:700">⚑ '+x.flags+' red flag'+(x.flags>1?'s':'')+'</div>':'')
     + '<div class="act" style="display:flex;gap:8px;margin-top:8px"><a href="javascript:void 0" onclick="hostOpen('+x.lead_id+',\''+mode+'\',0)">Open</a>'
     + '<a class="wa" href="javascript:void 0" onclick="hostOpen('+x.lead_id+',\''+mode+'\',1)">Send to host</a></div></div>';
 }
