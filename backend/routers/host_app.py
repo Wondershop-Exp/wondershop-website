@@ -178,9 +178,21 @@ async def party(lead_id: int, body: CodeIn, request: Request):
                         phones.setdefault(k.strip().lower(), ph)
     except Exception:
         pass
-    team = [{"name": r["partner"], "role": r["category"] or "", "details": r["details"] or "",
-             "phone": phones.get((r["partner"] or "").strip().lower(), "")}
+    # no partner / vendor numbers in the app (2027-01-01, per Shruti) — only the event lead's
+    team = [{"name": r["partner"], "role": r["category"] or "", "details": r["details"] or ""}
             for r in await team_rows(lead_id) if (r.get("partner") or "").strip()]
+    lead_name = (d.get("sales_lead") or "").strip()
+    lead_phone = ""
+    if lead_name:
+        try:
+            tc = await database.fetch_one(
+                "SELECT phone FROM training_codes WHERE phone IS NOT NULL AND phone <> '' AND LOWER(person_name) LIKE :n ORDER BY id DESC LIMIT 1",
+                values={"n": lead_name.split(" ")[0].lower() + "%"})
+            lead_phone = (tc["phone"] if tc else "") or phones.get(lead_name.lower(), "") or next(
+                (ph for k, ph in phones.items() if k.split(" ")[0] == lead_name.split(" ")[0].lower()), "")
+        except Exception:
+            lead_phone = ""
+    event_lead = {"name": lead_name or "Wondershop team", "phone": lead_phone or "+919004435362"}
 
     # Checklist link (made from the booking if not yet)
     from routers.hub import _open_host
@@ -233,7 +245,7 @@ async def party(lead_id: int, body: CodeIn, request: Request):
 
     content = _fill(content)
     return {
-        "content": content, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
+        "content": content, "event_lead": event_lead, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
         "lead_id": lead_id, "title": x["title"], "venue_type": x.get("venue_type"), "engagement": x.get("engagement"),
         "my_roles": x["roles"], "theme": val("theme") or x["theme"],
         "brief": {

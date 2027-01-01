@@ -106,6 +106,7 @@ async function openParty(id){
     + '<div class="sub">📍 '+esc([P.brief.venue, P.venue_type].filter(Boolean).join(' · '))+'</div>'
     + ((P.theme||P.engagement)?'<div class="sub">🎭 '+esc([P.theme, P.engagement].filter(Boolean).join(' · '))+'</div>':'')
     + P.my_roles.map(r=>'<span class="tag">You: '+esc(r)+'</span>').join('')
+    + (P.event_lead ? '<a href="tel:'+esc(P.event_lead.phone)+'" style="display:flex;align-items:center;justify-content:center;gap:8px;margin-top:12px;background:var(--gr);color:#fff;border-radius:14px;padding:12px;font-weight:700;text-decoration:none">📞 Call event lead — '+esc(P.event_lead.name)+'</a>' : '')
     + '<div class="grid">'
     + tile(P.checklist, '✅', 'Checklist', 'Tick before guests arrive')
     + '<div class="tile" onclick="brief()"><span class="e">📋</span><b>Event brief</b><small>Time, venue, team, notes</small></div>'
@@ -148,8 +149,9 @@ function brief(){
     + (b.entry ? '<div class="hl"><b>🎂 Birthday child entry</b>\n'+esc(b.entry)+'</div>' : '')
     + (b.notes ? '<div class="hl" style="background:#fff;border-color:var(--li)"><b>Notes</b>\n'+esc(b.notes)+'</div>' : '')
     + (b.changes ? '<div class="hl" style="background:#fff;border-color:var(--li)"><b>Changes</b>\n'+esc(b.changes)+'</div>' : '')
+    + (P.event_lead ? '<a href="tel:'+esc(P.event_lead.phone)+'" class="cd" style="display:block;text-align:center;background:var(--gr);color:#fff;font-weight:700;text-decoration:none">📞 Call event lead — '+esc(P.event_lead.name)+'</a>' : '')
     + '<div class="cd"><b>Team</b>' + (b.team.length ? b.team.map(t=>'<div class="tm"><span><b>'+esc(t.name)+'</b><br><span class="sub">'+esc([t.role, t.details].filter(Boolean).join(' — '))+'</span></span>'
-        + (t.phone ? '<a href="tel:'+esc(t.phone)+'">📞 Call</a>' : '')+'</div>').join('') : '<div class="sub">No one added yet.</div>') + '</div>';
+        +'</div>').join('') : '<div class="sub">No one added yet.</div>') + '</div>';
 }
 (function(){ if(!code()) return gate(); const m = /[?&]p=(\d+)/.exec(location.search); list().then(()=>{ if(m) openParty(+m[1]); }); })();
 </script>
