@@ -333,12 +333,13 @@ def parse_guess_lines(items: list) -> list:
     cards, cur = [], None
     for it in items:
         t = (it or "").strip()
-        m = re.match(r"^card\s*\d+\s*[|:\-–]\s*(.+)$", t, re.I)
+        m = re.match(r"^card\s*\d+\s*[|:\-–]\s*(.+)$", t, re.I) \
+            or re.match(r"^(?:\d+[.)]\s*)?answer\s*[:\-–]\s*(.+)$", t, re.I)   # "1. Answer: Virat Kohli" (2027-01-01, #1369)
         if m:
             cur = [m.group(1).strip(), []]; cards.append(cur); continue
         if cur is None or re.fullmatch(r"\d{1,2}", t):
             continue
-        t = re.sub(r"^\d{1,2}[.)]?\s+", "", t)
+        t = re.sub(r"^(?:\d{1,2}[.)]?\s+|[-•*–]\s*)", "", t)
         if t and len(cur[1]) < 10:
             cur[1].append(t)
     return [f"{a} | " + " || ".join(c) for a, c in cards if c] or items
