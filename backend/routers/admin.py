@@ -344,6 +344,10 @@ FIELD_CATALOG = [
     # will only be applicable for confirmed events"). Same keys as the sales
     # panel's columns (lead_sales_playbook): until edited here, a booking
     # shows whatever the sales panel holds (PLAYBOOK_NOTE_FIELDS below).
+    # 2027-01-01, per Shruti: how the birthday child makes their entry —
+    # songs, dance, anything the parents have planned. Sales can edit it;
+    # shown on the ops sheet, the T-1 email and the host checklist.
+    {"key": "child_entry",                "label": "Birthday Child Entry", "section": "Notes", "admin_only": True},
     {"key": "notes_special_instructions", "label": "Notes / Special Instructions", "section": "Notes", "admin_only": True},
     {"key": "notes_changes_updates",      "label": "Changes / Last-Minute Updates", "section": "Notes", "admin_only": True},
     {"key": "post_event_missing_items",   "label": "Missing / Damaged / Left-Behind Items", "section": "Notes", "admin_only": True},

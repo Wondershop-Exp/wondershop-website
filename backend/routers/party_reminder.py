@@ -129,12 +129,15 @@ async def build_and_send(lead_id: int) -> dict:
     strict = val("packup_strict").lower() in ("yes", "true", "1")
     strict_txt = (f"Strict packup: the venue must be cleared by {_t12(pk) or pk or 'the packup time (not set yet!)'} — tell the whole team.") if strict else ""
     strict_html = (f"<div style='background:#C53030;color:#fff;border-radius:10px;padding:10px 12px;margin:14px 0;font-weight:700'>⚠ {e(strict_txt)}</div>") if strict else ""
+    entry = val("child_entry")   # birthday child entry (2027-01-01)
+    entry_html = (f"<div style='background:#FFF7E6;border:1px solid #F6C667;border-radius:10px;padding:10px 12px;margin:14px 0'>"
+                  f"<b>🎂 Birthday child entry</b> — confirm the song / music and who cues it:<div style='white-space:pre-wrap;margin-top:4px'>{e(entry)}</div></div>") if entry else ""
     notes = [x for x in (val("notes_special_instructions"), val("notes_changes_updates"), val("activities_notes")) if x]
     body_html = (
         "<div style='font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#2D2140;font-size:14px;max-width:720px'>"
         f"<h2 style='margin:0 0 4px'>{e(title)}</h2>"
         f"<div style='color:#6B6280'>{e(when)}{(' · ' + e(venue)) if venue else ''} · {e(lead.get('parent_name'))} {e(lead.get('phone'))}</div>"
-        + strict_html + gap_html
+        + strict_html + gap_html + entry_html
         + "<p><b>Confirm with everyone below today</b> (time, venue, what they're bringing). Tick them off as you go.</p>"
         + ("<table style='border-collapse:collapse;width:100%;font-size:13.5px'><tr style='background:#F7F3FF;text-align:left'>"
            "<th style='padding:6px 8px'></th><th style='padding:6px 8px'>Role</th><th style='padding:6px 8px'>Activity / details</th>"
@@ -144,6 +147,7 @@ async def build_and_send(lead_id: int) -> dict:
         + "<p style='color:#6B6280;font-size:12.5px;margin-top:18px'>The full Ops sheet is attached (open it in a browser to print).</p></div>")
     text = (title + "\n" + when + (f" · {venue}" if venue else "") + "\n\n"
             + (f"⚠ {strict_txt}\n\n" if strict else "")
+            + (f"🎂 Birthday child entry: {entry}\n\n" if entry else "")
             + ("⚠ Booked but nobody assigned:\n" + "\n".join("- " + g for g in gaps) + "\n\n" if gaps else "")
             + "Confirm with:\n" + "\n".join(f"- {x['role']}{(' (' + x['what'] + ')') if x['what'] else ''}: {x['name']} {x['phone']}{(' — ' + x['notes']) if x['notes'] else ''}" for x in rows)
             + ("\n\nNotes:\n" + "\n".join(notes) if notes else ""))

@@ -179,7 +179,8 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
 
     # ── Host ──
     out.append({"key": _key("Host", taken), "name": "Host", "who": host,
-                "items": ["Gifts from the client — collect & keep safe"]})
+                "items": ([f"Birthday child entry: {val('child_entry')[:140]}"] if val("child_entry") else [])
+                         + ["Gifts from the client — collect & keep safe"]})
     return out
 
 

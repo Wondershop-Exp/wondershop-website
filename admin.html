@@ -1907,7 +1907,7 @@ function renderBookingNav(d){
   nav.innerHTML = d.sections.filter(s => s.section==='Notes' || (s.fields||[]).length).map(s => {
     const id = 'sect-'+secId(s.section);
     return '<a href="#'+id+'" onclick="bdJump(event,\''+id+'\')">'+esc(s.section)+'</a>';
-  }).join('') + (d.is_booking ? '<a href="#venSection" onclick="bdJump(event,\'venSection\')">Venue details</a>' : '') + (d.is_booking && ROLE !== 'sales' ? '<a href="#teamSection" onclick="bdJump(event,\'teamSection\')">Partners &amp; expenses</a><a href="#fbSection" onclick="bdJump(event,\'fbSection\')">Feedback</a>' : '') + (d.is_spy_booking ? '<a href="#spySection" onclick="bdJump(event,\'spySection\')">Spy registration</a>' : '') + '<a href="#bdLog" onclick="bdJump(event,\'bdLog\')">Modification trail</a>'
+  }).join('') + (d.is_booking ? '<a href="#venSection" onclick="bdJump(event,\'venSection\')">Venue details</a>' : '') + (d.is_booking && ROLE !== 'sales' ? '<a href="#teamSection" onclick="bdJump(event,\'teamSection\')">Partners &amp; expenses</a>' : '') + (d.is_booking ? '<a href="#fbSection" onclick="bdJump(event,\'fbSection\')">Feedback</a>' : '') + (d.is_spy_booking ? '<a href="#spySection" onclick="bdJump(event,\'spySection\')">Spy registration</a>' : '') + '<a href="#bdLog" onclick="bdJump(event,\'bdLog\')">Modification trail</a>'
     + '<button type="button" class="sec-all" id="secAllBtn" onclick="secToggleAll()">Collapse all</button>';
 }
 
@@ -2414,7 +2414,7 @@ function markVenueWhatsapp(){
 async function renderFeedbackBlock(d){
   const sec = document.getElementById('fbSection'), block = document.getElementById('fbBlock');
   if(!sec || !block) return;
-  if(!d.is_booking || ROLE === 'sales'){ sec.style.display = 'none'; block.innerHTML = ''; return; }   // admin only
+  if(!d.is_booking){ sec.style.display = 'none'; block.innerHTML = ''; return; }   // sales too (2027-01-01)
   sec.style.display = 'none';
   try{ FB = await apiCall('/api/admin/feedback/'+d.lead_id); }
   catch(e){ if(/sales login|admins only|403/i.test(e.message||'')) _becomeSales(); return; }
@@ -6418,6 +6418,9 @@ function einviteCardHtml(locked){
 // they only apply to confirmed events. Each card saves only what changed,
 // through the normal /field endpoint (so the change log records it).
 const NOTE_CARDS = [
+  // 2027-01-01, per Shruti — on the ops sheet, T-1 email and host checklist
+  {id:'entry', title:'🎂 Birthday child entry', fields:[
+    {key:'child_entry', label:'Songs, dance, anything the parents have planned for the entry'}]},
   {id:'notes', title:'Notes / Client Special Instructions', fields:[
     {key:'notes_special_instructions', label:'Notes / Special Instructions'},
     {key:'notes_changes_updates',      label:'Changes / Last-Minute Updates'}]},

@@ -432,6 +432,10 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
             out.append("<div style='border:2px solid #C53030;background:#FFF6F6;border-radius:10px;padding:10px 14px;margin:12px 0'>"
                        "<b style='color:#C53030'>⚠ Nobody assigned yet — add them in Partners &amp; Expenses:</b><ul style='margin:6px 0 0'>"
                        + "".join(f"<li>{_e(g)}</li>" for g in _gaps) + "</ul></div>")
+    # Birthday child entry (2027-01-01, per Shruti) — songs, dance, parents' plans
+    if (val("child_entry") or "").strip():
+        out.append("<div style='border:2px solid #F6C667;background:#FFF7E6;border-radius:10px;padding:10px 14px;margin:12px 0'>"
+                   f"<b>🎂 Birthday child entry</b><div style='white-space:pre-wrap;margin-top:4px'>{_nl(val('child_entry'))}</div></div>")
     # Host checklist link (2026-12-24, per Shruti — its own page of checkboxes, linked here)
     if is_admin:
         try:
