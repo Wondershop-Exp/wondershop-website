@@ -412,6 +412,8 @@ async def print_doc(token: str, hid: int):
             facts = {"Date": l["event_date"].strftime("%d %b %Y") if l["event_date"] else "",
                      "Birthday child": (str(l["child_names"] or "").split(",")[0]).strip(),
                      "Age": str(l["child_ages"] or ""), "Kids": str(l["kids_count"] or ""), "Host": ""}
+    from routers.theme_content import fill_names
+    fill = await fill_names(r["lead_id"])
     e = html.escape
     fx = "".join(f"<span><b>{e(k)}:</b> {e(v) or '____________'}</span>" for k, v in facts.items())
     page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -428,7 +430,7 @@ table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid 
 </style></head><body>
 <div class="pb"><button onclick="window.print()">🖨 Print</button></div>
 <div class="br">WONDERSHOP EXPERIENCES</div><h1>{e(r['title'])}</h1><div class="fx">{fx}</div>
-{_render(r['kind'], r['body'] or '', facts)}
+{_render(r['kind'], fill(r['body'] or ''), facts)}
 </body></html>"""
     return HTMLResponse(page)
 
@@ -443,13 +445,14 @@ FOLDER_MATCH = [("guess", r"guess"), ("quiz", r"quiz"), ("score", r"scor"), ("sc
 
 
 async def _party_bits(lead_id: int) -> dict:
-    from routers.theme_content import match_theme, party_content
+    from routers.theme_content import match_theme, party_content, fill_names
     th = await match_theme(lead_id)
     pc = (await party_content(lead_id))["content"]
     tc = (th or {}).get("content") or {}
-    return {"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
+    fill = await fill_names(lead_id)
+    return fill({"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
             "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
-            "games": (tc.get("games") or []) + (pc.get("games") or [])}
+            "games": (tc.get("games") or []) + (pc.get("games") or [])})
 
 
 async def _hunt_for(lead_id: int) -> Optional[dict]:
@@ -543,7 +546,9 @@ async def print_what(token: str, what: str):
     doc = await database.fetch_one("SELECT * FROM packaging_host_docs WHERE list_id = :l AND kind = :k AND file_data IS NULL ORDER BY id LIMIT 1",
                                    values={"l": lst["id"], "k": what})
     if doc:   # an edited copy in this list's Host folder wins
-        return _a4(doc["title"], facts, _render(what, doc["body"] or "", facts))
+        from routers.theme_content import fill_names
+        fill = await fill_names(lst["lead_id"])
+        return _a4(fill(doc["title"]), facts, _render(what, fill(doc["body"] or ""), facts))
     bits = await _party_bits(lst["lead_id"]) if lst["lead_id"] else {"script": "", "quiz": [], "games": []}
     e = html.escape
     if what == "script" and bits["script"]:

@@ -181,3 +181,29 @@ async def save_party(lead_id: int, body: PartyIn, x_admin_password: Optional[str
         values={"id": lead_id, "t": _s(body.theme_key, 40) or None, "c": json.dumps(clean(body.content, party=True)),
                 "by": _s(body.changed_by, 80) or None})
     return await get_party(lead_id, x_admin_password)
+
+
+
+# ─── names in default scripts (2027-01-01, per Shruti) ────────────────────
+PLACEHOLDERS = ("<birthday child>", "<client name>")
+
+
+async def fill_names(lead_id: Optional[int]):
+    """A function that puts this party's child / client names in place of
+    <birthday child> and <client name>."""
+    child = client = ""
+    if lead_id:
+        r = await database.fetch_one("SELECT child_names, parent_name FROM leads WHERE lead_id = :id", values={"id": lead_id})
+        if r:
+            child = " & ".join(n.strip().split(" ")[0].title() for n in str(r["child_names"] or "").split(",") if n.strip())
+            client = str(r["parent_name"] or "").strip().split(" ")[0].title()
+
+    def fill(v):
+        if isinstance(v, str):
+            return v.replace("<birthday child>", child or "the birthday child").replace("<client name>", client or "our host parent")
+        if isinstance(v, list):
+            return [fill(x) for x in v]
+        if isinstance(v, dict):
+            return {k: fill(x) for k, x in v.items()}
+        return v
+    return fill

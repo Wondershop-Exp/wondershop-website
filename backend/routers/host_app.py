@@ -189,6 +189,8 @@ async def party(lead_id: int, body: CodeIn, request: Request):
     th = await match_theme(lead_id)
     pc = (await party_content(lead_id))["content"]
     tc = (th or {}).get("content") or {}
+    from routers.theme_content import fill_names
+    _fill = await fill_names(lead_id)
     content = {
         "storyline": "\n\n".join(x for x in [tc.get("storyline", ""), pc.get("storyline", "")] if x),
         "script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
@@ -196,6 +198,7 @@ async def party(lead_id: int, body: CodeIn, request: Request):
         "games": (tc.get("games") or []) + (pc.get("games") or []),
     }
 
+    content = _fill(content)
     return {
         "content": content, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
         "lead_id": lead_id, "title": (f"{x['child']}'s party" if x["child"] else "Party") + f" · #{lead_id}",

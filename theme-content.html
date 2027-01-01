@@ -54,7 +54,7 @@ function editorHtml(c, opts){
   const q = (c.quiz||[]).map(x=>x.q+(x.a?' | '+x.a:'')).join('\n');
   return (opts.brief!==undefined ? '<div class="cd"><h2>📋 Team brief</h2><div class="sub">Anything the team must know for this party — shown at the top of the event brief.</div><textarea id="e_brief" placeholder="e.g. Dad will do a surprise magic trick after cake; keep the kids seated.">'+esc(c.brief||'')+'</textarea></div>' : '')
     + '<div class="cd"><h2>📖 Storyline</h2>'+(opts.hint?'<div class="sub">'+opts.hint+'</div>':'')+'<textarea id="e_story" placeholder="The story of the party, in short paragraphs.">'+esc(c.storyline||'')+'</textarea></div>'
-    + '<div class="cd"><h2>🎤 Script</h2><textarea id="e_script" placeholder="What the host says, when. One cue per line, e.g.&#10;Entry: Welcome, young wizards…">'+esc(c.script||'')+'</textarea></div>'
+    + '<div class="cd"><h2>🎤 Script</h2><div class="sub">Write &lt;birthday child&gt; and &lt;client name&gt; — each party shows its own names.</div><textarea id="e_script" placeholder="What the host says, when. One cue per line, e.g.&#10;Entry: Welcome, young wizards…">'+esc(c.script||'')+'</textarea></div>'
     + '<div class="cd"><h2>❓ Quiz</h2><div class="sub">One question per line. Answer after a | sign, e.g. <i>What is Harry\'s owl called? | Hedwig</i></div><textarea id="e_quiz" style="min-height:160px">'+esc(q)+'</textarea></div>'
     + '<div class="cd"><h2>🎲 Games</h2><div class="sub">e.g. Guess in 10 — the words / clues one per line.</div><div id="e_games">'+(c.games||[]).map(gameHtml).join('')+'</div>'
     + '<button class="btn g" style="margin-top:10px" onclick="addGame()">+ Add a game</button></div>';
