@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1F9D74">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="WS Host">
+<link rel="apple-touch-icon" href="img/team-icon-180.png">
+<title>Wondershop Host</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- Host app — 2027-01-01, per Shruti. Log in with the training code; see
+     your parties; each party: checklist, storyline, quiz, script, training,
+     games, event brief, sorting hat. Backend: routers/host_app.py -->
+<style>
+:root{--ink:#1B1B1F;--gy:#6B7280;--li:#ECEEF1;--bg:#F4F6F8;--gr:#1F9D74;--grl:#E3F6EF;--rd:#C53030;--rdl:#FDECEC;--pu:#6C4AB6}
+*{box-sizing:border-box}
+body{font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--bg);margin:0;font-size:16px}
+.wrap{max-width:600px;margin:0 auto;padding:16px 12px 80px}
+h1{font-size:22px;margin:4px 0}
+.sub{color:var(--gy);font-size:14px}
+.cd{display:block;background:#fff;border:1px solid var(--li);border-radius:16px;padding:14px 16px;margin-top:10px;color:inherit;text-decoration:none;cursor:pointer}
+.r1{display:flex;justify-content:space-between;gap:10px;font-weight:700}
+.dt{color:var(--gy);font-weight:500;font-size:14px;white-space:nowrap}
+.tag{display:inline-block;background:var(--grl);color:var(--gr);font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin:6px 4px 0 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+.tile{background:#fff;border:1px solid var(--li);border-radius:16px;padding:14px;text-decoration:none;color:inherit;display:flex;flex-direction:column;gap:4px;min-height:96px;cursor:pointer}
+.tile .e{font-size:24px}
+.tile b{font-size:15px}
+.tile small{color:var(--gy);font-size:12px}
+.tile.off{opacity:.45;cursor:default}
+.gate{background:#fff;border:1px solid var(--li);border-radius:18px;padding:22px;margin-top:40px;text-align:center}
+.code{display:flex;gap:8px;justify-content:center;margin:16px 0}
+.code input{width:44px;height:52px;text-align:center;font-size:22px;border:1px solid #D5D9DE;border-radius:10px}
+.btn{border:0;background:var(--gr);color:#fff;border-radius:12px;padding:12px 18px;font-weight:700;font-size:16px;width:100%;cursor:pointer}
+.err{color:var(--rd);font-size:14px;min-height:20px;margin-top:8px}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:6px 10px;font-size:15px}
+.kv dt{color:var(--gy)}
+.kv dd{margin:0}
+.hl{background:#FFF7E6;border:1px solid #F6C667;border-radius:12px;padding:10px 12px;margin-top:10px;white-space:pre-wrap}
+.warn{background:var(--rdl);color:#8A1C1C;border-radius:12px;padding:10px 12px;margin-top:10px;font-weight:700}
+.tm{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-top:1px solid var(--li);font-size:15px}
+.tm a{color:var(--pu);text-decoration:none;white-space:nowrap}
+.back{color:var(--pu);text-decoration:none;font-size:15px;display:inline-block;margin-bottom:6px;cursor:pointer}
+</style>
+</head>
+<body><div class="wrap" id="app"><div class="sub" style="text-align:center;margin-top:60px">Loading…</div></div>
+<script>
+const API = 'https://wondershop-website-production.up.railway.app';
+const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const app = document.getElementById('app');
+const code = () => { try{ return localStorage.getItem('ws_train_code')||''; }catch(e){ return ''; } };
+const setCode = v => { try{ v ? localStorage.setItem('ws_train_code', v) : localStorage.removeItem('ws_train_code'); }catch(e){} };
+async function post(path){
+  const r = await fetch(API+path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code: code()})});
+  const b = await r.json().catch(()=>({}));
+  if(r.status===401 || r.status===403 && /code/i.test(b.detail||'')){ setCode(''); gate(b.detail); throw new Error('auth'); }
+  if(!r.ok) throw new Error(b.detail || 'Something went wrong');
+  return b;
+}
+function dLabel(iso, today){
+  const d = new Date(iso+'T00:00:00'), diff = Math.round((d - new Date(today+'T00:00:00'))/864e5);
+  const s = d.toLocaleDateString('en-IN', {weekday:'short', day:'numeric', month:'short'});
+  return diff===0 ? 'Today' : diff===1 ? 'Tomorrow' : diff<0 ? s+' (done)' : s;
+}
+function t12(t){ const m = /^(\d{1,2}):(\d{2})/.exec(t||''); if(!m) return t||''; const h=+m[1]; return (h%12||12)+(m[2]!=='00'?':'+m[2]:'')+(h<12?' AM':' PM'); }
+function gate(msg){
+  app.innerHTML = '<div class="gate"><div style="font-size:36px">🎉</div><h1>Wondershop Host</h1><div class="sub">Enter your 6-digit team code</div>'
+    + '<div class="code">'+Array.from({length:6},(_,i)=>'<input inputmode="numeric" maxlength="1" aria-label="Digit '+(i+1)+'">').join('')+'</div>'
+    + '<button class="btn" onclick="login()">Open my parties</button><div class="err" id="err">'+esc(msg||'')+'</div></div>';
+  const ins = [...app.querySelectorAll('.code input')];
+  ins.forEach((el,i)=>{ el.oninput=()=>{ el.value=el.value.replace(/\D/g,'').slice(-1); if(el.value && ins[i+1]) ins[i+1].focus(); if(ins.every(x=>x.value)) login(); };
+    el.onkeydown=e=>{ if(e.key==='Backspace' && !el.value && ins[i-1]) ins[i-1].focus(); };
+    el.onpaste=e=>{ const t=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6); if(t.length===6){ e.preventDefault(); t.split('').forEach((c,j)=>ins[j].value=c); login(); } }; });
+  ins[0].focus();
+}
+function login(){ const v = [...app.querySelectorAll('.code input')].map(x=>x.value).join(''); if(v.length<6){ document.getElementById('err').textContent='Type all 6 digits.'; return; } setCode(v); list(); }
+let LIST = null;
+async function list(){
+  history.replaceState(null,'',location.pathname);
+  try{ LIST = await post('/api/host-app/parties'); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; }
+  const P = LIST.parties;
+  app.innerHTML = '<h1>Hi '+esc(LIST.name.split(' ')[0])+' 👋</h1><div class="sub">Your parties</div>'
+    + (P.length ? P.map(p=>'<div class="cd" onclick="openParty('+p.lead_id+')"><div class="r1"><span>'+esc(p.child?p.child+"'s party":'Party')+(p.age?' · '+esc(p.age):'')+'</span><span class="dt">'+esc(dLabel(p.date, LIST.today))+(p.time?' · '+t12(p.time):'')+'</span></div>'
+        + '<div class="sub">'+esc(p.venue||'')+(p.theme?' · '+esc(p.theme):'')+'</div>'
+        + p.roles.map(r=>'<span class="tag">'+esc(r)+'</span>').join('')+'</div>').join('')
+      : '<div class="cd">No parties for you yet. When the team adds you to a party, it shows up here.</div>')
+    + '<div style="text-align:center;margin-top:20px"><a class="back" onclick="setCode(\'\');gate()">Not '+esc(LIST.name.split(' ')[0])+'? Log out</a></div>';
+}
+let P = null;
+async function openParty(id){
+  history.replaceState(null,'','?p='+id);
+  app.innerHTML = '<div class="sub" style="text-align:center;margin-top:60px">Loading…</div>';
+  try{ P = await post('/api/host-app/party/'+id); }catch(e){ if(e.message!=='auth') app.innerHTML='<a class="back" onclick="list()">‹ My parties</a><div class="cd">'+esc(e.message)+'</div>'; return; }
+  const T = P.tiles, tile = (url, e, t, s) => url ? '<a class="tile" href="'+esc(url)+'" target="_blank" rel="noopener"><span class="e">'+e+'</span><b>'+t+'</b><small>'+s+'</small></a>'
+                                                    : '<div class="tile off"><span class="e">'+e+'</span><b>'+t+'</b><small>Not added for this theme yet</small></div>';
+  app.innerHTML = '<a class="back" onclick="list()">‹ My parties</a><h1>'+esc(P.title)+'</h1>'
+    + '<div class="sub">'+esc(dLabel(P.brief.date, (LIST||{}).today||P.brief.date))+(P.brief.time?' · '+t12(P.brief.time):'')+(P.theme?' · '+esc(P.theme):'')+'</div>'
+    + P.my_roles.map(r=>'<span class="tag">You: '+esc(r)+'</span>').join('')
+    + '<div class="grid">'
+    + tile(P.checklist, '✅', 'Checklist', 'Tick before guests arrive')
+    + '<div class="tile" onclick="brief()"><span class="e">📋</span><b>Event brief</b><small>Time, venue, team, notes</small></div>'
+    + tile(T.storyline, '📖', 'Storyline', 'The story of the party')
+    + tile(T.quiz, '❓', 'Theme quiz', 'Questions for the kids')
+    + tile(T.script, '🎤', 'Script', 'What to say, when')
+    + tile(T.games, '🎲', 'Games', 'Guess in 10 & more')
+    + tile(T.training, '🎓', 'Training', P.module ? P.module : 'All guides')
+    + (P.sorting_hat ? tile(P.sorting_hat, '🎩', 'Sorting hat', 'Sort the kids into houses') : '')
+    + '</div>';
+}
+function brief(){
+  const b = P.brief;
+  app.innerHTML = '<a class="back" onclick="openParty('+P.lead_id+')">‹ '+esc(P.title)+'</a><h1>📋 Event brief</h1>'
+    + (b.strict ? '<div class="warn">⚠ Strict packup — venue must be cleared by '+esc(t12(b.packup)||'the packup time')+'</div>' : '')
+    + '<div class="cd"><dl class="kv">'
+    + [['Date', dLabel(b.date, (LIST||{}).today||b.date)], ['Party time', t12(b.time)], ['Venue', b.venue], ['Handover', t12(b.handover)], ['Packup', t12(b.packup)],
+       ['Birthday child', [b.child, b.age, b.gender].filter(Boolean).join(' · ')], ['Kids', b.kids], ['Activities', b.activities], ['Decor', b.decor]]
+       .filter(x=>x[1]).map(x=>'<dt>'+x[0]+'</dt><dd>'+esc(x[1])+'</dd>').join('')
+    + '</dl>' + (b.maps ? '<a href="'+esc(b.maps)+'" target="_blank" rel="noopener" style="display:inline-block;margin-top:10px;color:var(--pu)">📍 Open in Maps</a>' : '') + '</div>'
+    + (b.entry ? '<div class="hl"><b>🎂 Birthday child entry</b>\n'+esc(b.entry)+'</div>' : '')
+    + (b.notes ? '<div class="hl" style="background:#fff;border-color:var(--li)"><b>Notes</b>\n'+esc(b.notes)+'</div>' : '')
+    + (b.changes ? '<div class="hl" style="background:#fff;border-color:var(--li)"><b>Changes</b>\n'+esc(b.changes)+'</div>' : '')
+    + '<div class="cd"><b>Team</b>' + (b.team.length ? b.team.map(t=>'<div class="tm"><span><b>'+esc(t.name)+'</b><br><span class="sub">'+esc([t.role, t.details].filter(Boolean).join(' — '))+'</span></span>'
+        + (t.phone ? '<a href="tel:'+esc(t.phone)+'">📞 Call</a>' : '')+'</div>').join('') : '<div class="sub">No one added yet.</div>') + '</div>';
+}
+(function(){ if(!code()) return gate(); const m = /[?&]p=(\d+)/.exec(location.search); list().then(()=>{ if(m) openParty(+m[1]); }); })();
+</script>
+</body>
+</html>
