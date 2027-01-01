@@ -16,7 +16,7 @@
 <style>
 :root{--ink:#1B1B1F;--gy:#6B7280;--li:#ECEEF1;--bg:#F4F6F8;--gr:#1F9D74;--grl:#E3F6EF;--rd:#C53030;--rdl:#FDECEC;--pu:#6C4AB6}
 *{box-sizing:border-box}
-body{font-family:'DM Sans',sans-serif;color:var(--ink);background:var(--bg);margin:0;font-size:16px}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:var(--ink);background:var(--bg);margin:0;font-size:17px;line-height:1.5;-webkit-text-size-adjust:100%}
 .wrap{max-width:600px;margin:0 auto;padding:16px 12px 80px}
 h1{font-size:22px;margin:4px 0}
 .sub{color:var(--gy);font-size:14px}
@@ -112,9 +112,8 @@ async function openParty(id){
     + tile(P.checklist, '✅', 'Checklist', 'Tick before guests arrive')
     + '<div class="tile" onclick="brief()"><span class="e">📋</span><b>Event brief</b><small>Time, venue, team, notes'+((P.content||{}).storyline?' + storyline':'')+'</small></div>'
     + ((P.content||{}).storyline ? '<div class="tile" onclick="brief(true)"><span class="e">📖</span><b>Storyline</b><small>With the event brief</small></div>' : cTile('storyline', T.storyline, '📖', 'Storyline', 'The story of the party'))
-    + cTile('quiz', T.quiz, '❓', 'Quizzes', C.quiz.length ? [...new Set(C.quiz.map(q=>q.set||'Quiz'))].join(', ') : 'Questions for the kids')
     + cTile('script', T.script, '🎤', 'Script', 'What to say, when')
-    + cTile('games', T.games, '🎲', 'Games', C.games.length ? C.games.map(g=>g.name).join(', ') : 'Guess in 10 & more')
+    + (gameList().length ? '<div class="tile" onclick="view(\'games\')"><span class="e">🎲</span><b>Games</b><small>'+esc(gameList().map(g=>g.name).join(', '))+'</small></div>' : tile(T.games||T.quiz, '🎲', 'Games', 'Quiz, Guess in 10 & more'))
     + tile(T.training, '🎓', 'Training', P.module ? P.module : 'All guides')
     + (P.sorting_hat ? tile(P.sorting_hat, '🎩', 'Sorting hat', 'Sort the kids into houses') : '')
     + '</div>';
@@ -125,35 +124,10 @@ function view(k){
   let h = '';
   if(k==='storyline'){ brief(true); return; }   // storyline + event brief on one page (2027-01-01)
   else if(k==='script') h = '<h1>🎤 Script</h1>'+scriptHtml(C.script);
-  else if(k==='quiz'){   // one section per quiz (e.g. Quiz, Harry Potter Spell Duel)
-    const sets = {}; C.quiz.forEach(q=>{ if(!q.kind) q.kind='q'; (sets[q.set||'Quiz'] = sets[q.set||'Quiz'] || []).push(q); });
-    const names = Object.keys(sets);
-    h = '<h1>❓ Quizzes</h1>'
-      + (names.length > 1 ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+names.map((n,i)=>'<a href="#qz'+i+'" class="tag" style="text-decoration:none">'+esc(n)+' · '+sets[n].length+'</a>').join('')+'</div>' : '')
-      + names.map((n,i)=>'<div id="qz'+i+'" style="font-size:20px;font-weight:800;margin:18px 0 4px">'+esc(n)+'</div>'
-        + (()=>{ let n2 = 0, open = false, o = '';
-            const close = () => { if(open){ o += '</ul></div>'; open = false; } };
-            sets[n].forEach(q=>{
-              if(q.kind==='head'){ close(); o += '<div style="font-size:15px;font-weight:800;letter-spacing:.04em;color:#6C4AB6;margin:16px 0 6px">'+esc(q.q)+'</div>'; return; }
-              if(q.kind==='rule'){ close(); o += '<p style="font-size:15px;line-height:1.6;color:#374151;margin:6px 0">'+esc(q.q)+'</p>'; return; }
-              if(!open){ o += '<div class="cd" style="padding:6px 16px"><ul style="margin:0;padding:0;list-style:none">'; open = true; }
-              n2++;
-              o += '<li style="padding:10px 0;border-bottom:1px solid var(--li)"><div style="font-weight:700;font-size:16px;line-height:1.4">'+n2+'. '+esc(q.q)+'</div>'
-                + (q.a?'<div style="margin-top:4px;color:#1F9D74;font-size:15px">→ '+esc(q.a)+'</div>':'')+'</li>';
-            });
-            close(); return o; })()).join('');
+  else if(k==='games'){   // one place for every game: quizzes, Spell Duel, Guess in 10… (2027-01-01)
+    h = '<h1>🎲 Games</h1>' + gameList().map((g,i)=>'<div class="cd" onclick="playGame('+i+')" style="display:flex;justify-content:space-between;align-items:center;cursor:pointer;padding:16px 18px">'
+      + '<span style="font-size:19px;font-weight:700">'+esc(g.name)+'</span><span class="sub" style="white-space:nowrap">'+g.count+' ›</span></div>').join('');
   }
-  else if(k==='games') h = '<h1>🎲 Games</h1>' + C.games.map(g=>{
-      const cards = g.items.filter(x=>x.indexOf('|')>=0);
-      let x = '<div class="cd" style="background:#F7F3FF;border-color:#E6DEF6"><div style="font-size:20px;font-weight:800">'+esc(g.name)+'</div>'
-        + (g.how ? '<div style="margin-top:6px;font-size:14px;line-height:1.55"><b>Rules</b><ul style="margin:4px 0 0 18px;padding:0">'+g.how.split('\n').filter(Boolean).map(r=>'<li>'+esc(r)+'</li>').join('')+'</ul></div>' : '')
-        + (cards.length ? '<div class="sub" style="margin-top:6px">'+cards.length+' cards · tap “show answer” only after the guess</div>' : '') + '</div>';
-      x += g.items.map((it,i)=>{ const p = it.split('|'); if(p.length<2) return '<div class="cd">'+(i+1)+'. '+esc(it)+'</div>';
-        const cl = p.slice(1).join('|').split(/\|\|?/).map(c=>c.trim()).filter(Boolean);
-        return '<div class="cd"><div style="display:flex;justify-content:space-between;align-items:center"><b>Card '+(i+1)+'</b>'
-          + '<a href="javascript:void 0" data-a="'+esc(p[0].trim())+'" onclick="this.textContent=this.dataset.a;this.style.color=\'#1F9D74\';this.style.fontWeight=\'800\'" style="font-size:14px;color:var(--pu)">show answer</a></div>'
-          + '<ul style="margin:8px 0 0;padding:0;list-style:none">'+cl.map((c,j)=>'<li style="display:flex;gap:10px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--li)"><span style="flex:0 0 auto;background:var(--grl);color:var(--gr);font-weight:800;font-size:12px;border-radius:6px;padding:2px 6px;min-width:46px;text-align:center">'+(10-j)+' pts</span><span style="font-size:15px;line-height:1.4">'+esc(c)+'</span></li>').join('')+'</ul></div>'; }).join('');
-      return x; }).join('');
   app.innerHTML = back + h;
   window.scrollTo(0,0);
 }
@@ -176,6 +150,44 @@ function scriptHtml(t){
     h += '<div style="margin:8px 0;font-size:15px;line-height:1.55">'+bold(l)+'</div>';
   });
   return '<div class="cd">'+h+'</div>';
+}
+// every game in one list (2027-01-01, per Shruti)
+function gameList(){
+  const C = (P && P.content) || {quiz:[], games:[]}, out = [], sets = {};
+  (C.quiz||[]).forEach(q=>{ (sets[q.set||'Quiz'] = sets[q.set||'Quiz'] || []).push(q); });
+  Object.keys(sets).forEach(n=>out.push({name:n, type:'quiz', rows:sets[n], count:sets[n].filter(q=>(q.kind||'q')==='q').length+' questions'}));
+  (C.games||[]).forEach(g=>out.push({name:g.name, type:'game', g, count:(g.items||[]).length+' '+(/guess/i.test(g.name)?'cards':'items')}));
+  return out;
+}
+function playGame(i){
+  const G = gameList()[i], back = '<a class="back" onclick="view(\'games\')">‹ Games</a>';
+  let h = '<h1 style="font-size:26px">'+esc(G.name)+'</h1>';
+  const para = t => '<p style="font-size:17px;line-height:1.6;color:#374151;margin:8px 0">'+esc(t)+'</p>';
+  if(G.type==='quiz'){
+    let n = 0, open = false;
+    const close = () => { if(open){ h += '</div>'; open = false; } };
+    G.rows.forEach(q=>{
+      const k = q.kind||'q';
+      if(k==='head'){ close(); h += '<div style="font-size:16px;font-weight:800;letter-spacing:.05em;color:#6C4AB6;margin:22px 0 6px;text-transform:uppercase">'+esc(q.q)+'</div>'; return; }
+      if(k==='rule'){ close(); h += para(q.q); return; }
+      if(!open){ h += '<div class="cd" style="padding:4px 18px">'; open = true; }
+      n++;
+      h += '<div style="padding:14px 0;border-bottom:1px solid var(--li)"><div style="font-weight:700;font-size:19px;line-height:1.4">'+n+'. '+esc(q.q)+'</div>'
+        + (q.a ? '<div style="margin-top:6px;color:#1F9D74;font-size:18px">'+esc(q.a)+'</div>' : '')+'</div>';
+    });
+    close();
+  } else {
+    const g = G.g;
+    if(g.how) h += '<div style="margin:6px 0 10px">'+g.how.split('\n').filter(Boolean).map(para).join('')+'</div>';
+    (g.items||[]).forEach((it,i)=>{
+      const p = it.split('|');
+      if(p.length < 2){ h += '<div class="cd" style="font-size:18px">'+esc(it)+'</div>'; return; }
+      const cl = p.slice(1).join('|').split(/\|\|?/).map(c=>c.trim()).filter(Boolean);
+      h += '<div class="cd" style="padding:14px 18px"><div style="font-size:22px;font-weight:800;color:#1F9D74;margin-bottom:6px">'+esc(p[0].trim().replace(/^card\s*\d+\s*[-—:]?\s*/i,''))+'</div>'
+        + cl.map((c,j)=>'<div style="display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px solid var(--li)"><span style="flex:0 0 52px;font-weight:800;color:#6C4AB6;font-size:15px">'+(10-j)+' pts</span><span style="font-size:18px;line-height:1.45">'+esc(c)+'</span></div>').join('')+'</div>';
+    });
+  }
+  app.innerHTML = back + h; window.scrollTo(0,0);
 }
 function brief(storyFirst){
   const b = P.brief, st = (P.content||{}).storyline || '';
