@@ -244,7 +244,7 @@ async def theme_docs(th: Optional[dict]) -> dict:
         elif r["kind"] == "quiz":
             for l in lines:
                 q, _, a = l.partition("|")
-                out["quiz"].append({"q": q.strip(), "a": a.strip()})
+                out["quiz"].append({"q": q.strip(), "a": a.strip(), "set": r["title"]})   # each quiz doc its own set
         elif r["kind"] == "guess":
             out["games"].append({"name": r["title"], "how": "", "items": lines})
     return out

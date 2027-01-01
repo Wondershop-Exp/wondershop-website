@@ -111,7 +111,7 @@ async function openParty(id){
     + tile(P.checklist, '✅', 'Checklist', 'Tick before guests arrive')
     + '<div class="tile" onclick="brief()"><span class="e">📋</span><b>Event brief</b><small>Time, venue, team, notes</small></div>'
     + cTile('storyline', T.storyline, '📖', 'Storyline', 'The story of the party')
-    + cTile('quiz', T.quiz, '❓', 'Theme quiz', C.quiz.length ? C.quiz.length+' questions' : 'Questions for the kids')
+    + cTile('quiz', T.quiz, '❓', 'Quizzes', C.quiz.length ? [...new Set(C.quiz.map(q=>q.set||'Quiz'))].join(', ') : 'Questions for the kids')
     + cTile('script', T.script, '🎤', 'Script', 'What to say, when')
     + cTile('games', T.games, '🎲', 'Games', C.games.length ? C.games.map(g=>g.name).join(', ') : 'Guess in 10 & more')
     + tile(T.training, '🎓', 'Training', P.module ? P.module : 'All guides')
@@ -124,9 +124,15 @@ function view(k){
   let h = '';
   if(k==='storyline') h = '<h1>📖 Storyline</h1>'+txt(C.storyline);
   else if(k==='script') h = '<h1>🎤 Script</h1>'+scriptHtml(C.script);
-  else if(k==='quiz') h = '<h1>❓ Theme quiz</h1><div class="sub">Tap a question to see the answer.</div>'
-    + C.quiz.map((q,i)=>'<div class="cd" onclick="this.querySelector(\'.ans\').style.display=\'block\'"><b>'+(i+1)+'. '+esc(q.q)+'</b>'
-      + (q.a?'<div class="ans" style="display:none;margin-top:6px;color:var(--gr);font-weight:700">'+esc(q.a)+'</div>':'')+'</div>').join('');
+  else if(k==='quiz'){   // one section per quiz (e.g. Quiz, Harry Potter Spell Duel)
+    const sets = {}; C.quiz.forEach(q=>{ (sets[q.set||'Quiz'] = sets[q.set||'Quiz'] || []).push(q); });
+    const names = Object.keys(sets);
+    h = '<h1>❓ Quizzes</h1><div class="sub">Tap a question to see the answer.</div>'
+      + (names.length > 1 ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+names.map((n,i)=>'<a href="#qz'+i+'" class="tag" style="text-decoration:none">'+esc(n)+' · '+sets[n].length+'</a>').join('')+'</div>' : '')
+      + names.map((n,i)=>'<div id="qz'+i+'" style="font-size:20px;font-weight:800;margin:18px 0 4px">'+esc(n)+'</div>'
+        + sets[n].map((q,j)=>'<div class="cd" onclick="this.querySelector(\'.ans\').style.display=\'block\'"><b>'+(j+1)+'. '+esc(q.q)+'</b>'
+          + (q.a?'<div class="ans" style="display:none;margin-top:6px;color:var(--gr);font-weight:700">'+esc(q.a)+'</div>':'')+'</div>').join('')).join('');
+  }
   else if(k==='games') h = '<h1>🎲 Games</h1>' + C.games.map(g=>{
       const cards = g.items.filter(x=>x.indexOf('|')>=0);
       let x = '<div class="cd" style="background:#F7F3FF;border-color:#E6DEF6"><div style="font-size:20px;font-weight:800">'+esc(g.name)+'</div>'

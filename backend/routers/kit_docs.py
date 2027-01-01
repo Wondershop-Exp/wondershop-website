@@ -486,7 +486,7 @@ async def _party_bits(lead_id: int) -> dict:
     fill = await fill_names(lead_id)
     from routers.theme_content import split_guess
     return fill(split_guess({"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
-            "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
+            "quiz": [dict(q, set=q.get("set") or "Quiz") for q in (pc.get("quiz") or []) + (tc.get("quiz") or [])],
             "games": (tc.get("games") or []) + (pc.get("games") or [])}))
 
 
@@ -589,9 +589,13 @@ async def print_what(token: str, what: str):
     if what == "script" and bits["script"]:
         return _a4("Host script", facts, script_html(bits["script"]))
     if what == "quiz" and bits["quiz"]:
-        qs = "".join(f"<div class='q'><b>{i}.</b> {e(q['q'])}" + (f"<div class='a'>Answer: {e(q['a'])}</div>" if q.get("a") else "") + "</div>"
-                     for i, q in enumerate(bits["quiz"], 1))
-        return _a4("Quiz", facts, f"<div class='cols'>{qs}</div>")
+        sets = {}
+        for q in bits["quiz"]:
+            sets.setdefault(q.get("set") or "Quiz", []).append(q)
+        body = "".join(f"<h2 style='font-size:17px;margin:14px 0 6px;color:#6C4AB6'>{e(nm)}</h2><div class='cols'>"
+                       + "".join(f"<div class='q'><b>{i}.</b> {e(q['q'])}" + (f"<div class='a'>Answer: {e(q['a'])}</div>" if q.get("a") else "") + "</div>"
+                                 for i, q in enumerate(qs, 1)) + "</div>" for nm, qs in sets.items())
+        return _a4("Quiz", facts, body)
     if what == "guess":
         gs = [g for g in bits["games"] if re.search(r"guess", g.get("name") or "", re.I)]
         if gs:

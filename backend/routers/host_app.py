@@ -239,7 +239,7 @@ async def party(lead_id: int, body: CodeIn, request: Request):
     content = {
         "storyline": "\n\n".join(x for x in [tc.get("storyline", ""), pc.get("storyline", "")] if x),
         "script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
-        "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
+        "quiz": [dict(q, set=q.get("set") or "Quiz") for q in (pc.get("quiz") or []) + (tc.get("quiz") or [])],
         "games": (tc.get("games") or []) + (pc.get("games") or []),
     }
 
