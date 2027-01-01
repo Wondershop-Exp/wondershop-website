@@ -717,3 +717,25 @@ h1{{font-size:22px;margin:4px 0 10px}} .tm{{display:inline-block;border-radius:8
 ol li{{font-size:18px;padding:9px 0;border-bottom:1px solid #eee}}
 @media print{{.pb{{display:none}} body{{padding:0}} .pg{{border:0;page-break-after:always;margin:0}} @page{{margin:14mm}}}}
 </style></head><body><div class="pb"><button onclick="window.print()">🖨 Print {len(names)} bag sheets</button></div>{pages}</body></html>""")
+
+
+async def job_for_lead(lead_id: int) -> Optional[dict]:
+    """The spy clues party for a booking (2027-01-01): linked by booking ID,
+    else same date + the child's name in the title (name from the booking page
+    too), else the only spy party on that date."""
+    job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
+    if job:
+        return dict(job)
+    l = await database.fetch_one(
+        """SELECT l.event_date, COALESCE(NULLIF((SELECT o.customer_choice_override FROM booking_field_overrides o
+                  WHERE o.lead_id = l.lead_id AND o.field_key = 'child_names' LIMIT 1), ''), l.child_names) AS child
+           FROM leads l WHERE l.lead_id = :id""", values={"id": lead_id})
+    if not l or not l["event_date"]:
+        return None
+    rows = await database.fetch_all("SELECT * FROM spy_clue_jobs WHERE event_date = :d ORDER BY id DESC", values={"d": l["event_date"]})
+    child = str(l["child"] or "").split(",")[0].strip().split(" ")[0].lower()
+    if child:
+        hit = next((r for r in rows if child in (r["title"] or "").lower()), None)
+        if hit:
+            return dict(hit)
+    return dict(rows[0]) if len(rows) == 1 else None

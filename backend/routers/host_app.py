@@ -97,9 +97,8 @@ async def _my_parties(me: str) -> list:
         spy = "spy" in acts.lower()
         if not spy:
             try:
-                spy = bool(await database.fetch_one(
-                    "SELECT 1 FROM spy_clue_jobs WHERE lead_id = :id OR (event_date = :d AND title ILIKE :c) LIMIT 1",
-                    values={"id": r["lead_id"], "d": r["event_date"], "c": f"%{child or '#none#'}%"}))
+                from routers.spy_clues import job_for_lead
+                spy = bool(await job_for_lead(r["lead_id"]))
             except Exception:
                 spy = False
         title = (f"{child}'s " if child else "") + (f"{_ordinal(age)} Birthday" if _ordinal(age) else ("Birthday party" if child else "Party")) + (f", {area}" if area else "")

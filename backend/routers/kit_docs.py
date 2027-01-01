@@ -492,12 +492,8 @@ async def _party_bits(lead_id: int) -> dict:
 
 async def _hunt_for(lead_id: int) -> Optional[dict]:
     try:
-        ld = await database.fetch_one("SELECT event_date, child_names FROM leads WHERE lead_id = :id", values={"id": lead_id})
-        job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
-        if not job and ld and ld["event_date"]:
-            child = str(ld["child_names"] or "").split(",")[0].strip().split(" ")[0]
-            job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
-                                           values={"d": ld["event_date"], "c": f"%{child}%"}) if child else None
+        from routers.spy_clues import job_for_lead
+        job = await job_for_lead(lead_id)
         if not job:
             return None
         h = json.loads(job["hunt"]) if isinstance(job["hunt"], str) else (job["hunt"] or {})
@@ -642,10 +638,8 @@ async def score_sheet(lead_id: int) -> HTMLResponse:
     theme = f"{l['theme'] or ''}".lower()
     hp = bool(re.search(r"harry|potter|hogwarts", theme))
     # spy clues job (by booking, else date + child's name)
-    job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
-    if not job and l["event_date"] and child:
-        job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
-                                       values={"d": l["event_date"], "c": f"%{child.split(' ')[0]}%"})
+    from routers.spy_clues import job_for_lead
+    job = await job_for_lead(lead_id)
     job = dict(job) if job else None
     hp = hp or bool(job and re.search(r"harry|potter", job.get("theme") or "", re.I))
     # teams

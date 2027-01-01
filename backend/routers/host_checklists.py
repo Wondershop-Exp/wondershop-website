@@ -298,15 +298,8 @@ async def live(lead_id: int, stations: list) -> list:
         if m:
             by_no.setdefault(int(m.group(1)), r["partner"].strip())
     try:
-        job = await database.fetch_one(
-            "SELECT station_setup FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
-        if not job:   # jobs made without the booking: same date + the child's name in the title
-            ld = await database.fetch_one("SELECT event_date, child_names FROM leads WHERE lead_id = :id", values={"id": lead_id})
-            child = (str(ld["child_names"] or "").split(",")[0].strip().split(" ")[0]) if ld else ""
-            if ld and ld["event_date"] and child:
-                job = await database.fetch_one(
-                    "SELECT station_setup FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
-                    values={"d": ld["event_date"], "c": f"%{child}%"})
+        from routers.spy_clues import job_for_lead
+        job = await job_for_lead(lead_id)
         for n, x in enumerate(_j(job["station_setup"], []) if job else [], 1):
             who = by_no.get(n) or x.get("volunteer") or ""
             bits = [x.get("room") or f"Station {n}", x.get("activity") or "", who]
