@@ -191,8 +191,7 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
         fur.append("Our own tables set up (venue has none)")
     else:
         fur.append("Tables for every station set up")
-    fur += ["Chairs / mats for the kids", "Cake table ready", "Seating for parents",
-            "Furniture back in place at packup"]
+    fur += ["Chairs / mats for the kids", "Cake table ready", "Seating for parents"]
     sec("furniture", "Furniture", fur)
     sec("music", "Music", [f"DJ setup — {val('svc_dj')}" if has("svc_dj") else "",
                            "Sound check before guests arrive" if has("svc_dj") else ""], who_for("dj", "music"))
@@ -338,6 +337,7 @@ async def live(lead_id: int, stations: list) -> list:
         sec = dict(sec)
         if k == "furniture":
             sec["plans"] = await _plans(lead_id)
+            sec["items"] = [i for i in sec.get("items") or [] if not re.search(r"back in place", i, re.I)]
         if k == "engagement":
             from ops_sheet import activity_coverage
             names = [r["partner"].strip() for r in team]
