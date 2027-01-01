@@ -606,7 +606,9 @@ async def score_sheet(lead_id: int) -> HTMLResponse:
         roster = cfg.get("roster") or []
         for i, t in enumerate(cfg["teams"]):
             kids = [k["name"] for k in roster if k.get("team") == i]
-            teams.append((t.get("name") or f"Team {i + 1}", "", t.get("color") or "#6B7280", kids))
+            nm = t.get("name") or f"Team {i + 1}"
+            col = next((c for c, h in HP_HOUSE.items() if h.lower() == nm.lower()), None)
+            teams.append((f"Team {col}" if col else nm, nm if col else "", t.get("color") or "#6B7280", kids))
     elif job:
         from routers.spy_clues import _team_names, colour_of
         for n in _team_names(job):
@@ -614,22 +616,6 @@ async def score_sheet(lead_id: int) -> HTMLResponse:
     else:
         for n in ("Red", "Yellow", "Blue", "Green"):
             teams.append((f"TEAM {n.upper()}", HP_HOUSE[n.lower()] if hp else "", {"Red": "#C53030", "Yellow": "#D69E2E", "Blue": "#2B6CB0", "Green": "#2F855A"}[n], []))
-    # rows: what this party plays
-    rows = []
-    if job:
-        rows.append(("Spy treasure hunt" + (f" ({job['stations']} stations)" if job.get("stations") else ""), job.get("stations") or 0))
-    h = _j_obj(job.get("hunt") if job else None)
-    if h.get("doing") in ("yes", "unsure"):
-        rows.append(("Horcrux hunt" if h.get("kind") == "horcrux" else "Scavenger hunt", 0))
-    bits = await _party_bits(lead_id)
-    if any(re.search(r"guess", g.get("name") or "", re.I) for g in bits["games"]):
-        rows.append(("Guess in 10", 0))
-    if bits["quiz"]:
-        rows.append(("Quiz", 0))
-    for g in bits["games"]:
-        if not re.search(r"guess", g.get("name") or "", re.I):
-            rows.append((g["name"], 0))
-    rows += [("Warm-up games", 0), ("Additional task 1", 0), ("Additional task 2", 0)]
     host = ""
     try:
         from routers.event_team import team_rows
@@ -637,22 +623,50 @@ async def score_sheet(lead_id: int) -> HTMLResponse:
                          if (r.get("category") or "").lower().startswith("host") and (r.get("partner") or "").strip())
     except Exception:
         pass
-    facts = {"Date": l["event_date"].strftime("%a %d %b %Y") if l["event_date"] else "", "Birthday child": child,
-             "Age": str(l["child_ages"] or ""), "Kids": str(l["kids_count"] or ""), "Venue": (l["venue"] or "")[:40],
-             "Host": host}
-    head = "".join(f"<th style='background:{e(c)};color:#fff'>{e(t)}" + (f"<br><small>{e(sub)}</small>" if sub else "") + "</th>"
+    # Shruti's sheet (Aaryahi, 2 Jan 2027) — same layout and rows for every party
+    rows = ["Spy treasure hunt", "Scavenger hunt / Horcrux hunt", "Guess in 10", "Warm-up games",
+            "Additional task 1", "Additional task 2", "Additional task 3", "Additional task 4", "Additional task 5",
+            "Value point 1", "Value point 2", "Value point 3"]
+    TC = {"red": ("#7A0A0A", "#fff"), "yellow": ("#E3A008", "#1B1B1F"), "blue": ("#0E1A3D", "#fff"), "green": ("#1B4D2E", "#fff")}
+    TC.update({"gryffindor": TC["red"], "hufflepuff": TC["yellow"], "ravenclaw": TC["blue"], "slytherin": TC["green"]})
+    def tcol(title, c):
+        for k, v in TC.items():
+            if k in title.lower():
+                return v
+        return (c or "#333", "#fff")
+    head = "".join(f"<th style='background:{tcol(t, c)[0]};color:{tcol(t, c)[1]}'>{e(t.upper())}" + (f"<br><span class='sub'>{e(sub)}</span>" if sub else "") + "</th>"
                    for t, sub, c, _m in teams)
-    mem = "".join(f"<td style='font-size:11px;text-align:left;vertical-align:top'>{e(', '.join(m))}</td>" for *_x, m in teams)
-    body_rows = "".join(f"<tr><td class='c'>{e(r)}</td>" + "<td></td>" * len(teams) + "</tr>" for r, _n in rows)
-    title = ("Hogwarts house cup — " if hp else "Wondershop Spy Academy — ") + "team score sheet"
-    body = (f"<table class='sc'><tr><th class='c'>Scoring category</th>{head}</tr>"
-            f"<tr><td class='c'>Team members</td>{mem}</tr>{body_rows}"
-            f"<tr><td class='c'><b>TOTAL</b></td>" + "<td></td>" * len(teams) + "</tr></table>"
-            "<div style='margin-top:10px;font-size:12px;color:#666'>Winner: ____________________ &nbsp;&nbsp; Host signature: ____________________</div>")
-    resp = _a4(title, facts, body)
-    resp.body = resp.body.replace(b"@page{size:A4;margin:14mm}", b"@page{size:A4 landscape;margin:10mm}").replace(b"max-width:210mm", b"max-width:297mm")
-    resp.headers["content-length"] = str(len(resp.body))
-    return resp
+    n = len(teams)
+    mem = "".join(f"<td class='mem'>{e(', '.join(m))}</td>" for *_x, m in teams)
+    body_rows = "".join(f"<tr class='{'z' if k % 2 == 0 else ''}'><td class='c'>{e(r)}</td>" + "<td></td>" * n + "</tr>" for k, r in enumerate(rows))
+    ed = l["event_date"].strftime("%d %b %Y") if l["event_date"] else ""
+    age = str(l["child_ages"] or "").split(",")[0].strip()
+    kids = str(l["kids_count"] or "")
+    return HTMLResponse(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Team score sheet — {e(child)}</title><style>
+@page{{size:A4 landscape;margin:10mm}}
+body{{font-family:Arial,Helvetica,sans-serif;color:#1B1B1F;margin:0 auto;padding:14px;max-width:277mm;font-size:13px}}
+.pb{{padding:6px 0 10px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
+.ban{{background:#17345C;color:#fff;text-align:center;padding:8px 0 6px}} .ban b{{display:block;font-size:22px;letter-spacing:.02em}} .ban span{{color:#F6D58E;font-weight:700;font-size:13px}}
+.fx{{display:flex;gap:10px;align-items:flex-end;margin:16px 0 14px;font-size:13px}}
+.fx .k{{color:#17345C;font-weight:700;white-space:nowrap}} .fx .v{{border-bottom:1px solid #333;font-weight:700;font-size:15px;padding:0 8px 3px;min-width:60px}}
+table{{width:100%;border-collapse:collapse;table-layout:fixed}} th,td{{border:1px solid #B8C2D3;padding:7px 8px;font-size:14px}}
+th{{font-size:15px;text-align:center}} th .sub{{font-size:13px}} th.c{{background:#17345C;color:#fff;text-align:left;width:26%}}
+td.c{{text-align:left}} tr.z td{{background:#F1F4F9}} td.mem{{font-size:11px;text-align:center;background:#EEF1F6}}
+tr.mr td.c{{font-style:italic;color:#555;background:#EEF1F6}} tr.neg td.c{{color:#B42318;font-weight:700}}
+tr.tot td{{border-top:2px solid #333;border-bottom:2px solid #333;height:30px}} tr.tot td.c{{background:#17345C;color:#fff;font-weight:700;font-size:16px}} tr.tot td:not(.c){{background:#FBE3B5}}
+.note{{font-style:italic;font-size:12px;color:#555;margin-top:8px}} .ig{{text-align:center;font-weight:700;color:#17345C;margin-top:8px}}
+@media print{{.pb{{display:none}} body{{padding:0}} tr.z td,td.mem,tr.mr td.c,th,.ban,tr.tot td{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
+</style></head><body><div class="pb"><button onclick="window.print()">🖨 Print (A4 landscape)</button></div>
+<div class="ban"><b>WONDERSHOP SPY ACADEMY</b><span>TEAM SCORE SHEET</span></div>
+<div class="fx"><span class="k">DATE:</span><span class="v">{e(ed)}</span><span class="k">BIRTHDAY CHILD:</span><span class="v" style="flex:1">{e(child.split(' ')[0])}</span>
+<span class="k">AGE:</span><span class="v">{e(age)}</span><span class="k"># KIDS:</span><span class="v">{e(kids)}</span><span class="k">HOST NAME:</span><span class="v" style="min-width:120px">{e(host)}</span></div>
+<table><tr><th class="c">SCORING CATEGORY</th>{head}</tr>
+<tr class="mr"><td class="c">Team members</td>{mem}</tr>{body_rows}
+<tr class="neg z"><td class="c">Negative points</td>{"<td></td>" * n}</tr>
+<tr class="tot"><td class="c">TOTAL SCORE</td>{"<td></td>" * n}</tr></table>
+<div class="note">Enter points for each team. Record negative points as minus values (e.g. -5).</div>
+<div class="ig">@wondershop.experiences</div></body></html>""")
 
 
 def _j_obj(v) -> dict:
