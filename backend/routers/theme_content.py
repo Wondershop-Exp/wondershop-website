@@ -285,8 +285,9 @@ def split_guess(c: dict) -> dict:
             g["items"] = list(g.get("items") or []) + [x for x in cards if x.split("|")[0].strip().lower() not in have]
         else:
             games.insert(0, {"name": "Guess in 10", "how": GUESS_RULES, "items": cards})
+    games = merge_guess(games)
     for g in games:
-        if re.search(r"guess", g.get("name") or "", re.I) and not (g.get("how") or "").strip():
+        if re.search(r"guess", g.get("name") or "", re.I) and (not (g.get("how") or "").strip() or len(g.get("how") or "") < 40):
             g["how"] = GUESS_RULES
     return dict(c, quiz=normalize_quiz(quiz), games=games)
 
@@ -320,4 +321,44 @@ def normalize_quiz(quiz: list) -> list:
     for it in out:   # lines that never got an answer and aren't questions
         if it["kind"] == "q" and not it.get("a") and "?" not in it["q"]:
             it["kind"] = "head" if len(it["q"]) < 60 else "rule"
+    return out
+
+
+
+def parse_guess_lines(items: list) -> list:
+    """Guess in 10 pasted line by line ("CARD 01 | HEDWIG", "01", "clue", …)
+    → "HEDWIG | clue || clue …" cards. Already-made cards are kept."""
+    if sum("||" in i or i.count("|") >= 2 for i in items) >= len(items) / 2:
+        return items
+    cards, cur = [], None
+    for it in items:
+        t = (it or "").strip()
+        m = re.match(r"^card\s*\d+\s*[|:\-–]\s*(.+)$", t, re.I)
+        if m:
+            cur = [m.group(1).strip(), []]; cards.append(cur); continue
+        if cur is None or re.fullmatch(r"\d{1,2}", t):
+            continue
+        t = re.sub(r"^\d{1,2}[.)]?\s+", "", t)
+        if t and len(cur[1]) < 10:
+            cur[1].append(t)
+    return [f"{a} | " + " || ".join(c) for a, c in cards if c] or items
+
+
+def merge_guess(games: list) -> list:
+    """One Guess in 10 game: every Guess in 10 source merged, each answer once
+    (2027-01-01, per Shruti — "duplicate guess in 10")."""
+    out, g10, seen = [], None, set()
+    for g in games:
+        if not re.search(r"guess", g.get("name") or "", re.I):
+            out.append(g); continue
+        items = parse_guess_lines(list(g.get("items") or []))
+        if g10 is None:
+            g10 = {"name": "Guess in 10", "how": g.get("how") or "", "items": []}
+            out.append(g10)
+        if not g10["how"] and g.get("how"):
+            g10["how"] = g["how"]
+        for it in items:
+            k = re.sub(r"[^a-z0-9]", "", it.split("|")[0].lower())
+            if "|" in it and k and k not in seen:
+                seen.add(k); g10["items"].append(it)
     return out
