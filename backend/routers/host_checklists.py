@@ -177,6 +177,23 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
     # ── the rest, in Shruti's order (2027-01-01); empty = Not applicable ──
     def sec(key, name, items, who=""):
         out.append({"key": key, "name": name, "who": who, "items": [i for i in items if i]})
+    # Furniture (2027-01-01, per Shruti) — from the venue form where we have it
+    fur = []
+    try:
+        vi = await database.fetch_one("SELECT answers FROM venue_info WHERE lead_id = :id", values={"id": lead_id})
+        va = _j(vi["answers"], {}) if vi else {}
+    except Exception:
+        va = {}
+    vt = str(va.get("venue_tables") or "")
+    if vt == "yes":
+        fur.append("Venue tables in place" + (f" — {va.get('venue_tables_count')}" if va.get("venue_tables_count") else ""))
+    elif vt == "no":
+        fur.append("Our own tables set up (venue has none)")
+    else:
+        fur.append("Tables for every station set up")
+    fur += ["Chairs / mats for the kids", "Cake table ready", "Seating for parents",
+            "Furniture back in place at packup"]
+    sec("furniture", "Furniture", fur)
     sec("music", "Music", [f"DJ setup — {val('svc_dj')}" if has("svc_dj") else "",
                            "Sound check before guests arrive" if has("svc_dj") else ""], who_for("dj", "music"))
     entry = val("child_entry")
@@ -214,7 +231,25 @@ async def _row(lead_id: int):
     return await database.fetch_one("SELECT * FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
 
 
-STANDARD = ["decor", "auto-hygiene", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
+async def _plans(lead_id: int) -> list:
+    """Floor plans for the Furniture section: the one uploaded here (picture)
+    and the venue portal's drawn plans."""
+    out = []
+    try:
+        r = await database.fetch_one("SELECT token, (fp_data IS NOT NULL) AS has FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+        if r and r["has"]:
+            out.append({"name": "Floor plan", "img": f"https://wondershop-website-production.up.railway.app/api/host-checklist/{r['token']}/floor-plan"})
+    except Exception:
+        pass
+    try:
+        from routers.decor_jobs import _floor_plans
+        out += [{"name": p["name"], "map": p["map"]} for p in await _floor_plans(lead_id)]
+    except Exception:
+        logger.exception(f"Lead #{lead_id}: host checklist couldn't read the floor plans")
+    return out
+
+
+STANDARD = ["decor", "auto-hygiene", "furniture", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
             "auto-briefing", "auto-client"]
 
 
@@ -292,6 +327,8 @@ async def live(lead_id: int, stations: list) -> list:
         if not sec:
             continue
         sec = dict(sec)
+        if k == "furniture":
+            sec["plans"] = await _plans(lead_id)
         if k == "decor":
             sec["who"] = ""   # the host doesn't need the decorator's name
             sec["items"] = [i for i in sec.get("items") or [] if not re.search(r"wondershop t-?shirt", i, re.I)]   # now under Hygiene
@@ -424,3 +461,40 @@ async def public_tick(token: str, body: TickIn):
     r = await _by_token(token)
     ticks = _j(r["ticks"], {})
     return {"ticks": ticks, "progress": _progress(st, ticks)}
+
+
+
+# ─── floor plan picture (2027-01-01, per Shruti) ──────────────────────────
+from fastapi import File, UploadFile
+from fastapi.responses import Response
+
+
+@router.post("/admin/host-checklist/{lead_id}/floor-plan")
+async def upload_floor_plan(lead_id: int, file: UploadFile = File(...), x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    mime = (file.content_type or "").lower()
+    if mime not in ("image/jpeg", "image/png", "image/webp"):
+        raise HTTPException(400, "Upload the floor plan as a picture (JPG / PNG).")
+    data = await file.read()
+    if not data or len(data) > 15 * 1024 * 1024:
+        raise HTTPException(400, "The picture must be under 15 MB.")
+    r = await _row(lead_id)
+    if not r:
+        raise HTTPException(400, "Save the checklist first.")
+    await database.execute("UPDATE host_checklists SET fp_data = :d, fp_mime = :m WHERE id = :id", values={"d": data, "m": mime, "id": r["id"]})
+    return await admin_get(lead_id, x_admin_password)
+
+
+@router.post("/admin/host-checklist/{lead_id}/floor-plan/remove")
+async def remove_floor_plan(lead_id: int, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await database.execute("UPDATE host_checklists SET fp_data = NULL, fp_mime = NULL WHERE lead_id = :id", values={"id": lead_id})
+    return await admin_get(lead_id, x_admin_password)
+
+
+@router.get("/host-checklist/{token}/floor-plan")
+async def floor_plan_img(token: str):
+    r = await _by_token(token)
+    if not r or r["fp_data"] is None:
+        raise HTTPException(404, "No floor plan.")
+    return Response(content=bytes(r["fp_data"]), media_type=r["fp_mime"] or "image/jpeg", headers={"Cache-Control": "private, max-age=300"})

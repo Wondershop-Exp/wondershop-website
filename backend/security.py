@@ -45,7 +45,7 @@ _VENUE_MEDIA_RX = re.compile(r"/api/venue-info/[A-Za-z0-9_-]+/media|/api/admin/v
                              # decorator job card videos, up to 30 MB (2026-11-21)
                              r"|/api/decor-job/[A-Za-z0-9_-]+/photo/[a-z0-9-]+|/api/admin/decor-job/\d+/photo/[a-z0-9-]+"
                              r"|/api/admin/packaging/lists/\d+/icards|/api/admin/packaging/lists/\d+/host-docs/file"
-                             r"|/api/admin/kit-docs/extract")   # spy icards, host folder files (2027-01-01)
+                             r"|/api/admin/kit-docs/extract|/api/admin/host-checklist/\d+/floor-plan")   # spy icards, host folder files (2027-01-01)
 # Partner catalogue upload in the Partners tab (2026-11-12): PDFs up to 40 MB.
 CATALOGUE_MAX_BYTES = 45 * 1024 * 1024
 _CATALOGUE_RX = re.compile(r"/api/admin/vendors/\d+/items/import")

@@ -51,7 +51,7 @@ textarea{min-height:120px;line-height:1.5}
 .rc .auto{font-size:11px;color:var(--gy);font-weight:500;text-transform:none;letter-spacing:0}
 </style>
 </head>
-<body><div class="wrap" id="app"><div class="sub">Loading…</div></div>
+<body><script src="js/floor-map.js?v=20261121c"></script><div class="wrap" id="app"><div class="sub">Loading…</div></div>
 <script>
 const API = 'https://wondershop-website-production.up.railway.app';
 const pw = () => { try{ return localStorage.getItem('ws_admin_pw')||''; }catch(e){ return ''; } };
@@ -103,7 +103,9 @@ function runCard(){
     const n = s.items.length, d = s.items.filter((_,i)=>(T[s.key+'|'+i]||{}).done).length;
     h += '<div class="sec">'+esc(s.name)+(s.auto?' <span class="auto">auto from the booking</span>':'')+'<span>'+d+'/'+n+'</span></div>'
       + (s.who ? '<div class="sub" style="padding:8px 16px 0">👤 '+esc(s.who)+'</div>' : '')
-      + (s.pic ? '<img src="'+esc(s.pic)+'" alt="" style="display:block;margin:10px 16px 4px;border-radius:12px;max-height:200px;max-width:calc(100% - 32px);object-fit:cover">' : '');
+      + (s.pic ? '<img src="'+esc(s.pic)+'" alt="" style="display:block;margin:10px 16px 4px;border-radius:12px;max-height:200px;max-width:calc(100% - 32px);object-fit:cover">' : '')
+      + (s.plans||[]).map(fp=>'<div style="margin:10px 16px 4px"><div style="font-size:12px;color:#6B7280;margin-bottom:4px">🗺️ '+esc(fp.name)+'</div>'+(fp.img?'<a href="'+esc(fp.img)+'" target="_blank" rel="noopener"><img src="'+esc(fp.img)+'" alt="Floor plan" style="display:block;width:100%;border-radius:10px;border:1px solid #ECEEF1"></a>':((window.FloorMap&&FloorMap.svg(fp.map))||''))+'</div>').join('')
+      + (s.key==='furniture' ? '<div style="margin:8px 16px"><label class="btn g" style="cursor:pointer;display:inline-block;font-size:13px;padding:7px 12px">📤 Upload floor plan picture<input type="file" accept="image/*" style="display:none" onchange="fpUpload(this)"></label>'+((s.plans||[]).some(p=>p.img)?' <a href="javascript:void 0" onclick="fpRemove()" style="color:var(--rd);font-size:13px">remove uploaded plan</a>':'')+'</div>' : '');
     s.items.forEach((it,i)=>{ num++; const k = s.key+'|'+i, t = T[k]||{};
       h += '<div class="row'+(t.done?' on':'')+'"><div class="cbx'+(t.done?' on':'')+'" onclick="rcTick(\''+esc(k)+'\')">'+(t.done?'✓':'')+'</div><div class="n">'+num+'</div>'
         + '<div class="tx" onclick="if(event.target.tagName!==\'A\')rcTick(\''+esc(k)+'\')"><div class="t">'+esc(it).replace(/(https?:\/\/[^\s<]+)/g,'<a href="$1" target="_blank" rel="noopener">open link ↗</a>')+'</div>'
@@ -111,6 +113,17 @@ function runCard(){
         + (t.flag?'<span class="rf">⚑ Red flag'+(t.note?': '+esc(t.note):'')+'</span>':'')+'</div></div>'; });
   });
   return h + '</div>';
+}
+async function fpUpload(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  try{ const r = await fetch(API+'/api/admin/host-checklist/'+CUR_ID+'/floor-plan', {method:'POST', headers:{'X-Admin-Password':pw()}, body:fd});
+       const b = await r.json().catch(()=>({})); if(!r.ok) throw new Error(b.detail||'Upload failed'); CUR = b; drawParty(); }
+  catch(e){ alert(e.message); }
+}
+async function fpRemove(){
+  if(!confirm('Remove the uploaded floor plan?')) return;
+  try{ CUR = await call('/api/admin/host-checklist/'+CUR_ID+'/floor-plan/remove', {method:'POST', body:'{}'}); drawParty(); }catch(e){ alert(e.message); }
 }
 async function rcTick(k){
   const tok = (/[?&]t=([^&]+)/.exec(CUR.link||'')||[])[1]; if(!tok) return;

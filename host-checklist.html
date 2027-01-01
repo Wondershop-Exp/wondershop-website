@@ -57,6 +57,7 @@ h1{font-size:22px;margin:10px 0 2px;letter-spacing:-.01em}
 <body>
 <div class="wrap" id="app"><div class="msg">Loading…</div></div>
 <div id="toast"></div>
+<script src="js/floor-map.js?v=20261121c"></script>
 <script>
 const API = 'https://wondershop-website-production.up.railway.app';
 const T = new URLSearchParams(location.search).get('t') || '';
@@ -86,7 +87,8 @@ function draw(){
     const n = s.items.length, d = s.items.filter((_,i)=>(V.ticks[s.key+'|'+i]||{}).done).length;
     h += '<div class="sec">'+esc(s.name)+'<span>'+d+'/'+n+'</span></div>'
       + (s.who ? '<div class="who">👤 '+esc(s.who)+'</div>' : '')
-      + (s.pic ? '<a href="'+esc(s.pic)+'" target="_blank" rel="noopener"><img class="pic" src="'+esc(s.pic)+'" alt="Decor picture"></a>' : '');
+      + (s.pic ? '<a href="'+esc(s.pic)+'" target="_blank" rel="noopener"><img class="pic" src="'+esc(s.pic)+'" alt="Decor picture"></a>' : '')
+      + (s.plans||[]).map(fp=>'<div style="margin:10px 16px 4px"><div style="font-size:12px;color:#6B7280;margin-bottom:4px">🗺️ '+esc(fp.name)+'</div>'+(fp.img?'<a href="'+esc(fp.img)+'" target="_blank" rel="noopener"><img src="'+esc(fp.img)+'" alt="Floor plan" style="display:block;width:100%;border-radius:10px;border:1px solid #ECEEF1"></a>':((window.FloorMap&&FloorMap.svg(fp.map))||''))+'</div>').join('');
     s.items.forEach((it,i)=>{
       num++;
       const k = s.key+'|'+i, t = V.ticks[k]||{}, ty = (s.types||[])[i];
