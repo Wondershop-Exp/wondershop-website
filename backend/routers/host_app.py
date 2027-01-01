@@ -58,23 +58,55 @@ def _is_me(partner: str, me: str) -> bool:
     return a == b or a.split()[0] == b.split()[0] and (len(a.split()) == 1 or len(b.split()) == 1)
 
 
+def _ordinal(a: str) -> str:
+    try:
+        n = int(re.sub(r"\D", "", a or ""))
+    except ValueError:
+        return ""
+    return f"{n}{'th' if 11 <= n % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
 async def _my_parties(me: str) -> list:
+    """2027-01-01, per Shruti: title "Aaryahi's 10th Birthday, Thane", then
+    date · time; venue · venue type; theme + engagement (e.g. Harry Potter · Spy)."""
     today = datetime.now(IST).date()
     rows = await database.fetch_all(
         """SELECT t.lead_id, t.person_name, t.role, t.assigned_to, l.child_names, l.child_ages, l.child_genders,
-                  l.event_date, l.event_time, l.venue, l.theme, l.kids_count, l.status
+                  l.event_date, l.event_time, l.venue, l.theme, l.kids_count, l.status, l.city, l.location_type
            FROM event_team t JOIN leads l ON l.lead_id = t.lead_id
            WHERE l.is_booking AND COALESCE(l.status, '') <> 'Cancelled' AND l.event_date >= :d
            ORDER BY l.event_date, l.lead_id""", values={"d": today - timedelta(days=7)})
+    mine = [dict(r) for r in rows if _is_me(r["person_name"], me)]
+    ids = list({r["lead_id"] for r in mine})
+    ov = {}
+    if ids:
+        for o in await database.fetch_all(
+                """SELECT lead_id, field_key, customer_choice_override AS v FROM booking_field_overrides
+                   WHERE lead_id = ANY(:ids) AND field_key IN ('child_names','child_ages','venue','location_type','theme','svc_activities','city','event_time')
+                     AND COALESCE(customer_choice_override, '') <> ''""", values={"ids": ids}):
+            ov.setdefault(o["lead_id"], {})[o["field_key"]] = o["v"]
+    from event_naming import area_of
     out = {}
-    for r in rows:
-        if not _is_me(r["person_name"], me):
-            continue
+    for r in mine:
+        o = ov.get(r["lead_id"], {})
+        g = lambda k: (o.get(k) or r.get(k) or "")
+        child = (str(g("child_names")).split(",")[0] or "").strip().split(" ")[0].title()
+        age = (str(g("child_ages")).split(",")[0] or "").strip()
+        area = area_of(g("venue"), g("city"))
+        acts = str(o.get("svc_activities") or "")
+        spy = "spy" in acts.lower()
+        if not spy:
+            try:
+                spy = bool(await database.fetch_one(
+                    "SELECT 1 FROM spy_clue_jobs WHERE lead_id = :id OR (event_date = :d AND title ILIKE :c) LIMIT 1",
+                    values={"id": r["lead_id"], "d": r["event_date"], "c": f"%{child or '#none#'}%"}))
+            except Exception:
+                spy = False
+        title = (f"{child}'s " if child else "") + (f"{_ordinal(age)} Birthday" if _ordinal(age) else ("Birthday party" if child else "Party")) + (f", {area}" if area else "")
         p = out.setdefault(r["lead_id"], {
-            "lead_id": r["lead_id"], "child": (str(r["child_names"] or "").split(",")[0] or "").strip().split(" ")[0].title(),
-            "age": (str(r["child_ages"] or "").split(",")[0] or "").strip(), "date": r["event_date"].isoformat(),
-            "time": r["event_time"] or "", "venue": r["venue"] or "", "theme": r["theme"] or "", "kids": r["kids_count"],
-            "roles": []})
+            "lead_id": r["lead_id"], "title": title, "child": child, "age": age, "date": r["event_date"].isoformat(),
+            "time": g("event_time"), "venue": g("venue"), "venue_type": g("location_type"),
+            "theme": g("theme"), "engagement": "Spy" if spy else "", "kids": r["kids_count"], "roles": []})
         p["roles"].append(" — ".join(x for x in [r["role"] or "", r["assigned_to"] or ""] if x))
     return list(out.values())
 
@@ -202,7 +234,7 @@ async def party(lead_id: int, body: CodeIn, request: Request):
     content = _fill(content)
     return {
         "content": content, "host_brief": pc.get("brief", ""), "content_theme": (th or {}).get("title"),
-        "lead_id": lead_id, "title": (f"{x['child']}'s party" if x["child"] else "Party") + f" · #{lead_id}",
+        "lead_id": lead_id, "title": x["title"], "venue_type": x.get("venue_type"), "engagement": x.get("engagement"),
         "my_roles": x["roles"], "theme": val("theme") or x["theme"],
         "brief": {
             "date": x["date"], "time": val("event_time"), "venue": val("venue"), "maps": val("venue_maps_link"),

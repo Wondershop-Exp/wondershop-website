@@ -83,8 +83,10 @@ async function list(){
   try{ LIST = await post('/api/host-app/parties'); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; }
   const P = LIST.parties;
   app.innerHTML = '<h1>Hi '+esc(LIST.name.split(' ')[0])+' 👋</h1><div class="sub">Your parties</div>'
-    + (P.length ? P.map(p=>'<div class="cd" onclick="openParty('+p.lead_id+')"><div class="r1"><span>'+esc(p.child?p.child+"'s party":'Party')+(p.age?' · '+esc(p.age):'')+'</span><span class="dt">'+esc(dLabel(p.date, LIST.today))+(p.time?' · '+t12(p.time):'')+'</span></div>'
-        + '<div class="sub">'+esc(p.venue||'')+(p.theme?' · '+esc(p.theme):'')+'</div>'
+    + (P.length ? P.map(p=>'<div class="cd" onclick="openParty('+p.lead_id+')"><div style="font-weight:700;font-size:17px">'+esc(p.title)+'</div>'
+        + '<div class="dt" style="margin-top:2px">'+esc(dLabel(p.date, LIST.today))+(p.time?' · '+t12(p.time):'')+'</div>'
+        + '<div class="sub" style="margin-top:4px">📍 '+esc([p.venue, p.venue_type].filter(Boolean).join(' · ')||'Venue not added')+'</div>'
+        + ((p.theme||p.engagement)?'<div class="sub">🎭 '+esc([p.theme, p.engagement].filter(Boolean).join(' · '))+'</div>':'')
         + p.roles.map(r=>'<span class="tag">'+esc(r)+'</span>').join('')+'</div>').join('')
       : '<div class="cd">No parties for you yet. When the team adds you to a party, it shows up here.</div>')
     + '<div style="text-align:center;margin-top:20px"><a class="back" onclick="setCode(\'\');gate()">Not '+esc(LIST.name.split(' ')[0])+'? Log out</a></div>';
@@ -100,7 +102,9 @@ async function openParty(id){
   const T = P.tiles, tile = (url, e, t, s) => url ? '<a class="tile" href="'+esc(url)+'" target="_blank" rel="noopener"><span class="e">'+e+'</span><b>'+t+'</b><small>'+s+'</small></a>'
                                                     : '<div class="tile off"><span class="e">'+e+'</span><b>'+t+'</b><small>Not added for this theme yet</small></div>';
   app.innerHTML = '<a class="back" onclick="list()">‹ My parties</a><h1>'+esc(P.title)+'</h1>'
-    + '<div class="sub">'+esc(dLabel(P.brief.date, (LIST||{}).today||P.brief.date))+(P.brief.time?' · '+t12(P.brief.time):'')+(P.theme?' · '+esc(P.theme):'')+'</div>'
+    + '<div class="sub">'+esc(dLabel(P.brief.date, (LIST||{}).today||P.brief.date))+(P.brief.time?' · '+t12(P.brief.time):'')+'</div>'
+    + '<div class="sub">📍 '+esc([P.brief.venue, P.venue_type].filter(Boolean).join(' · '))+'</div>'
+    + ((P.theme||P.engagement)?'<div class="sub">🎭 '+esc([P.theme, P.engagement].filter(Boolean).join(' · '))+'</div>':'')
     + P.my_roles.map(r=>'<span class="tag">You: '+esc(r)+'</span>').join('')
     + '<div class="grid">'
     + tile(P.checklist, '✅', 'Checklist', 'Tick before guests arrive')
