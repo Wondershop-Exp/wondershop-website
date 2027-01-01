@@ -296,6 +296,7 @@ async def live(lead_id: int, stations: list) -> list:
         m = re.search(r"station\s*(\d+)", f"{r.get('details') or ''} {r.get('category') or ''}", re.I)
         if m:
             by_no.setdefault(int(m.group(1)), r["partner"].strip())
+    job = None
     try:
         from routers.spy_clues import job_for_lead
         job = await job_for_lead(lead_id)
@@ -305,7 +306,7 @@ async def live(lead_id: int, stations: list) -> list:
             spy.append(" — ".join(b for b in bits if b))
     except Exception:
         logger.exception(f"Lead #{lead_id}: host checklist couldn't read the spy matrix")
-    if not spy:
+    if not spy and (job is not None or "spy" in blob):
         spy = [f"Station {n} — {w}" for n, w in sorted(by_no.items())]
 
     # Standard sections (2027-01-01, per Shruti): saved edits win; sections

@@ -738,4 +738,4 @@ async def job_for_lead(lead_id: int) -> Optional[dict]:
         hit = next((r for r in rows if child in (r["title"] or "").lower()), None)
         if hit:
             return dict(hit)
-    return dict(rows[0]) if len(rows) == 1 else None
+    return None   # a date alone isn't enough (2027-01-01 — Mark's party picked up another party's spy stations)

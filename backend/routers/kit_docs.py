@@ -693,7 +693,9 @@ async def score_sheet(lead_id: int) -> HTMLResponse:
     return HTMLResponse(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Team score sheet — {e(child)}</title><style>
 @page{{size:A4 landscape;margin:10mm}}
-body{{font-family:Arial,Helvetica,sans-serif;color:#1B1B1F;margin:0 auto;padding:14px;max-width:277mm;font-size:13px}}
+body{{font-family:Arial,Helvetica,sans-serif;color:#1B1B1F;margin:0;padding:10px;font-size:13px}}
+.sheet{{width:277mm;margin:0 auto;transform-origin:top left}}
+.fx .v{{white-space:nowrap}}
 .pb{{padding:6px 0 10px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
 .ban{{background:#17345C;color:#fff;text-align:center;padding:8px 0 6px}} .ban b{{display:block;font-size:22px;letter-spacing:.02em}} .ban span{{color:#F6D58E;font-weight:700;font-size:13px}}
 .fx{{display:flex;gap:10px;align-items:flex-end;margin:16px 0 14px;font-size:13px}}
@@ -704,9 +706,9 @@ td.c{{text-align:left}} tr.z td{{background:#F1F4F9}} td.mem{{font-size:11px;tex
 tr.mr td.c{{font-style:italic;color:#555;background:#EEF1F6}} tr.neg td.c{{color:#B42318;font-weight:700}}
 tr.tot td{{border-top:2px solid #333;border-bottom:2px solid #333;height:30px}} tr.tot td.c{{background:#17345C;color:#fff;font-weight:700;font-size:16px}} tr.tot td:not(.c){{background:#FBE3B5}}
 .note{{font-style:italic;font-size:12px;color:#555;margin-top:8px}} .ig{{text-align:center;font-weight:700;color:#17345C;margin-top:8px}}
-@media print{{.pb{{display:none}} body{{padding:0}} tr.z td,td.mem,tr.mr td.c,th,.ban,tr.tot td{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
+@media print{{.sheet{{transform:none!important;width:auto}} .pb{{display:none}} body{{padding:0}} tr.z td,td.mem,tr.mr td.c,th,.ban,tr.tot td{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
 </style></head><body><div class="pb"><button onclick="history.length>1?history.back():location.href='https://www.wondershopexperiences.com/host-app.html'" style="background:#fff;color:#1F9D74;border:1px solid #1F9D74;margin-right:6px">‹ Back</button><button onclick="window.print()">🖨 Print (A4 landscape)</button></div>
-<div class="ban"><b>WONDERSHOP SPY ACADEMY</b><span>TEAM SCORE SHEET</span></div>
+<div class="sheet" id="sheet"><div class="ban"><b>WONDERSHOP SPY ACADEMY</b><span>TEAM SCORE SHEET</span></div>
 <div class="fx"><span class="k">DATE:</span><span class="v">{e(ed)}</span><span class="k">BIRTHDAY CHILD:</span><span class="v" style="flex:1">{e(child.split(' ')[0])}</span>
 <span class="k">AGE:</span><span class="v">{e(age)}</span><span class="k"># KIDS:</span><span class="v">{e(kids)}</span><span class="k">HOST NAME:</span><span class="v" style="min-width:120px">{e(host)}</span></div>
 <table><tr><th class="c">SCORING CATEGORY</th>{head}</tr>
@@ -714,7 +716,11 @@ tr.tot td{{border-top:2px solid #333;border-bottom:2px solid #333;height:30px}} 
 <tr class="neg z"><td class="c">Negative points</td>{"<td></td>" * n}</tr>
 <tr class="tot"><td class="c">TOTAL SCORE</td>{"<td></td>" * n}</tr></table>
 <div class="note">Enter points for each team. Record negative points as minus values (e.g. -5).</div>
-<div class="ig">@wondershop.experiences</div></body></html>""")
+<div class="ig">@wondershop.experiences</div></div>
+<script>/* always landscape A4: shrink the page to fit a narrow (phone) screen */
+function fit(){{var s=document.getElementById('sheet'),w=s.offsetWidth,a=window.innerWidth-20;var k=Math.min(1,a/w);s.style.transform=k<1?'scale('+k+')':'';s.style.marginBottom=k<1?(-(1-k)*s.offsetHeight)+'px':'';s.style.marginLeft=k<1?'0':'auto';}}
+window.addEventListener('resize',fit);window.addEventListener('load',fit);
+window.addEventListener('beforeprint',function(){{var s=document.getElementById('sheet');s.style.transform='';s.style.marginBottom='';}});window.addEventListener('afterprint',fit);</script></body></html>""")
 
 
 def _j_obj(v) -> dict:
