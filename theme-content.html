@@ -78,14 +78,60 @@ function readEditor(){
 }
 /* ── themes ── */
 async function themes(){
-  history.replaceState(null,'',location.pathname);
+  history.replaceState(null,'',location.pathname+location.hash);
   let d; try{ d = await call('/api/admin/theme-content'); }catch(e){ if(e.message!=='auth') app.innerHTML='<div class="cd">'+esc(e.message)+'</div>'; return; }
   app.innerHTML = '<a href="hub.html">‹ Team app</a><h1>📚 Party kit</h1><div class="sub">Storyline, script, quiz and games per theme — the party team sees them in the Party app for every party of that theme (hosts for now). For one party\'s extras, use the link on its ops sheet.</div>'
     + d.themes.map(t=>'<div class="cd lst" onclick="openTheme(\''+esc(t.key)+'\')"><b>'+esc(t.title)+'</b>'
       + '<div>'+(t.counts.storyline?'<span class="pill">Storyline</span>':'')+(t.counts.script?'<span class="pill">Script</span>':'')
       + (t.counts.quiz?'<span class="pill">'+t.counts.quiz+' quiz questions</span>':'')+(t.counts.games?'<span class="pill">'+t.counts.games+' games</span>':'')
       + (!t.counts.storyline&&!t.counts.script&&!t.counts.quiz&&!t.counts.games?'<span class="sub">Nothing added yet</span>':'')+'</div></div>').join('')
+    + '<h1 id="docs" style="margin-top:28px">📄 Documents</h1><div class="sub">The standard host folder: scripts, quizzes, Guess in 10, score sheet. Upload a doc / PDF or paste — it becomes editable text. Pick them per party in the packing list\'s Host folder.</div><div id="docList"></div>'
     + '<div class="cd"><b>+ New theme</b><input type="text" id="nt" placeholder="e.g. Jungle safari" style="margin-top:8px"><div style="margin-top:8px"><button class="btn" onclick="newTheme()">Add theme</button></div></div>';
+  loadDocs();
+}
+// Document library (2027-01-01, per Shruti)
+let DOCS = null;
+async function loadDocs(){
+  try{ DOCS = await call('/api/admin/kit-docs'); }catch(e){ return; }
+  const el = document.getElementById('docList'); if(!el) return;
+  el.innerHTML = DOCS.docs.map((d,i)=>'<div class="cd lst" onclick="docEdit('+i+')"><b>'+esc(d.title)+'</b> <span class="pill">'+esc(d.kind_label)+'</span>'+(d.theme_key?'<span class="pill">'+esc(d.theme_key)+'</span>':'')
+      + '<div class="sub">'+esc((d.body||'').slice(0,90))+((d.body||'').length>90?'…':'')+'</div></div>').join('')
+    + '<div class="cd"><button class="btn" onclick="docEdit(-1)">+ New document</button></div>';
+  if(location.hash==='#docs') document.getElementById('docs').scrollIntoView();
+}
+function docEdit(i){
+  const d = i<0 ? {id:null, title:'', kind:'script', theme_key:'', body:''} : DOCS.docs[i];
+  const hint = {quiz:'One question per line, answer after a | sign', guess:'One word / clue per line', score:'Teams: (TEAM | house | members, one per line), then Categories: one per line'};
+  app.innerHTML = '<a href="javascript:void 0" onclick="themes()">‹ Party kit</a><h1>'+(d.id?'Edit document':'New document')+'</h1>'
+    + '<div class="cd"><label style="margin-top:0">Name</label><input type="text" id="d_title" value="'+esc(d.title)+'" placeholder="e.g. Harry Potter quiz (ages 8–10)">'
+    + '<label>Type</label><select id="d_kind" onchange="document.getElementById(\'d_hint\').textContent=({quiz:\''+hint.quiz+'\',guess:\''+hint.guess+'\',score:\''+hint.score+'\'})[this.value]||\'\'">'
+    + Object.entries(DOCS.kinds).filter(([k])=>k!=='poster').map(([k,v])=>'<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+v+'</option>').join('')+'</select>'
+    + '<label>Theme (optional, e.g. harry-potter)</label><input type="text" id="d_theme" value="'+esc(d.theme_key||'')+'">'
+    + '<label>Upload a .docx / .pdf to fill the text below (you can then edit it)</label><input type="file" accept=".docx,.pdf,.txt" onchange="docExtract(this)">'
+    + '<label>Text <span id="d_hint">'+esc(hint[d.kind]||'')+'</span></label><textarea id="d_body" style="min-height:320px">'+esc(d.body)+'</textarea></div>'
+    + '<div class="bar"><button class="btn" onclick="docSave('+(d.id||'null')+')">Save</button>'+(d.id?'<button class="btn g" onclick="docDel('+d.id+')">Delete</button>':'')+'<span class="sub" id="msg"></span></div>';
+  window.scrollTo(0,0);
+}
+async function docExtract(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  document.getElementById('msg').textContent = 'Reading the file…';
+  try{
+    const r = await fetch(API+'/api/admin/kit-docs/extract', {method:'POST', headers:{'X-Admin-Password':pw()}, body:fd});
+    const b = await r.json().catch(()=>({})); if(!r.ok) throw new Error(b.detail||'Could not read the file');
+    const body = document.getElementById('d_body');
+    if(body.value.trim() && !confirm('Replace the text with what is in the file?')) return;
+    body.value = b.text; const t = document.getElementById('d_title'); if(!t.value.trim()) t.value = b.title;
+    document.getElementById('msg').textContent = '✓ Text added — check and tidy it, then Save.';
+  }catch(e){ document.getElementById('msg').textContent = ''; alert(e.message); }
+}
+async function docSave(id){
+  const b = {title:document.getElementById('d_title').value, kind:document.getElementById('d_kind').value, theme_key:document.getElementById('d_theme').value, body:document.getElementById('d_body').value, changed_by:who()};
+  try{ await call('/api/admin/kit-docs'+(id?'/'+id:''), b); location.hash='docs'; themes(); }catch(e){ if(e.message!=='auth') alert(e.message); }
+}
+async function docDel(id){
+  if(!confirm('Delete this document from the library? (Copies already in packing lists stay.)')) return;
+  try{ await fetch(API+'/api/admin/kit-docs/'+id, {method:'DELETE', headers:{'X-Admin-Password':pw()}}); location.hash='docs'; themes(); }catch(e){ alert(e.message); }
 }
 function newTheme(){ const t = document.getElementById('nt').value.trim(); if(!t) return; openTheme(t.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''), t); }
 let TH = null;

@@ -102,6 +102,8 @@ from routers import host_app as _host_app
 app.include_router(_host_app.router, prefix="/api", tags=["Host app"])   # 2027-01-01 host app (training code)
 from routers import theme_content as _theme_content
 app.include_router(_theme_content.router, prefix="/api", tags=["Host app"])   # 2027-01-01 host content per theme / party
+from routers import kit_docs as _kit_docs
+app.include_router(_kit_docs.router, prefix="/api", tags=["Host folder"])   # 2027-01-01 host folder docs + print pages
 from routers import party_page as _party_page
 app.include_router(_party_page.router, prefix="/api", tags=["Party page"])
 from routers import host_checklists as _host_checklists

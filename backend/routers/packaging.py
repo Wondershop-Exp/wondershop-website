@@ -214,6 +214,12 @@ async def _hydrate(lst) -> dict:
     d["icards"] = ({"name": f["filename"], "at": _to_ist_str(f["created_at"]),
                     "url": f"{_API_BASE}/api/pack/{d['share_token']}/icards"}
                    if f else None)
+    # Host folder (2027-01-01): docs to print for the host, welcome poster
+    try:
+        from routers.kit_docs import host_docs_for
+        d["host_docs"] = await host_docs_for(d["id"], d["share_token"])
+    except Exception:
+        d["host_docs"] = []
     # The booking's kids' ages / genders and kids count, read live from the
     # booking (2026-10-06, per Shruti — "age, gender and no. of kids to be
     # mentioned"); nothing extra stored on the list.

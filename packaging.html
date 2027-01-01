@@ -205,6 +205,12 @@ table.list tr:hover td{background:var(--li3)}
       </div>
     </div>
 
+    <div class="card" id="hfCard">
+      <h3>🎤 Host folder</h3>
+      <div style="font-size:12px;color:var(--gy);margin:-4px 0 8px">Documents to print and give the host: script, quiz, Guess in 10, team score sheet, welcome poster. Pick from the library, then edit for this party. The packing team gets a link to view and print each.</div>
+      <div id="hfBody"><div style="font-size:13px;color:var(--gy)">Save the list first, then add the host folder.</div></div>
+    </div>
+
     <div id="sectionsWrap"></div>
     <button class="btn gh" onclick="addBlankSection()">+ Add blank section</button>
 
@@ -418,6 +424,7 @@ async function editList(id){
   }catch(e){ showToast(e.message); }
 }
 function renderShareBox(){
+  try{ loadHostFolder(); }catch(e){}
   const wrap = document.getElementById('shareBoxWrap');
   if(!CURRENT_SHARE_URL){ wrap.innerHTML=''; return; }
   const full = location.origin + location.pathname.replace(/packaging\.html$/,'') + CURRENT_SHARE_URL.replace(/^\//,'');
@@ -430,6 +437,64 @@ function renderShareBox(){
                       +' <button class="btn sm gh" onclick="removeIcards()">Remove</button>'
                       : '<span style="font-size:12px;color:var(--gy)">For spy parties — upload the icards preview picture (or the PDF); the packing team sees a "View icards" button.</span>')
     +' <label class="btn sm pk" style="cursor:pointer">'+(CURRENT_ICARDS?'Replace':'Upload')+'<input type="file" accept="image/*,application/pdf" style="display:none" onchange="uploadIcards(this)"></label></div>';
+}
+// Host folder (2027-01-01, per Shruti)
+let HF = null, KIT = null;
+async function loadHostFolder(){
+  const el = document.getElementById('hfBody'); if(!el) return;
+  if(!CURRENT_LIST_ID){ el.innerHTML = '<div style="font-size:13px;color:var(--gy)">Save the list first, then add the host folder.</div>'; return; }
+  try{ [HF, KIT] = await Promise.all([apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/host-docs'), KIT ? Promise.resolve(KIT) : apiCall('/api/admin/kit-docs')]); }
+  catch(e){ el.innerHTML = '<div style="color:#C53030;font-size:13px">'+esc(e.message)+'</div>'; return; }
+  drawHostFolder();
+}
+function drawHostFolder(){
+  const el = document.getElementById('hfBody');
+  const have = new Set(HF.docs.map(d=>d.title));
+  el.innerHTML = (HF.docs.length ? HF.docs.map((d,i)=>'<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
+      + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">'+esc(d.title)+'</b><span style="font-size:12px;color:var(--gy)">'+esc(d.kind_label)+'</span>'
+      + '<a class="btn sm bk" href="'+esc(d.url)+'" target="_blank" style="text-decoration:none">View / print</a>'
+      + (d.is_file ? '' : '<button class="btn sm gh" onclick="hfEdit('+i+')">Edit</button>')
+      + '<button class="btn sm gh" onclick="hfRemove('+d.id+')">Remove</button></div>'
+      + '<div id="hfEd'+i+'"></div></div>').join('') : '<div style="font-size:13px;color:var(--gy);margin-bottom:8px">Nothing in the host folder yet.</div>')
+    + '<div class="tpl-row"><select id="hfPick"><option value="">+ Add from the library…</option>'
+    + KIT.docs.map(d=>'<option value="'+d.id+'">'+esc(d.title)+' · '+esc(d.kind_label)+(have.has(d.title)?' (added)':'')+'</option>').join('')+'</select>'
+    + '<button class="btn gh" onclick="hfAdd()">Add</button>'
+    + '<label class="btn gh" style="cursor:pointer">Upload welcome poster / PDF<input type="file" accept="image/*,application/pdf" style="display:none" onchange="hfFile(this)"></label>'
+    + '<a class="btn gh" href="theme-content.html#docs" target="_blank" style="text-decoration:none">Manage library</a></div>';
+}
+async function hfAdd(){
+  const id = parseInt(document.getElementById('hfPick').value, 10); if(!id) return;
+  try{ HF = await apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/host-docs', {method:'POST', body: JSON.stringify({doc_id:id, changed_by:getName()})}); drawHostFolder(); showToast('✓ Added — edit it for this party if needed.'); }
+  catch(e){ showToast(e.message); }
+}
+function hfEdit(i){
+  const d = HF.docs[i], box = document.getElementById('hfEd'+i);
+  if(box.innerHTML){ box.innerHTML=''; return; }
+  const hint = d.kind==='quiz' ? 'One question per line, answer after | ' : d.kind==='guess' ? 'One word / clue per line' : d.kind==='score' ? 'Teams: TEAM | house | members — then Categories, one per line' : '';
+  box.innerHTML = '<input type="text" id="hfT'+i+'" value="'+esc(d.title)+'" style="width:100%;margin-top:8px;padding:8px;border:1px solid var(--li2);border-radius:8px">'
+    + (hint?'<div style="font-size:12px;color:var(--gy);margin-top:6px">'+hint+'</div>':'')
+    + '<textarea id="hfB'+i+'" style="width:100%;min-height:220px;margin-top:6px;padding:10px;border:1px solid var(--li2);border-radius:8px;font-size:14px;line-height:1.5">'+esc(d.body||'')+'</textarea>'
+    + '<button class="btn sm pk" style="margin-top:6px" onclick="hfSave('+i+')">Save for this party</button>';
+}
+async function hfSave(i){
+  const d = HF.docs[i];
+  try{ HF = await apiCall('/api/admin/packaging/host-docs/'+d.id, {method:'POST', body: JSON.stringify({title:document.getElementById('hfT'+i).value, body:document.getElementById('hfB'+i).value, changed_by:getName()})}); drawHostFolder(); showToast('✓ Saved'); }
+  catch(e){ showToast(e.message); }
+}
+async function hfRemove(id){
+  if(!confirm('Remove this from the host folder?')) return;
+  try{ HF = await apiCall('/api/admin/packaging/host-docs/'+id, {method:'DELETE'}); drawHostFolder(); }catch(e){ showToast(e.message); }
+}
+async function hfFile(inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const title = prompt('Name for this file', /poster/i.test(f.name) ? 'Welcome poster' : f.name.replace(/\.[a-z]+$/i,'')); if(title===null) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('title', title); fd.append('kind', /poster/i.test(title) ? 'poster' : 'other'); fd.append('uploaded_by', getName());
+  showToast('Uploading…');
+  try{
+    const r = await fetch(API+'/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/host-docs/file', {method:'POST', headers:{'X-Admin-Password':getPw()}, body:fd});
+    const d = await r.json().catch(()=>({})); if(!r.ok) throw new Error(d.detail||'Upload failed');
+    HF = d; drawHostFolder(); showToast('✓ Uploaded');
+  }catch(e){ showToast(e.message); }
 }
 async function uploadIcards(inp){
   const f = inp.files && inp.files[0]; if(!f || !CURRENT_LIST_ID) return;

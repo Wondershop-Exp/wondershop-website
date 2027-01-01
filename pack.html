@@ -224,6 +224,7 @@ async function loadList(silent){
   }
 }
 
+function escH(x){ return String(x==null?'':x).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }
 function render(){
   document.getElementById('listTitle').textContent = DATA.title;
   // Kids' age / gender and no. of kids from the booking (2026-10-06).
@@ -242,6 +243,15 @@ function render(){
       document.getElementById('listMeta').after(ic); }
     ic.href = DATA.icards.url; ic.textContent = '🪪 View icards';
   }else if(ic){ ic.remove(); }
+  // Host folder (2027-01-01): print these and give them to the host
+  let hf = document.getElementById('hfBox');
+  const HD = DATA.host_docs || [];
+  if(HD.length){
+    if(!hf){ hf = document.createElement('div'); hf.id='hfBox'; hf.style.cssText='margin-top:10px;background:#F7F3FF;border-radius:12px;padding:10px 12px;font-size:14px';
+      document.getElementById('listMeta').parentNode.appendChild(hf); }
+    hf.innerHTML = '<b>🎤 Host folder — print and give to the host</b>' + HD.map(d=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #E6DEF6;margin-top:6px">'
+      + '<span>'+escH(d.title)+'</span><a href="'+escH(d.url)+'" target="_blank" rel="noopener" style="color:#6C4AB6;font-weight:700;text-decoration:none;white-space:nowrap">View / print</a></div>').join('');
+  }else if(hf){ hf.remove(); }
   document.getElementById('whoBadge').textContent = 'Packing as ' + getStaffName();
   const p = DATA.progress || {checked:0,total:0};
   const pct = p.total ? Math.round(100*p.checked/p.total) : 0;

@@ -1,0 +1,340 @@
+"""
+Host folder docs — 2027-01-01, per Shruti: "in the packing list, add host
+folder — things the host will be given to conduct the event: the script,
+quiz, Guess in 10 (I'll upload a doc/pdf or paste), team scoring sheet
+(standard). Not all events have all docs — I'll select from a standard repo.
+Docs need to be digitized and editable, and may change per event." Plus:
+"team will need to give a print to the host — a link to view the doc and
+print it, in the packing list. Same for the welcome poster."
+
+  kit_docs             the standard library (title, kind, theme, text)
+  packaging_host_docs  one packing list's copies — edited per event; a
+                       file (welcome poster, a PDF) can be attached instead.
+
+Admin
+  GET    /api/admin/kit-docs                       library
+  POST   /api/admin/kit-docs                       add  {title, kind, theme_key, body}
+  POST   /api/admin/kit-docs/{id}                  save
+  DELETE /api/admin/kit-docs/{id}
+  POST   /api/admin/kit-docs/extract               upload .docx / .pdf / .txt -> its text
+  GET    /api/admin/packaging/lists/{id}/host-docs
+  POST   /api/admin/packaging/lists/{id}/host-docs          add {doc_id} (copies it in)
+  POST   /api/admin/packaging/lists/{id}/host-docs/file     add a file (form: file, title)
+  POST   /api/admin/packaging/host-docs/{hid}               save {title, body}
+  DELETE /api/admin/packaging/host-docs/{hid}
+Packing team (list token)
+  GET    /api/pack/{token}/host-docs/{hid}         print page (or the file)
+Migration 106.
+"""
+import html
+import io
+import json
+import re
+import zipfile
+from datetime import timedelta, timezone
+from typing import Optional
+
+from fastapi import APIRouter, File, Form, Header, HTTPException, UploadFile
+from fastapi.responses import HTMLResponse, Response
+from pydantic import BaseModel
+
+from database import database
+from routers.admin import _require_admin, _to_ist_str
+
+router = APIRouter()
+API_BASE = "https://wondershop-website-production.up.railway.app"
+KINDS = {"script": "Script", "quiz": "Quiz", "guess": "Guess in 10", "score": "Team score sheet",
+         "poster": "Welcome poster", "other": "Other"}
+
+
+def _admin(pw):
+    if _require_admin(pw) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+
+
+def _s(v, n) -> str:
+    return str(v or "").strip()[:n]
+
+
+class DocIn(BaseModel):
+    title: str
+    kind: str = "other"
+    theme_key: Optional[str] = None
+    body: str = ""
+    changed_by: Optional[str] = None
+
+
+class AddIn(BaseModel):
+    doc_id: int
+    changed_by: Optional[str] = None
+
+
+class EditIn(BaseModel):
+    title: str
+    body: str = ""
+    changed_by: Optional[str] = None
+
+
+def _doc(r) -> dict:
+    return {"id": r["id"], "title": r["title"], "kind": r["kind"], "kind_label": KINDS.get(r["kind"], r["kind"]),
+            "theme_key": r["theme_key"], "body": r["body"] or "", "updated_at": _to_ist_str(r["updated_at"]),
+            "updated_by": r["updated_by"]}
+
+
+# ─── library ──────────────────────────────────────────────────────────────
+
+@router.get("/admin/kit-docs")
+async def docs(x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    rows = await database.fetch_all("SELECT * FROM kit_docs ORDER BY kind, title")
+    return {"docs": [_doc(r) for r in rows], "kinds": KINDS}
+
+
+@router.post("/admin/kit-docs")
+async def add_doc(body: DocIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    if not body.title.strip():
+        raise HTTPException(400, "Give the document a name.")
+    i = await database.execute(
+        "INSERT INTO kit_docs (title, kind, theme_key, body, updated_by) VALUES (:t, :k, :th, :b, :by) RETURNING id",
+        values={"t": _s(body.title, 120), "k": body.kind if body.kind in KINDS else "other", "th": _s(body.theme_key, 40) or None,
+                "b": _s(body.body, 100000), "by": _s(body.changed_by, 80) or None})
+    return _doc(await database.fetch_one("SELECT * FROM kit_docs WHERE id = :id", values={"id": i}))
+
+
+@router.post("/admin/kit-docs/extract")
+async def extract(file: UploadFile = File(...), x_admin_password: Optional[str] = Header(None)):
+    """Digitize an uploaded doc: its text, to check and edit before saving."""
+    _admin(x_admin_password)
+    data = await file.read()
+    name = (file.filename or "").lower()
+    text = ""
+    try:
+        if name.endswith(".docx"):
+            x = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8", "ignore")
+            lines = []
+            for p in re.findall(r"<w:p[ >].*?</w:p>", x, re.S):
+                if "<w:tc>" in p:
+                    pass
+                t = "".join(re.findall(r"<w:t[^>]*>([^<]*)", p))
+                lines.append(html.unescape(t))
+            text = "\n".join(lines)
+        elif name.endswith(".pdf"):
+            import pypdfium2 as pdfium
+            pdf = pdfium.PdfDocument(data)
+            text = "\n\n".join(pdf[i].get_textpage().get_text_range() for i in range(len(pdf)))
+        elif name.endswith((".txt", ".md")):
+            text = data.decode("utf-8", "ignore")
+        else:
+            raise HTTPException(400, "Upload a .docx, .pdf or .txt file (or paste the text).")
+    except HTTPException:
+        raise
+    except Exception:
+        raise HTTPException(400, "Couldn't read that file — please paste the text instead.")
+    text = re.sub(r"\n{3,}", "\n\n", text.replace("\r", "")).strip()
+    if not text:
+        raise HTTPException(400, "No text found in that file (a scanned PDF?) — please paste the text instead.")
+    return {"text": text[:100000], "title": re.sub(r"\.[a-z]+$", "", file.filename or "")[:120]}
+
+
+@router.post("/admin/kit-docs/{doc_id}")
+async def save_doc(doc_id: int, body: DocIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await database.execute(
+        "UPDATE kit_docs SET title = :t, kind = :k, theme_key = :th, body = :b, updated_by = :by, updated_at = NOW() WHERE id = :id",
+        values={"id": doc_id, "t": _s(body.title, 120) or "Untitled", "k": body.kind if body.kind in KINDS else "other",
+                "th": _s(body.theme_key, 40) or None, "b": _s(body.body, 100000), "by": _s(body.changed_by, 80) or None})
+    r = await database.fetch_one("SELECT * FROM kit_docs WHERE id = :id", values={"id": doc_id})
+    if not r:
+        raise HTTPException(404, "Document not found.")
+    return _doc(r)
+
+
+@router.delete("/admin/kit-docs/{doc_id}")
+async def delete_doc(doc_id: int, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await database.execute("DELETE FROM kit_docs WHERE id = :id", values={"id": doc_id})
+    return {"ok": True}
+
+
+# ─── one packing list's host folder ───────────────────────────────────────
+
+async def host_docs_for(list_id: int, token: str) -> list:
+    try:
+        rows = await database.fetch_all(
+            "SELECT id, title, kind, (file_data IS NOT NULL) AS is_file, file_name, updated_at FROM packaging_host_docs "
+            "WHERE list_id = :l ORDER BY sort_order, id", values={"l": list_id})
+    except Exception:
+        return []
+    return [{"id": r["id"], "title": r["title"], "kind": r["kind"], "kind_label": KINDS.get(r["kind"], r["kind"]),
+             "is_file": bool(r["is_file"]), "file_name": r["file_name"], "updated_at": _to_ist_str(r["updated_at"]),
+             "url": f"{API_BASE}/api/pack/{token}/host-docs/{r['id']}"} for r in rows]
+
+
+async def _list(list_id: int):
+    r = await database.fetch_one("SELECT id, share_token FROM packaging_lists WHERE id = :id", values={"id": list_id})
+    if not r:
+        raise HTTPException(404, "Packaging list not found.")
+    return r
+
+
+@router.get("/admin/packaging/lists/{list_id}/host-docs")
+async def get_host_docs(list_id: int, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    lst = await _list(list_id)
+    rows = await database.fetch_all("SELECT id, body FROM packaging_host_docs WHERE list_id = :l", values={"l": list_id})
+    bodies = {r["id"]: r["body"] or "" for r in rows}
+    out = await host_docs_for(list_id, lst["share_token"])
+    for d in out:
+        d["body"] = bodies.get(d["id"], "")
+    return {"docs": out}
+
+
+async def _score_default(list_id: int, body: str) -> str:
+    """Team score sheet: the booking's teams (Harry Potter houses / sorting
+    hat) filled in when we know them."""
+    lead = await database.fetch_one(
+        "SELECT l.lead_id, l.theme FROM packaging_lists p JOIN leads l ON l.lead_id = p.lead_id WHERE p.id = :id", values={"id": list_id})
+    if not lead:
+        return body
+    hp = bool(re.search(r"harry|potter|hogwarts", (lead["theme"] or "").lower()))
+    if hp:
+        body = body.replace("TEAM RED | ", "TEAM RED | Gryffindor").replace("TEAM YELLOW | ", "TEAM YELLOW | Hufflepuff") \
+                   .replace("TEAM BLUE | ", "TEAM BLUE | Ravenclaw").replace("TEAM GREEN | ", "TEAM GREEN | Slytherin")
+    return body
+
+
+@router.post("/admin/packaging/lists/{list_id}/host-docs")
+async def add_host_doc(list_id: int, body: AddIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await _list(list_id)
+    d = await database.fetch_one("SELECT * FROM kit_docs WHERE id = :id", values={"id": body.doc_id})
+    if not d:
+        raise HTTPException(404, "Document not found in the library.")
+    text = d["body"] or ""
+    if d["kind"] == "score":
+        text = await _score_default(list_id, text)
+    n = await database.fetch_val("SELECT COUNT(*) FROM packaging_host_docs WHERE list_id = :l", values={"l": list_id})
+    await database.execute(
+        "INSERT INTO packaging_host_docs (list_id, doc_id, title, kind, body, sort_order, updated_by) VALUES (:l, :d, :t, :k, :b, :o, :by)",
+        values={"l": list_id, "d": d["id"], "t": d["title"], "k": d["kind"], "b": text, "o": n or 0, "by": _s(body.changed_by, 80) or None})
+    return await get_host_docs(list_id, x_admin_password)
+
+
+@router.post("/admin/packaging/lists/{list_id}/host-docs/file")
+async def add_host_file(list_id: int, file: UploadFile = File(...), title: str = Form(""), kind: str = Form("poster"),
+                        uploaded_by: Optional[str] = Form(None), x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    await _list(list_id)
+    mime = (file.content_type or "").lower()
+    if mime not in ("application/pdf", "image/jpeg", "image/png", "image/webp"):
+        raise HTTPException(400, "Upload a PDF or a picture (JPG / PNG).")
+    data = await file.read()
+    if not data or len(data) > 30 * 1024 * 1024:
+        raise HTTPException(400, "The file must be under 30 MB.")
+    n = await database.fetch_val("SELECT COUNT(*) FROM packaging_host_docs WHERE list_id = :l", values={"l": list_id})
+    await database.execute(
+        """INSERT INTO packaging_host_docs (list_id, title, kind, body, sort_order, file_data, file_mime, file_name, updated_by)
+           VALUES (:l, :t, :k, '', :o, :d, :m, :n, :by)""",
+        values={"l": list_id, "t": _s(title, 120) or KINDS.get(kind, "File"), "k": kind if kind in KINDS else "other",
+                "o": n or 0, "d": data, "m": mime, "n": _s(file.filename, 200), "by": _s(uploaded_by, 80) or None})
+    return await get_host_docs(list_id, x_admin_password)
+
+
+@router.post("/admin/packaging/host-docs/{hid}")
+async def save_host_doc(hid: int, body: EditIn, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    r = await database.fetch_one("SELECT list_id FROM packaging_host_docs WHERE id = :id", values={"id": hid})
+    if not r:
+        raise HTTPException(404, "Document not found.")
+    await database.execute("UPDATE packaging_host_docs SET title = :t, body = :b, updated_by = :by, updated_at = NOW() WHERE id = :id",
+                           values={"id": hid, "t": _s(body.title, 120) or "Untitled", "b": _s(body.body, 100000), "by": _s(body.changed_by, 80) or None})
+    return await get_host_docs(r["list_id"], x_admin_password)
+
+
+@router.delete("/admin/packaging/host-docs/{hid}")
+async def delete_host_doc(hid: int, x_admin_password: Optional[str] = Header(None)):
+    _admin(x_admin_password)
+    r = await database.fetch_one("SELECT list_id FROM packaging_host_docs WHERE id = :id", values={"id": hid})
+    await database.execute("DELETE FROM packaging_host_docs WHERE id = :id", values={"id": hid})
+    return await get_host_docs(r["list_id"], x_admin_password) if r else {"docs": []}
+
+
+# ─── print page for the packing team ──────────────────────────────────────
+
+def _render(kind: str, body: str, facts: dict) -> str:
+    e = html.escape
+    if kind == "score":
+        teams, cats, mode = [], [], None
+        for line in body.splitlines():
+            l = line.strip()
+            if not l:
+                continue
+            if l.lower().startswith("teams"):
+                mode = "t"; continue
+            if l.lower().startswith("categories"):
+                mode = "c"; continue
+            if mode == "t":
+                parts = [p.strip() for p in l.split("|")]
+                teams.append((parts[0], parts[1] if len(parts) > 1 else "", parts[2] if len(parts) > 2 else ""))
+            elif mode == "c":
+                cats.append(l)
+        head = "".join(f"<th>{e(t[0])}<br><small>{e(t[1])}</small></th>" for t in teams)
+        mem = "".join(f"<td style='font-size:12px'>{e(t[2])}</td>" for t in teams)
+        rows = "".join(f"<tr><td class='c'>{e(c)}</td>" + "<td></td>" * len(teams) + "</tr>" for c in cats)
+        return (f"<table class='sc'><tr><th class='c'>Scoring category</th>{head}</tr>"
+                f"<tr><td class='c'>Team members</td>{mem}</tr>{rows}"
+                f"<tr><td class='c'><b>TOTAL</b></td>" + "<td></td>" * len(teams) + "</tr></table>")
+    if kind == "quiz":
+        out, n = [], 0
+        for line in body.splitlines():
+            l = line.strip()
+            if not l:
+                continue
+            q, _, a = l.partition("|")
+            n += 1
+            out.append(f"<div class='q'><b>{n}.</b> {e(q.strip())}" + (f"<div class='a'>Answer: {e(a.strip())}</div>" if a.strip() else "") + "</div>")
+        return "".join(out)
+    if kind == "guess":
+        items = [l.strip() for l in body.splitlines() if l.strip()]
+        return "<ol class='g'>" + "".join(f"<li>{e(i)}</li>" for i in items) + "</ol>"
+    return f"<div class='tx'>{e(body)}</div>"
+
+
+@router.get("/pack/{token}/host-docs/{hid}")
+async def print_doc(token: str, hid: int):
+    r = await database.fetch_one(
+        """SELECT d.*, p.lead_id, p.title AS list_title FROM packaging_host_docs d JOIN packaging_lists p ON p.id = d.list_id
+           WHERE p.share_token = :t AND d.id = :id""", values={"t": token, "id": hid})
+    if not r:
+        raise HTTPException(404, "This document isn't on this packing list any more.")
+    if r["file_data"] is not None:
+        return Response(content=bytes(r["file_data"]), media_type=r["file_mime"] or "application/octet-stream",
+                        headers={"Content-Disposition": f'inline; filename="{(r["file_name"] or "file").replace(chr(34), "")}"'})
+    facts = {}
+    if r["lead_id"]:
+        l = await database.fetch_one("SELECT child_names, child_ages, kids_count, event_date FROM leads WHERE lead_id = :id",
+                                     values={"id": r["lead_id"]})
+        if l:
+            facts = {"Date": l["event_date"].strftime("%d %b %Y") if l["event_date"] else "",
+                     "Birthday child": (str(l["child_names"] or "").split(",")[0]).strip(),
+                     "Age": str(l["child_ages"] or ""), "Kids": str(l["kids_count"] or ""), "Host": ""}
+    e = html.escape
+    fx = "".join(f"<span><b>{e(k)}:</b> {e(v) or '____________'}</span>" for k, v in facts.items())
+    page = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(r['title'])}</title><style>
+body{{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1B1B1F;margin:0;padding:18px;font-size:15px}}
+h1{{font-size:22px;margin:0 0 4px}} .br{{color:#D6609A;font-weight:700;letter-spacing:.08em;font-size:12px}}
+.fx{{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0 14px;padding:8px 0;border-top:2px solid #1B1B1F;border-bottom:1px solid #ccc}}
+.tx{{white-space:pre-wrap;line-height:1.6}} .q{{padding:8px 0;border-bottom:1px solid #eee}} .a{{color:#1F7A5C;margin-top:3px}}
+.g li{{padding:6px 0;font-size:17px;border-bottom:1px solid #eee}}
+table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid #333;padding:10px 6px;text-align:center;vertical-align:middle}}
+.sc td.c,.sc th.c{{text-align:left;width:26%}} .sc tr td{{height:38px}}
+.pb{{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:6px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
+@media print{{.pb{{display:none}} body{{padding:0}} @page{{margin:12mm}}}}
+</style></head><body>
+<div class="pb"><button onclick="window.print()">🖨 Print</button></div>
+<div class="br">WONDERSHOP EXPERIENCES</div><h1>{e(r['title'])}</h1><div class="fx">{fx}</div>
+{_render(r['kind'], r['body'] or '', facts)}
+</body></html>"""
+    return HTMLResponse(page)
