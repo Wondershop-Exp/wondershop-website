@@ -360,8 +360,10 @@ async def live(lead_id: int, stations: list) -> list:
     extra = list(saved.values())   # sections you added yourself
     at = next((i for i, x in enumerate(order) if x["key"] == "auto-briefing"), len(order))
     order[at:at] = extra
-    live_ = [x for x in order if x.get("items")]
-    na = [dict(x, items=[], na=True) for x in order if not x.get("items")]
+    # a section whose only point is "Not applicable" / "NA" counts as not applicable
+    _na = lambda x: not x.get("items") or all(re.fullmatch(r"\s*(n\.?\s*/?\s*a\.?|not applicable|none|nil|-+)\s*", i, re.I) for i in x["items"])
+    live_ = [x for x in order if not _na(x)]
+    na = [dict(x, items=[], na=True) for x in order if _na(x)]
     return live_ + na
 
 
