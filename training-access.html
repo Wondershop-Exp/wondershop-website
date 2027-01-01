@@ -130,11 +130,13 @@ async function api(path, opts){
 let CODES = [], ROLES = [], MODS = [], EDIT = null;
 
 function modBoxes(el, sel){
-  el.innerHTML = MODS.length ? MODS.map(m => '<label><input type="checkbox" value="' + esc(m.key) + '"' + (sel.includes(m.key) || sel.includes('*') ? ' checked' : '') + '> ' + esc(m.title) + '</label>').join('')
-    : '<span class="mut">Import a guide first (bottom of this page).</span>';
+  // Party app (2027-01-01): hosts and staff always have it; tick for a volunteer who needs it
+  const party = '<label><input type="checkbox" value="party-kit"' + (sel.includes('party-kit') || sel.includes('*') ? ' checked' : '') + '> 🎤 Party app (hosts have it anyway)</label>';
+  el.innerHTML = party + (MODS.length ? MODS.map(m => '<label><input type="checkbox" value="' + esc(m.key) + '"' + (sel.includes(m.key) || sel.includes('*') ? ' checked' : '') + '> ' + esc(m.title) + '</label>').join('')
+    : '<span class="mut">Import a guide first (bottom of this page).</span>');
 }
 const picked = el => Array.from(el.querySelectorAll('input:checked')).map(x => x.value);
-const modTitle = k => k === '*' ? 'All guides' : ((MODS.find(m => m.key === k) || {}).title || k);
+const modTitle = k => k === '*' ? 'All guides' : k === 'party-kit' ? 'Party app' : ((MODS.find(m => m.key === k) || {}).title || k);
 
 async function loadAll(){
   const [c, m] = await Promise.all([api('/api/admin/training/codes'), api('/api/admin/training/modules')]);

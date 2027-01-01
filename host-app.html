@@ -6,9 +6,9 @@
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#1F9D74">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="WS Host">
+<meta name="apple-mobile-web-app-title" content="WS Party">
 <link rel="apple-touch-icon" href="img/team-icon-180.png">
-<title>Wondershop Host</title>
+<title>Wondershop Party app</title>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
 <!-- Host app — 2027-01-01, per Shruti. Log in with the training code; see
      your parties; each party: checklist, storyline, quiz, script, training,
@@ -56,6 +56,7 @@ async function post(path){
   const r = await fetch(API+path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({code: code()})});
   const b = await r.json().catch(()=>({}));
   if(r.status===401 || r.status===403 && /code/i.test(b.detail||'')){ setCode(''); gate(b.detail); throw new Error('auth'); }
+  if(r.status===403 && /only for hosts/i.test(b.detail||'')){ gate(b.detail); throw new Error('auth'); }
   if(!r.ok) throw new Error(b.detail || 'Something went wrong');
   return b;
 }
@@ -66,7 +67,7 @@ function dLabel(iso, today){
 }
 function t12(t){ const m = /^(\d{1,2}):(\d{2})/.exec(t||''); if(!m) return t||''; const h=+m[1]; return (h%12||12)+(m[2]!=='00'?':'+m[2]:'')+(h<12?' AM':' PM'); }
 function gate(msg){
-  app.innerHTML = '<div class="gate"><div style="font-size:36px">🎉</div><h1>Wondershop Host</h1><div class="sub">Enter your 6-digit team code</div>'
+  app.innerHTML = '<div class="gate"><div style="font-size:36px">🎉</div><h1>Wondershop Party app</h1><div class="sub">Enter your 6-digit team code</div>'
     + '<div class="code">'+Array.from({length:6},(_,i)=>'<input inputmode="numeric" maxlength="1" aria-label="Digit '+(i+1)+'">').join('')+'</div>'
     + '<button class="btn" onclick="login()">Open my parties</button><div class="err" id="err">'+esc(msg||'')+'</div></div>';
   const ins = [...app.querySelectorAll('.code input')];
@@ -130,7 +131,7 @@ function view(k){
 function brief(){
   const b = P.brief;
   app.innerHTML = '<a class="back" onclick="openParty('+P.lead_id+')">‹ '+esc(P.title)+'</a><h1>📋 Event brief</h1>'
-    + (P.host_brief ? '<div class="hl" style="background:#EEF6FF;border-color:#B5D4F4"><b>📌 From the team</b>\n'+esc(P.host_brief)+'</div>' : '')
+    + (P.host_brief ? '<div class="hl" style="background:#EEF6FF;border-color:#B5D4F4"><b>📌 Team brief</b>\n'+esc(P.host_brief)+'</div>' : '')
     + (b.strict ? '<div class="warn">⚠ Strict packup — venue must be cleared by '+esc(t12(b.packup)||'the packup time')+'</div>' : '')
     + '<div class="cd"><dl class="kv">'
     + [['Date', dLabel(b.date, (LIST||{}).today||b.date)], ['Party time', t12(b.time)], ['Venue', b.venue], ['Handover', t12(b.handover)], ['Packup', t12(b.packup)],

@@ -79,9 +79,20 @@ async def _my_parties(me: str) -> list:
     return list(out.values())
 
 
+async def _allowed(request: Request, code: str) -> dict:
+    """Party app access (2027-01-01, per Shruti — "majorly host, and we don't
+    want to give this access to all volunteers for now"): host and staff
+    codes, or a volunteer code that has "party-kit" (or all guides) ticked."""
+    p = await _check_code(request, code)
+    mods = _j(p.get("modules"), [])
+    if p["role"] in ("host", "staff") or "party-kit" in mods or "*" in mods:
+        return p
+    raise HTTPException(403, "The Party app is only for hosts for now. Ask the Wondershop team if you need it.")
+
+
 @router.post("/host-app/parties")
 async def parties(body: CodeIn, request: Request):
-    p = await _check_code(request, body.code)
+    p = await _allowed(request, body.code)
     return {"name": p["person_name"], "today": datetime.now(IST).date().isoformat(), "parties": await _my_parties(p["person_name"])}
 
 
@@ -104,7 +115,7 @@ def _find(sections: list, *words) -> Optional[dict]:
 
 @router.post("/host-app/party/{lead_id}")
 async def party(lead_id: int, body: CodeIn, request: Request):
-    p = await _check_code(request, body.code)
+    p = await _allowed(request, body.code)
     mine = [x for x in await _my_parties(p["person_name"]) if x["lead_id"] == lead_id]
     if not mine:
         raise HTTPException(403, "You're not on this party's team. Ask the Wondershop team if that's wrong.")

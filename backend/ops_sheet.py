@@ -450,9 +450,9 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
                  "storyline" if (_tc.get("storyline") or _pc.get("storyline")) else "no storyline",
                  "script" if (_tc.get("script") or _pc.get("script")) else "no script"]
         out.append("<div class='noprint' style='border:1px solid #E3DCEE;border-radius:10px;padding:10px 14px;margin:12px 0'>"
-                   f"<b>🎤 Host app</b> — {_e((_th or {}).get('title') or 'no theme matched')}: {_e(', '.join(_bits))} · "
-                   f"<a href='{SITE}theme-content.html?lead={lead_id}' target='_blank'>add questions / games / host brief</a>"
-                   + (f"<div style='margin-top:6px;white-space:pre-wrap'><b>📌 Host brief:</b> {_nl(_pc.get('brief'))}</div>" if _pc.get("brief") else "")
+                   f"<b>📚 Party kit</b> — {_e((_th or {}).get('title') or 'no theme matched')}: {_e(', '.join(_bits))} · "
+                   f"<a href='{SITE}theme-content.html?lead={lead_id}' target='_blank'>add questions / games / team brief</a>"
+                   + (f"<div style='margin-top:6px;white-space:pre-wrap'><b>📌 Team brief:</b> {_nl(_pc.get('brief'))}</div>" if _pc.get("brief") else "")
                    + "</div>")
     # Host checklist link (2026-12-24, per Shruti — its own page of checkboxes, linked here)
     if is_admin:
