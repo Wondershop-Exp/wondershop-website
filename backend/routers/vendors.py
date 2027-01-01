@@ -243,6 +243,22 @@ async def list_vendor_names(x_admin_password: Optional[str] = Header(None)):
     return {"names": [r["name"] for r in rows]}
 
 
+@router.get("/vendors/contacts")
+async def vendor_contacts(x_admin_password: Optional[str] = Header(None)):
+    """Partner names + mobile, for picking a person on the training-code page
+    (2027-01-01, per Shruti). Admin only."""
+    if _require_admin(x_admin_password) != "admin":
+        raise HTTPException(status_code=403, detail="Admins only.")
+    rows = await database.fetch_all(
+        "SELECT name, primary_contact_name, primary_mobile, alternate_mobile FROM vendor_master "
+        "WHERE is_active = TRUE AND duplicate_of_id IS NULL AND COALESCE(TRIM(name), '') <> '' ORDER BY name ASC")
+    out = []
+    for r in rows:
+        ph = r["primary_mobile"] or r["alternate_mobile"] or ""
+        out.append({"name": r["name"], "contact": r["primary_contact_name"] or "", "phone": "" if ph == "1111111111" else ph})
+    return {"partners": out}
+
+
 @router.get("/vendors/bank-details")
 async def vendor_bank_details(name: str = "", x_admin_password: Optional[str] = Header(None)):
     """Bank details of a partner by name, for the 'Account details' popup on a

@@ -71,7 +71,7 @@ dialog::backdrop{background:rgba(45,33,64,.4)}
       <h2>Give someone a code</h2>
       <p class="mut">Each person gets their own 6-digit code, so you can switch one person off without affecting anyone else.</p>
       <div class="form">
-        <label class="f">Name<input id="nName" placeholder="e.g. Riya (volunteer)"></label>
+        <label class="f">Name<input id="nName" list="partnerList" autocomplete="off" placeholder="Type or pick from partners" oninput="pickPartner(this.value)"></label><datalist id="partnerList"></datalist>
         <label class="f">WhatsApp number<input id="nPhone" inputmode="tel" placeholder="98200 00000"></label>
         <label class="f">Role<select id="nRole"></select></label>
         <label class="f">Expires on (optional)<input id="nExp" type="date"></label>
@@ -138,9 +138,23 @@ function modBoxes(el, sel){
 const picked = el => Array.from(el.querySelectorAll('input:checked')).map(x => x.value);
 const modTitle = k => k === '*' ? 'All guides' : k === 'party-kit' ? 'Party app' : ((MODS.find(m => m.key === k) || {}).title || k);
 
+// Partner master (2027-01-01, per Shruti): pick a name, the phone fills in
+let PARTNERS = [];
+async function loadPartners(){
+  try{ PARTNERS = (await api('/api/admin/vendors/contacts')).partners || []; }catch(e){ return; }
+  const opts = [];
+  PARTNERS.forEach(p=>{ opts.push(p.name); if(p.contact && p.contact.toLowerCase() !== p.name.toLowerCase()) opts.push(p.contact); });
+  $('partnerList').innerHTML = [...new Set(opts)].map(n=>'<option value="'+esc(n)+'">').join('');
+}
+function pickPartner(v){
+  const k = String(v||'').trim().toLowerCase(); if(!k) return;
+  const p = PARTNERS.find(x=>x.name.toLowerCase()===k || (x.contact||'').toLowerCase()===k);
+  if(p && p.phone) $('nPhone').value = p.phone;
+}
 async function loadAll(){
   const [c, m] = await Promise.all([api('/api/admin/training/codes'), api('/api/admin/training/modules')]);
   CODES = c.codes; ROLES = c.roles; MODS = m.modules;
+  loadPartners();
   const opts = ROLES.map(r => '<option value="' + r.key + '">' + esc(r.label) + '</option>').join('');
   $('nRole').innerHTML = opts.replace('value="volunteer"', 'value="volunteer" selected'); $('eRole').innerHTML = opts;
   modBoxes($('nMods'), MODS.length === 1 ? [MODS[0].key] : []);
