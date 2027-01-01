@@ -50,6 +50,7 @@ h1{font-size:22px;margin:4px 0}
 const API = 'https://wondershop-website-production.up.railway.app';
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 const app = document.getElementById('app');
+try{ sessionStorage.setItem('ws_from_host_app','1'); }catch(e){}
 const code = () => { try{ return localStorage.getItem('ws_train_code')||''; }catch(e){ return ''; } };
 const setCode = v => { try{ v ? localStorage.setItem('ws_train_code', v) : localStorage.removeItem('ws_train_code'); }catch(e){} };
 async function post(path){
@@ -99,7 +100,7 @@ async function openParty(id){
   const C = P.content || {storyline:'', script:'', quiz:[], games:[]};
   const has = k => Array.isArray(C[k]) ? C[k].length : !!C[k];
   const cTile = (k, url, e, t, s) => has(k) ? '<div class="tile" onclick="view(\''+k+'\')"><span class="e">'+e+'</span><b>'+t+'</b><small>'+esc(s)+'</small></div>' : tile(url, e, t, s);
-  const T = P.tiles, tile = (url, e, t, s) => url ? '<a class="tile" href="'+esc(url)+'" target="_blank" rel="noopener"><span class="e">'+e+'</span><b>'+t+'</b><small>'+s+'</small></a>'
+  const T = P.tiles, tile = (url, e, t, s) => url ? '<a class="tile" href="'+esc(url)+'"><span class="e">'+e+'</span><b>'+t+'</b><small>'+s+'</small></a>'
                                                     : '<div class="tile off"><span class="e">'+e+'</span><b>'+t+'</b><small>Not added for this theme yet</small></div>';
   app.innerHTML = '<a class="back" onclick="list()">‹ My parties</a><h1>'+esc(P.title)+'</h1>'
     + '<div class="sub">'+esc(dLabel(P.brief.date, (LIST||{}).today||P.brief.date))+(P.brief.time?' · '+t12(P.brief.time):'')+'</div>'
@@ -186,5 +187,6 @@ function brief(){
 }
 (function(){ if(!code()) return gate(); const m = /[?&]p=(\d+)/.exec(location.search); list().then(()=>{ if(m) openParty(+m[1]); }); })();
 </script>
+<script src="js/host-home.js"></script>
 </body>
 </html>

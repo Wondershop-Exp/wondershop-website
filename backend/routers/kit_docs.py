@@ -462,7 +462,7 @@ table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid 
 .pb{{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:6px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
 @media print{{.pb{{display:none}} body{{padding:0}} @page{{margin:12mm}}}}
 </style></head><body>
-<div class="pb"><button onclick="window.print()">🖨 Print</button></div>
+<div class="pb"><button onclick="history.length>1?history.back():location.href='https://www.wondershopexperiences.com/host-app.html'" style="background:#fff;color:#1F9D74;border:1px solid #1F9D74;margin-right:6px">‹ Back</button><button onclick="window.print()">🖨 Print</button></div>
 <div class="br">WONDERSHOP EXPERIENCES</div><h1>{e(r['title'])}</h1><div class="fx">{fx}</div>
 {_render(r['kind'], fill(r['body'] or ''), facts)}
 </body></html>"""
@@ -562,7 +562,7 @@ table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid 
 .pb{{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:6px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
 .page{{page-break-after:always}}
 @media print{{.pb{{display:none}} body{{padding:0}}}}
-</style></head><body><div class="pb"><button onclick="window.print()">🖨 Print (A4)</button></div>
+</style></head><body><div class="pb"><button onclick="history.length>1?history.back():location.href='https://www.wondershopexperiences.com/host-app.html'" style="background:#fff;color:#1F9D74;border:1px solid #1F9D74;margin-right:6px">‹ Back</button><button onclick="window.print()">🖨 Print (A4)</button></div>
 <div class="br">WONDERSHOP EXPERIENCES</div><h1>{e(title)}</h1><div class="fx">{fx}</div>{body_html}</body></html>""")
 
 
@@ -696,7 +696,7 @@ tr.mr td.c{{font-style:italic;color:#555;background:#EEF1F6}} tr.neg td.c{{color
 tr.tot td{{border-top:2px solid #333;border-bottom:2px solid #333;height:30px}} tr.tot td.c{{background:#17345C;color:#fff;font-weight:700;font-size:16px}} tr.tot td:not(.c){{background:#FBE3B5}}
 .note{{font-style:italic;font-size:12px;color:#555;margin-top:8px}} .ig{{text-align:center;font-weight:700;color:#17345C;margin-top:8px}}
 @media print{{.pb{{display:none}} body{{padding:0}} tr.z td,td.mem,tr.mr td.c,th,.ban,tr.tot td{{-webkit-print-color-adjust:exact;print-color-adjust:exact}}}}
-</style></head><body><div class="pb"><button onclick="window.print()">🖨 Print (A4 landscape)</button></div>
+</style></head><body><div class="pb"><button onclick="history.length>1?history.back():location.href='https://www.wondershopexperiences.com/host-app.html'" style="background:#fff;color:#1F9D74;border:1px solid #1F9D74;margin-right:6px">‹ Back</button><button onclick="window.print()">🖨 Print (A4 landscape)</button></div>
 <div class="ban"><b>WONDERSHOP SPY ACADEMY</b><span>TEAM SCORE SHEET</span></div>
 <div class="fx"><span class="k">DATE:</span><span class="v">{e(ed)}</span><span class="k">BIRTHDAY CHILD:</span><span class="v" style="flex:1">{e(child.split(' ')[0])}</span>
 <span class="k">AGE:</span><span class="v">{e(age)}</span><span class="k"># KIDS:</span><span class="v">{e(kids)}</span><span class="k">HOST NAME:</span><span class="v" style="min-width:120px">{e(host)}</span></div>
