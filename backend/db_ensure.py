@@ -85,6 +85,7 @@ SAFE_MIGRATIONS = [
     "107_spy_hunt.sql",   # 2027-01-01 scavenger / Horcrux hunt on spy clue jobs
     "108_host_floor_plan.sql",   # 2027-01-01 floor plan picture on the host checklist
     "109_host_docs_import.sql",   # 2027-01-01 Shruti's host docs (HP, under the sea, defence)
+    "110_kit_doc_files.sql",   # 2027-01-01 library docs as files (Horcrux picture sheet)
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 

@@ -95,7 +95,7 @@ async function loadDocs(){
   try{ DOCS = await call('/api/admin/kit-docs'); }catch(e){ return; }
   const el = document.getElementById('docList'); if(!el) return;
   el.innerHTML = DOCS.docs.map((d,i)=>'<div class="cd lst" onclick="docEdit('+i+')"><b>'+esc(d.title)+'</b> <span class="pill">'+esc(d.kind_label)+'</span>'+(d.theme_key?'<span class="pill">'+esc(d.theme_key)+'</span>':'')
-      + '<div class="sub">'+esc((d.body||'').slice(0,90))+((d.body||'').length>90?'…':'')+'</div></div>').join('')
+      + (d.has_file?'<span class="pill">📎 file</span>':'')+'<div class="sub">'+esc((d.body||'').slice(0,90))+((d.body||'').length>90?'…':'')+'</div></div>').join('')
     + '<div class="cd"><button class="btn" onclick="docEdit(-1)">+ New document</button></div>';
   if(location.hash==='#docs') document.getElementById('docs').scrollIntoView();
 }
@@ -108,6 +108,9 @@ function docEdit(i){
     + Object.entries(DOCS.kinds).filter(([k])=>k!=='poster').map(([k,v])=>'<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+v+'</option>').join('')+'</select>'
     + '<label>Theme (optional, e.g. harry-potter)</label><input type="text" id="d_theme" value="'+esc(d.theme_key||'')+'">'
     + '<label>Upload a .docx / .pdf / photo — it is read and put in our format below (you can then edit it)</label><input type="file" accept=".docx,.pdf,.txt,image/*" onchange="docExtract(this)">'
+    + (d.id ? '<label>Or attach a file to print as it is (e.g. a picture sheet for the kids)</label>'
+        + (d.has_file ? '<div class="sub">📎 '+esc(d.file_name||'File attached')+' — this prints instead of the text</div>' : '')
+        + '<input type="file" accept="application/pdf,image/*" onchange="docAttach('+d.id+',this)">' : '<div class="sub" style="margin-top:8px">Save first to attach a file (PDF / picture) that prints as it is.</div>')
     + '<label>Text <span id="d_hint">'+esc(hint[d.kind]||'')+'</span></label><textarea id="d_body" style="min-height:320px">'+esc(d.body)+'</textarea></div>'
     + '<div class="bar"><button class="btn" onclick="docSave('+(d.id||'null')+')">Save</button>'+(d.id?'<button class="btn g" onclick="docDel('+d.id+')">Delete</button>':'')+'<span class="sub" id="msg"></span></div>';
   window.scrollTo(0,0);
@@ -124,6 +127,15 @@ async function docExtract(inp){
     body.value = b.text; const t = document.getElementById('d_title'); if(!t.value.trim()) t.value = b.title;
     document.getElementById('msg').textContent = '✓ Text added — check and tidy it, then Save.';
   }catch(e){ document.getElementById('msg').textContent = ''; alert(e.message); }
+}
+async function docAttach(id, inp){
+  const f = inp.files && inp.files[0]; if(!f) return;
+  const fd = new FormData(); fd.append('file', f);
+  document.getElementById('msg').textContent = 'Uploading…';
+  try{ const r = await fetch(API+'/api/admin/kit-docs/'+id+'/file', {method:'POST', headers:{'X-Admin-Password':pw()}, body:fd});
+       const b = await r.json().catch(()=>({})); if(!r.ok) throw new Error(b.detail||'Upload failed');
+       document.getElementById('msg').textContent = '✓ File attached — it prints from the packing list'; }
+  catch(e){ document.getElementById('msg').textContent=''; alert(e.message); }
 }
 async function docSave(id){
   const b = {title:document.getElementById('d_title').value, kind:document.getElementById('d_kind').value, theme_key:document.getElementById('d_theme').value, body:document.getElementById('d_body').value, changed_by:who()};

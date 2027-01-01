@@ -76,17 +76,48 @@ class EditIn(BaseModel):
 
 
 def _doc(r) -> dict:
+    r = dict(r)
     return {"id": r["id"], "title": r["title"], "kind": r["kind"], "kind_label": KINDS.get(r["kind"], r["kind"]),
             "theme_key": r["theme_key"], "body": r["body"] or "", "updated_at": _to_ist_str(r["updated_at"]),
-            "updated_by": r["updated_by"]}
+            "updated_by": r["updated_by"], "file_name": r.get("file_name"),
+            "has_file": bool(r.get("file_mime"))}
 
 
 # ─── library ──────────────────────────────────────────────────────────────
 
+@router.post("/admin/kit-docs/{doc_id}/file")
+async def doc_file(doc_id: int, file: UploadFile = File(...), x_admin_password: Optional[str] = Header(None)):
+    """Attach a file (PDF / picture) to a library doc — printed as it is."""
+    _admin(x_admin_password)
+    mime = (file.content_type or "").lower()
+    if mime not in ("application/pdf", "image/jpeg", "image/png", "image/webp"):
+        raise HTTPException(400, "Attach a PDF or a picture (JPG / PNG).")
+    data = await file.read()
+    if not data or len(data) > 30 * 1024 * 1024:
+        raise HTTPException(400, "The file must be under 30 MB.")
+    await database.execute("UPDATE kit_docs SET file_data = :d, file_mime = :m, file_name = :n, updated_at = NOW() WHERE id = :id",
+                           values={"d": data, "m": mime, "n": _s(file.filename, 200), "id": doc_id})
+    r = await database.fetch_one("SELECT id, title, kind, theme_key, body, updated_at, updated_by, file_name, file_mime FROM kit_docs WHERE id = :id", values={"id": doc_id})
+    if not r:
+        raise HTTPException(404, "Document not found.")
+    return _doc(r)
+
+
+@router.get("/pack/{token}/kit-file/{doc_id}")
+async def kit_file(token: str, doc_id: int):
+    if not await database.fetch_one("SELECT 1 FROM packaging_lists WHERE share_token = :t", values={"t": token}):
+        raise HTTPException(404, "This packing list link isn't valid.")
+    r = await database.fetch_one("SELECT file_data, file_mime, file_name FROM kit_docs WHERE id = :id", values={"id": doc_id})
+    if not r or r["file_data"] is None:
+        raise HTTPException(404, "No file.")
+    return Response(content=bytes(r["file_data"]), media_type=r["file_mime"],
+                    headers={"Content-Disposition": f'inline; filename="{(r["file_name"] or "file").replace(chr(34), "")}"'})
+
+
 @router.get("/admin/kit-docs")
 async def docs(x_admin_password: Optional[str] = Header(None)):
     _admin(x_admin_password)
-    rows = await database.fetch_all("SELECT * FROM kit_docs ORDER BY kind, title")
+    rows = await database.fetch_all("SELECT id, title, kind, theme_key, body, updated_at, updated_by, file_name, file_mime FROM kit_docs ORDER BY kind, title")
     return {"docs": [_doc(r) for r in rows], "kinds": KINDS}
 
 
@@ -446,12 +477,25 @@ async def folder_links(lead_id: Optional[int], list_id: int, token: str, items: 
     docs = await database.fetch_all("SELECT id, title, kind FROM packaging_host_docs WHERE list_id = :l", values={"l": list_id})
     bits = await _party_bits(lead_id) if lead_id else {"script": "", "quiz": [], "games": []}
     hunt = await _hunt_for(lead_id) if lead_id else None
+    files = await database.fetch_all("SELECT id, title, kind, theme_key FROM kit_docs WHERE file_mime IS NOT NULL", values={})
+    theme = None
+    if lead_id:
+        try:
+            from routers.theme_content import match_theme
+            theme = ((await match_theme(lead_id)) or {}).get("key")
+        except Exception:
+            theme = None
     have = {"script": bool(bits["script"]), "quiz": bool(bits["quiz"]),
             "guess": any(re.search(r"guess", g.get("name") or "", re.I) for g in bits["games"]),
             "score": True, "hunt": bool(hunt)}
     out = {}
     for iid, text in items:
         t = (text or "").lower()
+        words = [w for w in re.findall(r"[a-z]+", t) if len(w) > 3 and w not in ("sheet", "host", "harry", "potter")]
+        kf = next((f for f in files if (not f["theme_key"] or f["theme_key"] == theme)
+                   and words and sum(w in f["title"].lower() for w in words) >= min(2, len(words))), None)
+        if kf:
+            out[iid] = f"{API_BASE}/api/pack/{token}/kit-file/{kf['id']}"; continue
         doc = next((d for d in docs if d["title"].lower() in t or t in d["title"].lower()), None)
         if doc:
             out[iid] = f"{API_BASE}/api/pack/{token}/host-docs/{doc['id']}"; continue
