@@ -63,6 +63,12 @@ const T = new URLSearchParams(location.search).get('t') || '';
 let V = null;
 const esc = s => String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
 function toast(m){ const t=document.getElementById('toast'); t.textContent=m; t.classList.add('show'); setTimeout(()=>t.classList.remove('show'),2400); }
+// links in a point (e.g. the entry song) open; audio links get a player (2027-01-01)
+function linkify(t){
+  return esc(t).replace(/(https?:\/\/[^\s<]+)/g, u => /\.(mp3|m4a|wav|ogg|aac)(\?|$)/i.test(u)
+    ? '<br><audio controls preload="none" src="'+u+'" style="width:100%;margin-top:6px"></audio>'
+    : '<a href="'+u+'" target="_blank" rel="noopener" style="color:#2B59C3">open link ↗</a>');
+}
 function me(){ try{ return localStorage.getItem('ws_host_name') || ''; }catch(e){ return ''; } }
 function draw(){
   const p = V.progress || {done:0,total:0,flags:[]}, pct = p.total ? Math.round(p.done*100/p.total) : 0, flags = p.flags||[];
@@ -76,6 +82,7 @@ function draw(){
     + (flags.length ? '<div class="flags"><b>⚑ '+flags.length+' red flag'+(flags.length>1?'s':'')+'</b> — tell the team now:<br>'+flags.map(f=>'• '+esc(f)).join('<br>')+'</div>' : '');
   let num = 0;
   (V.stations||[]).forEach(s=>{
+    if(s.na){ h += '<div class="sec" style="opacity:.55">'+esc(s.name)+'<span>—</span></div><div class="row" style="opacity:.55"><div class="tx"><div class="t" style="color:var(--gy)">Not applicable</div></div></div>'; return; }
     const n = s.items.length, d = s.items.filter((_,i)=>(V.ticks[s.key+'|'+i]||{}).done).length;
     h += '<div class="sec">'+esc(s.name)+'<span>'+d+'/'+n+'</span></div>'
       + (s.who ? '<div class="who">👤 '+esc(s.who)+'</div>' : '')
@@ -86,7 +93,7 @@ function draw(){
       h += '<div class="row'+(t.done?' on':'')+'">'
         + '<div class="cb'+(t.done?' on':'')+'" role="checkbox" aria-checked="'+(t.done?'true':'false')+'" onclick="tick(\''+esc(k)+'\')"></div>'
         + '<div class="n">'+num+'</div>'
-        + '<div class="tx" onclick="tick(\''+esc(k)+'\')"><div class="t">'+esc(it)+'</div>'
+        + '<div class="tx" onclick="if(event.target.tagName!==\'A\')tick(\''+esc(k)+'\')"><div class="t">'+linkify(it)+'</div>'
         + (t.done ? '<div class="meta ok">Checked'+(t.by?' by '+esc(t.by):'')+(t.at?' · '+esc(t.at):'')+'</div>' : '')
         + (t.flag ? '<span class="badge r">⚑ Red flag'+(t.note?': '+esc(t.note):'')+'</span>' : '')
         + '</div>'

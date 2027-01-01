@@ -126,8 +126,6 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
     if has("addon_decor_welcome") or has("addon_decor_welcome_board"):
         decor.append("Welcome board — pick up from the decor job card")
     decor.append("A4 poster — pick up from the decor job card")
-    if has("svc_dj"):
-        decor.append("DJ setup")
     decor.append("Team in Wondershop T-shirts")
     pic = None
     if has("svc_decor"):
@@ -177,10 +175,23 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
     if eng:
         out.append({"key": _key("Engagement", taken), "name": "Engagement", "who": "", "items": eng})
 
-    # ── Host ──
-    out.append({"key": _key("Host", taken), "name": "Host", "who": host,
-                "items": ([f"Birthday child entry: {val('child_entry')[:140]}"] if val("child_entry") else [])
-                         + ["Gifts from the client — collect & keep safe"]})
+    # ── the rest, in Shruti's order (2027-01-01); empty = Not applicable ──
+    def sec(key, name, items, who=""):
+        out.append({"key": key, "name": name, "who": who, "items": [i for i in items if i]})
+    sec("music", "Music", [f"DJ setup — {val('svc_dj')}" if has("svc_dj") else "",
+                           "Sound check before guests arrive" if has("svc_dj") else ""], who_for("dj", "music"))
+    entry = val("child_entry")
+    sec("entry", "Birthday child entry plan", [f"Entry plan: {entry[:300]}" if entry else "",
+                                               "Entry music cued & tested" if entry else ""])
+    sec("gifts", "Gifts", [f"Return gifts: {val('svc_gifts')[:160]} — counted & kept aside" if has("svc_gifts") else ""])
+    sec("host-gifts", "Host gifts", ["Gifts from the client — collect & keep safe"])
+    sec("cake", "Cake", ([f"Cake: {val('svc_cake')[:120]}" if has("svc_cake") else "Cake from the client — where it is, when it's cut"]
+                         + ["Cake table: knife, candles, lighter, plates, tissues"]))
+    sec("pinata", "Piñata", [f"Piñata: {val('svc_pinata')[:120]} — filled & hung safely" if has("svc_pinata") else ""])
+    sec("photo", "Photographer", [f"Photographer: {val('svc_photo')[:120]} — knows the key moments" if has("svc_photo") else ""],
+        who_for("photo"))
+    notes = [x for x in (val("notes_changes_updates"), val("notes_special_instructions")) if x]
+    sec("notes", "Last-minute client requests / ops notes", [n[:300] for n in notes])
     return out
 
 
@@ -202,6 +213,10 @@ def clean(stations) -> List[dict]:
 
 async def _row(lead_id: int):
     return await database.fetch_one("SELECT * FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+
+
+STANDARD = ["decor", "engagement", "music", "entry", "gifts", "host-gifts", "cake", "pinata", "photo", "notes",
+            "auto-briefing", "auto-client"]
 
 
 async def live(lead_id: int, stations: list) -> list:
@@ -229,16 +244,9 @@ async def live(lead_id: int, stations: list) -> list:
              "Medical help — first-aid kit, nearest clinic", "Event flow & timings", "Chants (if we're doing them)"]
     if re.search(r"scavenger|horcrux|spy|treasure", blob):
         brief.append("Scavenger / Horcrux hunt — rules & hiding spots")
-    out = [{"key": "auto-briefing", "name": "Team briefing", "who": "", "auto": True, "items": brief}]
-    for st in stations or []:
-        st = dict(st)
-        if st.get("key") == "host":
-            st["who"] = hosts
-        elif st.get("key") == "decor":
-            st["who"] = ""   # the host doesn't need the decorator's name
-        out.append(st)
-    out.append({"key": "auto-client", "name": "Client", "who": "", "auto": True,
-                "items": ["Meet the client — introduce yourself, confirm timings & the plan"]})
+    briefing = {"key": "auto-briefing", "name": "Team briefing", "who": hosts, "auto": True, "items": brief}
+    client = {"key": "auto-client", "name": "Meet the client", "who": hosts, "auto": True,
+              "items": ["Meet the client — introduce yourself, confirm timings & the plan"]}
     spy = []
     try:
         job = await database.fetch_one(
@@ -251,11 +259,45 @@ async def live(lead_id: int, stations: list) -> list:
     if not spy:
         rows = [(int(m.group(1)), r) for r in team for m in [re.search(r"station\s*(\d+)", (r.get("details") or ""), re.I)] if m]
         spy = [f"Station {n} — {r['partner'].strip()}" for n, r in sorted(rows, key=lambda x: x[0])]
-    if spy:
-        sec = {"key": "auto-spy", "name": "🕵️ Spy stations", "who": "", "auto": True, "items": spy}
-        at = next((i + 1 for i, x in enumerate(out) if x.get("key") == "engagement"), len(out))
-        out.insert(at, sec)
-    return out
+
+    # Standard sections (2027-01-01, per Shruti): saved edits win; sections
+    # a saved list doesn't have yet come from a fresh build of the booking.
+    saved = {x.get("key"): dict(x) for x in stations or []}
+    fresh = {}
+    if any(k not in saved for k in STANDARD):
+        try:
+            from config import settings
+            fresh = {x["key"]: x for x in await build_default(lead_id, settings.ADMIN_PASSWORD)}
+        except Exception:
+            logger.exception(f"Lead #{lead_id}: host checklist couldn't build the standard sections")
+    legacy = saved.pop("host", None)   # old "Host" section → its points go to Host gifts
+    if legacy and "host-gifts" not in saved:
+        items = [i for i in legacy.get("items") or [] if not i.lower().startswith("birthday child entry")]
+        if items:
+            saved["host-gifts"] = {"key": "host-gifts", "name": "Host gifts", "who": "", "items": items}
+    order = []
+    for k in STANDARD:
+        if k == "auto-briefing":
+            order.append(briefing); continue
+        if k == "auto-client":
+            order.append(client); continue
+        sec = saved.pop(k, None) or fresh.get(k)
+        if not sec:
+            continue
+        sec = dict(sec)
+        if k == "decor":
+            sec["who"] = ""   # the host doesn't need the decorator's name
+        order.append(sec)
+        if k == "engagement" and spy:
+            order.append({"key": "auto-spy", "name": "🕵️ Spy stations", "who": "", "auto": True, "items": spy})
+    if spy and not any(x["key"] == "auto-spy" for x in order):
+        order.insert(1, {"key": "auto-spy", "name": "🕵️ Spy stations", "who": "", "auto": True, "items": spy})
+    extra = list(saved.values())   # sections you added yourself
+    at = next((i for i, x in enumerate(order) if x["key"] == "auto-briefing"), len(order))
+    order[at:at] = extra
+    live_ = [x for x in order if x.get("items")]
+    na = [dict(x, items=[], na=True) for x in order if not x.get("items")]
+    return live_ + na
 
 
 def _progress(stations, ticks) -> dict:
