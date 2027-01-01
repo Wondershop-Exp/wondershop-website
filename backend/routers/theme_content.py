@@ -288,4 +288,36 @@ def split_guess(c: dict) -> dict:
     for g in games:
         if re.search(r"guess", g.get("name") or "", re.I) and not (g.get("how") or "").strip():
             g["how"] = GUESS_RULES
-    return dict(c, quiz=quiz, games=games)
+    return dict(c, quiz=normalize_quiz(quiz), games=games)
+
+
+
+def normalize_quiz(quiz: list) -> list:
+    """Quiz text pasted as is (2027-01-01, per Shruti — "everything seems like
+    a question"): "ANSWER: x" lines go under their question, "HOST READS:" and
+    numbering are dropped, A/B/C options join the question, CAPITAL lines are
+    headings and "How to play: …" lines are rules. Items get kind q/head/rule."""
+    out = []
+    last = None
+    for e in quiz or []:
+        q, a, st = (e.get("q") or "").strip(), (e.get("a") or "").strip(), e.get("set")
+        full = q + (f" | {a}" if a else "")
+        t = re.sub(r"^\d+[.)]\s*", "", q).strip()
+        m = re.match(r"^answer\s*[:\-]\s*(.*)$", t, re.I)
+        if m and last is not None and last.get("set") == st:
+            last["a"] = (m.group(1) + (f" | {a}" if a else "")).strip(); continue
+        if re.match(r"^[A-D][.)]\s", t) and last is not None and last.get("set") == st:
+            last["q"] += f" ({full.strip()})"; continue
+        t = re.sub(r"^host reads\s*:\s*", "", t, flags=re.I)
+        if (not a or re.fullmatch(r"\d+", a)) and len(t) < 70 and "?" not in t and t.upper() == t and re.search(r"[A-Z]", t):
+            out.append({"kind": "head", "q": t + (f" · {a}" if a else ""), "set": st}); last = None; continue
+        if not a and len(t) < 70 and "?" not in t and t.upper() == t and re.search(r"[A-Z]", t):
+            out.append({"kind": "head", "q": t.replace(" | ", " · "), "set": st}); last = None; continue
+        if not a and re.match(r"^[A-Za-z][^:?]{2,30}:\s", t) and len(t) > 40:
+            out.append({"kind": "rule", "q": t, "set": st}); last = None; continue
+        item = {"kind": "q", "q": t, "a": a, "set": st}
+        out.append(item); last = item
+    for it in out:   # lines that never got an answer and aren't questions
+        if it["kind"] == "q" and not it.get("a") and "?" not in it["q"]:
+            it["kind"] = "head" if len(it["q"]) < 60 else "rule"
+    return out

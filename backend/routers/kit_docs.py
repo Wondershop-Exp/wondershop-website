@@ -592,9 +592,20 @@ async def print_what(token: str, what: str):
         sets = {}
         for q in bits["quiz"]:
             sets.setdefault(q.get("set") or "Quiz", []).append(q)
-        body = "".join(f"<h2 style='font-size:17px;margin:14px 0 6px;color:#6C4AB6'>{e(nm)}</h2><div class='cols'>"
-                       + "".join(f"<div class='q'><b>{i}.</b> {e(q['q'])}" + (f"<div class='a'>Answer: {e(q['a'])}</div>" if q.get("a") else "") + "</div>"
-                                 for i, q in enumerate(qs, 1)) + "</div>" for nm, qs in sets.items())
+        def one(qs):
+            o, n = [], 0
+            for q in qs:
+                k = q.get("kind") or "q"
+                if k == "head":
+                    o.append(f"<h3 style='font-size:14px;color:#6C4AB6;margin:12px 0 4px;column-span:all'>{e(q['q'])}</h3>")
+                elif k == "rule":
+                    o.append(f"<p style='margin:4px 0;color:#374151;column-span:all'>{e(q['q'])}</p>")
+                else:
+                    n += 1
+                    o.append(f"<div class='q'><b>{n}. {e(q['q'])}</b>" + (f"<div class='a'>→ {e(q['a'])}</div>" if q.get("a") else "") + "</div>")
+            return "".join(o)
+        body = "".join(f"<h2 style='font-size:17px;margin:14px 0 6px;color:#6C4AB6'>{e(nm)}</h2><div class='cols'>{one(qs)}</div>"
+                       for nm, qs in sets.items())
         return _a4("Quiz", facts, body)
     if what == "guess":
         gs = [g for g in bits["games"] if re.search(r"guess", g.get("name") or "", re.I)]
