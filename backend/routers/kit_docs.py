@@ -564,10 +564,8 @@ async def print_what(token: str, what: str):
                            + (f"<div class='tx' style='color:#555'>{e(g.get('how') or '')}</div>" if g.get("how") else "")
                            + guess_html(g.get("items") or []) for g in gs)
             return _a4("Guess in 10", facts, body)
-    if what == "score":
-        lib = await database.fetch_one("SELECT body FROM kit_docs WHERE kind = 'score' ORDER BY id LIMIT 1", values={})
-        body = await _score_default(lst["id"], (lib["body"] if lib else "Teams:\nTEAM RED | \nTEAM YELLOW | \nTEAM BLUE | \nTEAM GREEN | \n\nCategories:\nGuess in 10"))
-        return _a4("Team score sheet", facts, _render("score", body, facts))
+    if what == "score" and lst["lead_id"]:
+        return await score_sheet(lst["lead_id"])
     if what == "hunt":
         h = await _hunt_for(lst["lead_id"]) if lst["lead_id"] else None
         if h:
@@ -576,3 +574,93 @@ async def print_what(token: str, what: str):
             return _a4(title + " — reference sheet", facts, f"<ol class='g'>{items}</ol>"
                        + (f"<h2 style='font-size:16px'>Notes</h2><div class='tx'>{e(h['notes'])}</div>" if h["notes"] else ""))
     raise HTTPException(404, "Nothing to print for this yet — add it in the Party kit / Spy clues first.")
+
+
+
+# ─── team score sheet, unique to each party (2027-01-01, per Shruti) ──────
+HP_HOUSE = {"red": "Gryffindor", "yellow": "Hufflepuff", "blue": "Ravenclaw", "green": "Slytherin"}
+
+
+async def score_sheet(lead_id: int) -> HTMLResponse:
+    """Teams from Spy clues / the sorting hat, children from the sorting hat
+    roster, rows for what this party actually plays, header from the booking."""
+    e = html.escape
+    l = await database.fetch_one("SELECT * FROM leads WHERE lead_id = :id", values={"id": lead_id})
+    if not l:
+        raise HTTPException(404, "Party not found.")
+    child = str(l["child_names"] or "").split(",")[0].strip()
+    theme = f"{l['theme'] or ''}".lower()
+    hp = bool(re.search(r"harry|potter|hogwarts", theme))
+    # spy clues job (by booking, else date + child's name)
+    job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
+    if not job and l["event_date"] and child:
+        job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
+                                       values={"d": l["event_date"], "c": f"%{child.split(' ')[0]}%"})
+    job = dict(job) if job else None
+    hp = hp or bool(job and re.search(r"harry|potter", job.get("theme") or "", re.I))
+    # teams
+    teams = []   # (title, subtitle, colour, members)
+    sh = await database.fetch_one("SELECT config FROM sorting_hat_events WHERE lead_id = :id", values={"id": lead_id})
+    cfg = (json.loads(sh["config"]) if isinstance(sh["config"], str) else sh["config"]) if sh else {}
+    if cfg and cfg.get("teams"):
+        roster = cfg.get("roster") or []
+        for i, t in enumerate(cfg["teams"]):
+            kids = [k["name"] for k in roster if k.get("team") == i]
+            teams.append((t.get("name") or f"Team {i + 1}", "", t.get("color") or "#6B7280", kids))
+    elif job:
+        from routers.spy_clues import _team_names, colour_of
+        for n in _team_names(job):
+            teams.append((f"TEAM {n.upper()}", HP_HOUSE.get(n.lower(), "") if hp else "", colour_of(n)[0], []))
+    else:
+        for n in ("Red", "Yellow", "Blue", "Green"):
+            teams.append((f"TEAM {n.upper()}", HP_HOUSE[n.lower()] if hp else "", {"Red": "#C53030", "Yellow": "#D69E2E", "Blue": "#2B6CB0", "Green": "#2F855A"}[n], []))
+    # rows: what this party plays
+    rows = []
+    if job:
+        rows.append(("Spy treasure hunt" + (f" ({job['stations']} stations)" if job.get("stations") else ""), job.get("stations") or 0))
+    h = _j_obj(job.get("hunt") if job else None)
+    if h.get("doing") in ("yes", "unsure"):
+        rows.append(("Horcrux hunt" if h.get("kind") == "horcrux" else "Scavenger hunt", 0))
+    bits = await _party_bits(lead_id)
+    if any(re.search(r"guess", g.get("name") or "", re.I) for g in bits["games"]):
+        rows.append(("Guess in 10", 0))
+    if bits["quiz"]:
+        rows.append(("Quiz", 0))
+    for g in bits["games"]:
+        if not re.search(r"guess", g.get("name") or "", re.I):
+            rows.append((g["name"], 0))
+    rows += [("Warm-up games", 0), ("Additional task 1", 0), ("Additional task 2", 0)]
+    host = ""
+    try:
+        from routers.event_team import team_rows
+        host = ", ".join(r["partner"].strip() for r in await team_rows(lead_id)
+                         if (r.get("category") or "").lower().startswith("host") and (r.get("partner") or "").strip())
+    except Exception:
+        pass
+    facts = {"Date": l["event_date"].strftime("%a %d %b %Y") if l["event_date"] else "", "Birthday child": child,
+             "Age": str(l["child_ages"] or ""), "Kids": str(l["kids_count"] or ""), "Venue": (l["venue"] or "")[:40],
+             "Host": host}
+    head = "".join(f"<th style='background:{e(c)};color:#fff'>{e(t)}" + (f"<br><small>{e(sub)}</small>" if sub else "") + "</th>"
+                   for t, sub, c, _m in teams)
+    mem = "".join(f"<td style='font-size:11px;text-align:left;vertical-align:top'>{e(', '.join(m))}</td>" for *_x, m in teams)
+    body_rows = "".join(f"<tr><td class='c'>{e(r)}</td>" + "<td></td>" * len(teams) + "</tr>" for r, _n in rows)
+    title = ("Hogwarts house cup — " if hp else "Wondershop Spy Academy — ") + "team score sheet"
+    body = (f"<table class='sc'><tr><th class='c'>Scoring category</th>{head}</tr>"
+            f"<tr><td class='c'>Team members</td>{mem}</tr>{body_rows}"
+            f"<tr><td class='c'><b>TOTAL</b></td>" + "<td></td>" * len(teams) + "</tr></table>"
+            "<div style='margin-top:10px;font-size:12px;color:#666'>Winner: ____________________ &nbsp;&nbsp; Host signature: ____________________</div>")
+    resp = _a4(title, facts, body)
+    resp.body = resp.body.replace(b"@page{size:A4;margin:14mm}", b"@page{size:A4 landscape;margin:10mm}").replace(b"max-width:210mm", b"max-width:297mm")
+    resp.headers["content-length"] = str(len(resp.body))
+    return resp
+
+
+def _j_obj(v) -> dict:
+    if not v:
+        return {}
+    if isinstance(v, dict):
+        return v
+    try:
+        return json.loads(v)
+    except (TypeError, ValueError):
+        return {}
