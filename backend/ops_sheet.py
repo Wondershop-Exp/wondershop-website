@@ -462,11 +462,16 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
             _hc = None
         _ed = f"{SITE}host-checklists.html?lead={lead_id}"
         if _hc:
+            try:
+                from routers.host_checklists import live as _hc_live, _progress as _hc_prog
+                _hc_flags = _hc_prog(await _hc_live(lead_id, _j(_hc["stations"]) or []), _j(_hc["ticks"]) or {})["flags"]
+            except Exception:
+                _hc_flags = []
             _hl = f"{SITE}host-checklist.html?t={_hc['token']}"
             out.append(f"<div class='noprint' style='border:1px solid #E3DCEE;border-radius:10px;padding:10px 14px;margin:12px 0'>"
                        f"<b>🧑‍🏫 Host checklist</b> — <a href='{_e(_hl)}' target='_blank'>open the host's checklist</a> · "
                        f"<a href='{_e(_ed)}' target='_blank'>edit</a>{'' if _hc['opened_at'] else ' · host hasn’t opened it yet'}"
-                       + "".join(f"<div style='color:#C53030;font-weight:700;margin-top:4px'>⚑ {_e(fl)}</div>" for fl in __import__("routers.host_checklists", fromlist=["_progress"])._progress(_j(_hc["stations"]) or [], _j(_hc["ticks"]) or {})["flags"])
+                       + "".join(f"<div style='color:#C53030;font-weight:700;margin-top:4px'>⚑ {_e(fl)}</div>" for fl in _hc_flags)
                        + f"<div style='font-size:12px;word-break:break-all;color:#6C4AB6;margin-top:4px'>{_e(_hl)}</div></div>")
         else:
             out.append(f"<div class='noprint' style='border:1px dashed #C53030;border-radius:10px;padding:10px 14px;margin:12px 0'>"

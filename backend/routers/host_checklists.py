@@ -187,7 +187,7 @@ async def build_default(lead_id: int, pw: Optional[str]) -> List[dict]:
 def clean(stations) -> List[dict]:
     taken, out = set(), []
     for s in (stations or [])[:30]:
-        if not isinstance(s, dict) or not _s(s.get("name"), 80):
+        if not isinstance(s, dict) or not _s(s.get("name"), 80) or str(s.get("key") or "").startswith("auto-"):
             continue
         k = re.sub(r"[^a-z0-9-]", "", _s(s.get("key"), 40).lower())
         if not k or k in taken:
@@ -202,6 +202,60 @@ def clean(stations) -> List[dict]:
 
 async def _row(lead_id: int):
     return await database.fetch_one("SELECT * FROM host_checklists WHERE lead_id = :id", values={"id": lead_id})
+
+
+async def live(lead_id: int, stations: list) -> list:
+    """The saved list plus the parts that always follow the booking
+    (2027-01-01, per Shruti — #1512): the host's name from Partners &
+    expenses, "Meet the client", and for spy parties one line per station
+    (station name — game — volunteer) from the spy matrix, else from the
+    Station rows on Partners & expenses. Auto sections are never stored."""
+    from routers.event_team import team_rows
+    try:
+        team = [r for r in await team_rows(lead_id) if (r.get("partner") or "").strip()]
+    except Exception:
+        team = []
+    hosts = ", ".join(dict.fromkeys(r["partner"].strip() for r in team if (r.get("category") or "").strip().lower().startswith("host")))
+    # Team briefing (2027-01-01, per Shruti — #1512), always first
+    try:
+        lead = await database.fetch_one(
+            """SELECT l.theme, COALESCE((SELECT o.customer_choice_override FROM booking_field_overrides o
+                      WHERE o.lead_id = l.lead_id AND o.field_key = 'svc_activities' LIMIT 1), '') AS acts
+               FROM leads l WHERE l.lead_id = :id""", values={"id": lead_id})
+        blob = f"{(lead or {})['theme'] if lead else ''} {(lead or {})['acts'] if lead else ''}".lower()
+    except Exception:
+        blob = ""
+    brief = ["Walk the team through every station", "Explain any new games", "Bad touch — what to watch for, whom to tell",
+             "Medical help — first-aid kit, nearest clinic", "Event flow & timings", "Chants (if we're doing them)"]
+    if re.search(r"scavenger|horcrux|spy|treasure", blob):
+        brief.append("Scavenger / Horcrux hunt — rules & hiding spots")
+    out = [{"key": "auto-briefing", "name": "Team briefing", "who": "", "auto": True, "items": brief}]
+    for st in stations or []:
+        st = dict(st)
+        if st.get("key") == "host":
+            st["who"] = hosts
+        elif st.get("key") == "decor":
+            st["who"] = ""   # the host doesn't need the decorator's name
+        out.append(st)
+    out.append({"key": "auto-client", "name": "Client", "who": "", "auto": True,
+                "items": ["Meet the client — introduce yourself, confirm timings & the plan"]})
+    spy = []
+    try:
+        job = await database.fetch_one(
+            "SELECT station_setup FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
+        for n, x in enumerate(_j(job["station_setup"], []) if job else [], 1):
+            bits = [x.get("room") or f"Station {n}", x.get("activity") or "", x.get("volunteer") or ""]
+            spy.append(f"Station {n}: " + " — ".join(b for b in bits if b) if x.get("room") else " — ".join(b for b in bits if b))
+    except Exception:
+        logger.exception(f"Lead #{lead_id}: host checklist couldn't read the spy matrix")
+    if not spy:
+        rows = [(int(m.group(1)), r) for r in team for m in [re.search(r"station\s*(\d+)", (r.get("details") or ""), re.I)] if m]
+        spy = [f"Station {n} — {r['partner'].strip()}" for n, r in sorted(rows, key=lambda x: x[0])]
+    if spy:
+        sec = {"key": "auto-spy", "name": "🕵️ Spy stations", "who": "", "auto": True, "items": spy}
+        at = next((i + 1 for i, x in enumerate(out) if x.get("key") == "engagement"), len(out))
+        out.insert(at, sec)
+    return out
 
 
 def _progress(stations, ticks) -> dict:
@@ -241,9 +295,12 @@ async def admin_get(lead_id: int, x_admin_password: Optional[str] = Header(None)
     r = await _row(lead_id)
     if not r:
         st = await build_default(lead_id, x_admin_password)
-        return {"saved": False, "stations": st, "ticks": {}, "progress": _progress(st, {})}
+        return {"saved": False, "stations": st, "auto": [x for x in await live(lead_id, []) if x.get("auto")],
+                "ticks": {}, "progress": _progress(await live(lead_id, st), {})}
     st, ticks = _j(r["stations"], []), _j(r["ticks"], {})
-    return {"saved": True, "stations": st, "ticks": ticks, "progress": _progress(st, ticks), "link": _link(r["token"]),
+    full = await live(lead_id, st)
+    return {"saved": True, "stations": st, "auto": [x for x in full if x.get("auto")], "full": full, "ticks": ticks,
+            "progress": _progress(full, ticks), "link": _link(r["token"]),
             "updated_at": _to_ist_str(r["updated_at"]), "updated_by": r["updated_by"],
             "opened_at": _to_ist_str(r["opened_at"])}
 
@@ -289,7 +346,7 @@ async def public_view(token: str):
                                     values={"id": r["lead_id"]})
     if not lead or lead["status"] == "Cancelled":
         raise HTTPException(status_code=404, detail="This party is not on any more.")
-    st, ticks = _j(r["stations"], []), _j(r["ticks"], {})
+    st, ticks = await live(r["lead_id"], _j(r["stations"], [])), _j(r["ticks"], {})
     child = (str(lead["child_names"] or "").split(",")[0] or "").strip().split(" ")[0].title()
     return {"title": (f"{child}'s party" if child else "Party") + f" · #{r['lead_id']}",
             "date": lead["event_date"].strftime("%a, %d %b") if lead["event_date"] else "",
@@ -302,7 +359,7 @@ async def public_tick(token: str, body: TickIn):
     r = await _by_token(token)
     if not r:
         raise HTTPException(status_code=404, detail="This link is not valid.")
-    st = _j(r["stations"], [])
+    st = await live(r["lead_id"], _j(r["stations"], []))
     valid = {f"{s['key']}|{i}" for s in st for i in range(len(s["items"]))}
     if body.key not in valid:
         raise HTTPException(status_code=400, detail="Please refresh the page.")

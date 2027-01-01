@@ -33,6 +33,22 @@ textarea{min-height:120px;line-height:1.5}
 .st img{max-width:160px;border-radius:8px;margin-top:6px}
 #q{margin:8px 0 4px}
 .lnk{word-break:break-all;font-size:13px;color:var(--pu)}
+/* run card — same as the host's page (2027-01-01, per Shruti) */
+.rc{background:#fff;border:1px solid var(--li2);border-radius:18px;overflow:hidden;margin-top:12px}
+.rc .hd{padding:14px 16px}
+.rc .pg{height:8px;background:#ECEEF1;border-radius:6px;overflow:hidden;margin:12px 0 6px}
+.rc .pg i{display:block;height:100%;background:#1F9D74}
+.rc .sec{display:flex;justify-content:space-between;background:#F8F9FA;border-top:1px solid #ECEEF1;border-bottom:1px solid #ECEEF1;padding:11px 16px;font-weight:700;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.rc .sec span{color:var(--gy);font-weight:500}
+.rc .row{display:flex;gap:12px;align-items:flex-start;padding:12px 16px;border-top:1px solid #ECEEF1}
+.rc .cbx{flex:0 0 22px;height:22px;border:2px solid #C9CDD3;border-radius:6px;cursor:pointer;margin-top:1px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:14px}
+.rc .cbx.on{background:#1F9D74;border-color:#1F9D74}
+.rc .n{flex:0 0 18px;color:var(--gy);font-size:13px;padding-top:3px;text-align:right}
+.rc .tx{flex:1;cursor:pointer}
+.rc .on .t{color:var(--gy)}
+.rc .ok{font-size:13px;color:#1F9D74;font-weight:600;margin-top:2px}
+.rc .rf{display:inline-block;font-size:12px;font-weight:700;background:#FDECEC;color:var(--rd);border-radius:6px;padding:2px 7px;margin-top:4px}
+.rc .auto{font-size:11px;color:var(--gy);font-weight:500;text-transform:none;letter-spacing:0}
 </style>
 </head>
 <body><div class="wrap" id="app"><div class="sub">Loading…</div></div>
@@ -75,14 +91,54 @@ async function openParty(id){
   try{ CUR = await call('/api/admin/host-checklist/'+id); }catch(e){ if(e.message!=='auth') app.innerHTML = '<div class="cd">Couldn\'t load: '+esc(e.message)+'</div>'; return; }
   drawParty();
 }
+let EDITING = false;
+function runCard(){
+  const F = CUR.full || CUR.stations, T = CUR.ticks || {}, p = CUR.progress || {done:0,total:0,flags:[]};
+  const pct = p.total ? Math.round(p.done*100/p.total) : 0;
+  let h = '<div class="rc"><div class="hd"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+p.done+' of '+p.total+' checked</b><span class="sub">'+pct+'%</span></div><div class="pg"><i style="width:'+pct+'%"></i></div></div>'
+    + ((p.flags||[]).length ? '<div style="background:#FDECEC;color:#8A1C1C;padding:9px 16px;font-size:14px"><b style="color:var(--rd)">⚑ '+p.flags.length+' red flag'+(p.flags.length>1?'s':'')+'</b><br>'+p.flags.map(f=>'• '+esc(f)).join('<br>')+'</div>' : '');
+  let num = 0;
+  F.forEach(s=>{
+    const n = s.items.length, d = s.items.filter((_,i)=>(T[s.key+'|'+i]||{}).done).length;
+    h += '<div class="sec">'+esc(s.name)+(s.auto?' <span class="auto">auto from the booking</span>':'')+'<span>'+d+'/'+n+'</span></div>'
+      + (s.who ? '<div class="sub" style="padding:8px 16px 0">👤 '+esc(s.who)+'</div>' : '')
+      + (s.pic ? '<img src="'+esc(s.pic)+'" alt="" style="display:block;margin:10px 16px 4px;border-radius:12px;max-height:200px;max-width:calc(100% - 32px);object-fit:cover">' : '');
+    s.items.forEach((it,i)=>{ num++; const k = s.key+'|'+i, t = T[k]||{};
+      h += '<div class="row'+(t.done?' on':'')+'"><div class="cbx'+(t.done?' on':'')+'" onclick="rcTick(\''+esc(k)+'\')">'+(t.done?'✓':'')+'</div><div class="n">'+num+'</div>'
+        + '<div class="tx" onclick="rcTick(\''+esc(k)+'\')"><div class="t">'+esc(it)+'</div>'
+        + (t.done?'<div class="ok">Checked'+(t.by?' by '+esc(t.by):'')+(t.at?' · '+esc(t.at):'')+'</div>':'')
+        + (t.flag?'<span class="rf">⚑ Red flag'+(t.note?': '+esc(t.note):'')+'</span>':'')+'</div></div>'; });
+  });
+  return h + '</div>';
+}
+async function rcTick(k){
+  const tok = (/[?&]t=([^&]+)/.exec(CUR.link||'')||[])[1]; if(!tok) return;
+  const t = (CUR.ticks||{})[k]||{};
+  try{
+    const r = await fetch(API+'/api/host-checklist/'+tok+'/tick', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({key:k, done:!t.done, flag:!!t.flag, note:t.note||'', by:who()})});
+    const b = await r.json(); if(!r.ok) throw new Error(b.detail||'Could not save');
+    CUR.ticks = b.ticks; CUR.progress = b.progress; drawParty();
+  }catch(e){ alert(e.message); }
+}
 function drawParty(){
+  if(CUR.saved && !EDITING){
+    const x = (LIST && LIST.hosts.find(h=>h.lead_id===CUR_ID)) || {title:'#'+CUR_ID};
+    app.innerHTML = '<a href="javascript:void 0" onclick="list()">‹ All parties</a><h1>'+esc(x.title)+'</h1>'
+      + (x.date ? '<div class="sub">'+esc(dLabel(x.date, LIST.today))+(x.venue?' · '+esc(x.venue):'')+'</div>' : '')
+      + '<div class="bar"><button class="btn w" onclick="send()">Send to host</button><button class="btn g" onclick="copyLink()">Copy link</button>'
+      + '<button class="btn g" onclick="EDITING=true;drawParty()">✏️ Edit list</button></div>'
+      + '<div class="sub">'+(CUR.opened_at?'Host opened it '+esc(CUR.opened_at):'Host hasn\'t opened it yet')+' · this is exactly what the host sees</div>'
+      + runCard();
+    return;
+  }
   const x = (LIST && LIST.hosts.find(h=>h.lead_id===CUR_ID)) || {title:'#'+CUR_ID};
   let h = '<a href="javascript:void 0" onclick="list()">‹ All parties</a><h1>'+esc(x.title)+'</h1>'
     + (x.date ? '<div class="sub">'+esc(dLabel(x.date, LIST.today))+(x.venue?' · '+esc(x.venue):'')+'</div>' : '')
     + (CUR.saved ? '<div class="cd" style="margin-top:10px"><div class="sub">Host link'+(CUR.opened_at?' · opened '+esc(CUR.opened_at):' · not opened yet')+' · '+CUR.progress.done+'/'+CUR.progress.total+' ticked</div>'+((CUR.progress.flags||[]).length?'<div style="color:var(--rd);font-size:14px;margin-top:4px"><b>⚑ Red flags:</b><br>'+CUR.progress.flags.map(f=>'• '+esc(f)).join('<br>')+'</div>':'')+'<div class="lnk">'+esc(CUR.link)+'</div>'
         + '<div class="bar"><button class="btn w" onclick="send()">Send to host on WhatsApp</button><button class="btn g" onclick="copyLink()">Copy link</button><a class="btn g" href="'+esc(CUR.link)+'" target="_blank" rel="noopener" style="text-decoration:none">Open</a></div></div>'
       : '<div class="sub" style="margin:10px 0">Not saved yet — check the list below and tap <b>Save & make link</b>.</div>');
-  h += '<div class="sub" style="margin:6px 0 8px">One point per line. Keep them short.</div>';
+  if(CUR.saved) h += '<div class="bar"><button class="btn g" onclick="doneEditing()">‹ Back to the checklist</button></div>';
+  h += '<div class="sub" style="margin:6px 0 8px">One point per line. Keep them short. Team briefing, Meet the client and Spy stations are added automatically from the booking.</div>';
   CUR.stations.forEach((s,i)=>{
     h += '<div class="st"><input type="text" id="sn'+i+'" value="'+esc(s.name)+'" style="font-weight:700">'
       + '<input type="text" id="sw'+i+'" value="'+esc(s.who||'')+'" placeholder="Who (optional)" style="margin-top:6px">'
@@ -108,9 +164,10 @@ async function rebuild(){
 async function save(){
   grab();
   try{ CUR = await call('/api/admin/host-checklist/'+CUR_ID, {method:'POST', body: JSON.stringify({stations: CUR.stations, changed_by: who()})});
-       LIST = null; LIST = await call('/api/admin/hub/hosts'); drawParty(); }
+       LIST = null; LIST = await call('/api/admin/hub/hosts'); EDITING = false; await openParty(CUR_ID); }
   catch(e){ if(e.message!=='auth') alert(e.message); }
 }
+function doneEditing(){ EDITING=false; drawParty(); }
 function send(){ window.open('https://wa.me/?text='+encodeURIComponent('Host checklist for the party — open this at the venue and tick each point as you check it:\n'+CUR.link), '_blank'); }
 function copyLink(){ navigator.clipboard.writeText(CUR.link).then(()=>alert('Link copied')); }
 const m = /[?&]lead=(\d+)/.exec(location.search);
