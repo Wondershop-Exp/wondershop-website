@@ -282,10 +282,10 @@ async def live(lead_id: int, stations: list) -> list:
     # "No" asks who / what and becomes a red flag.
     hygiene = {"key": "auto-hygiene", "name": "Hygiene & team", "who": "", "auto": True,
                "items": ["Team ready by", "No garbage on the floor", "Team neatly dressed — Wondershop T-shirt, hair tied",
-                         "Proper dress code", "Host badge on", "Host folder with the host", "App set up on the host's phone",
+                         "Host badge on", "Host folder with the host", "App set up on the host's phone",
                          "Everyone on time"],
-               "types": ["time", "yn", "yn", "yn", "yn", "yn", "yn", "yn"],
-               "ask": ["", "What / where?", "Who isn't?", "Who isn't?", "What happened?", "What's missing?", "What's not working?", "Who was late?"]}
+               "types": ["time", "yn", "yn", "yn", "yn", "yn", "yn"],
+               "ask": ["", "What / where?", "Who isn't?", "What happened?", "What's missing?", "What's not working?", "Who was late?"]}
     # one tick for the whole briefing (2027-01-01, per Shruti) — the points are bullets
     briefing = {"key": "auto-briefing", "name": "Team briefing", "who": hosts, "auto": True, "bullets": brief,
                 "items": ["Team briefing done — covered all the points above"]}
