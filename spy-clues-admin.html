@@ -182,6 +182,11 @@ select.badsel{border-color:var(--bad);background-color:var(--badbg)}
       <div class="envs" id="envs"></div>
     </div>
 
+    <div class="card noprint" id="huntCard">
+      <h2>After the stations · Scavenger / Horcrux hunt</h2>
+      <div id="huntBody"><div class="muted">Save the party first.</div></div>
+    </div>
+
     <div class="card noprint" id="linkCard">
       <h2>6 · Shilpa's link</h2>
       <div id="linkBody"></div>
@@ -349,10 +354,50 @@ function startEditing(p){
   cur = p; dirty = false;
   $('#editor').classList.remove('hidden'); $('#savebar').classList.remove('hidden');
   $('#msg').innerHTML = '';
-  fillForm(); renderAll(); renderJobs();
+  HUNT = null; fillForm(); renderAll(); renderJobs(); loadHunt();
   $('#editor').scrollIntoView({behavior:'smooth', block:'start'});
 }
 $('#newBtn').onclick = () => { if (dirty && !confirm('Drop unsaved changes?')) return; startEditing(blankParty()); };
+// ─── scavenger / Horcrux hunt (2027-01-01, per Shruti) ─────────────────────
+let HUNT = null, HUNT_LISTS = null;
+async function loadHunt(){
+  const b = $('#huntBody'); if (!b) return;
+  if (!cur || !cur.id){ b.innerHTML = '<div class="muted">Save the party first.</div>'; return; }
+  try {
+    [HUNT, HUNT_LISTS] = await Promise.all([api('/api/admin/spy-clues/jobs/' + cur.id + '/hunt'), HUNT_LISTS ? Promise.resolve(HUNT_LISTS) : api('/api/admin/kit-docs')]);
+  } catch(e){ b.innerHTML = '<div class="muted">' + esc(e.message) + '</div>'; return; }
+  drawHunt();
+}
+function drawHunt(){
+  const h = HUNT, b = $('#huntBody');
+  const lists = (HUNT_LISTS.docs || []).filter(d => d.kind === 'hunt');
+  const opt = (v, l, cv) => `<label style="margin-right:14px;white-space:nowrap"><input type="radio" name="hDo" value="${v}" ${cv === v ? 'checked' : ''} onchange="HUNT.doing=this.value;drawHunt()"> ${l}</label>`;
+  let x = '<div class="muted">An extra game after all the stations. If yes or unsure, pack one paper bag per team (' + h.bags + ' bags) with the list / clues printed.</div>'
+    + '<div style="margin:10px 0"><b>Are we doing it?</b><br>' + opt('yes', 'Yes', h.doing) + opt('no', 'No', h.doing) + opt('unsure', 'Unsure', h.doing) + '</div>';
+  if (h.doing === 'yes' || h.doing === 'unsure'){
+    x += '<div style="margin:8px 0"><b>Which hunt?</b><br><select id="hKind" onchange="HUNT.kind=this.value;drawHunt()">'
+      + Object.entries(h.kinds).map(([k, v]) => `<option value="${k}" ${h.kind === k ? 'selected' : ''}>${v}</option>`).join('') + '</select></div>';
+    if (h.kind === 'horcrux') x += '<div style="margin:8px 0"><b>How?</b><br><select id="hMode" onchange="HUNT.mode=this.value">'
+      + '<option value="">— pick —</option>' + Object.entries(h.modes).map(([k, v]) => `<option value="${k}" ${h.mode === k ? 'selected' : ''}>${v}</option>`).join('') + '</select></div>';
+    x += '<div style="margin:8px 0"><b>List / clues from the library</b> <a href="theme-content.html#docs" target="_blank" class="muted">manage lists</a><br><select id="hDoc">'
+      + '<option value="">— pick a saved list —</option>' + lists.map(d => `<option value="${d.id}" ${h.doc_id === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>'
+      + (lists.length ? '' : '<div class="muted">No hunt lists saved yet — add them in the Party kit → Documents (type "Scavenger / Horcrux hunt"), or type the list below.</div>') + '</div>'
+      + '<div style="margin:8px 0"><b>This party\'s list</b> <span class="muted">one item / clue / riddle per line — edit for the venue, age, theme</span><br>'
+      + '<textarea id="hText" rows="9" style="width:100%">' + esc(h.text) + '</textarea></div>'
+      + '<div style="margin:8px 0"><b>Notes</b> <span class="muted">e.g. where the Horcruxes are hidden, what the venue allows</span><br><textarea id="hNotes" rows="3" style="width:100%">' + esc(h.notes) + '</textarea></div>';
+  }
+  x += '<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" onclick="saveHunt()">Save hunt</button>'
+    + (h.print_url && h.text && h.doing !== 'no' ? `<a class="btn sm line" href="${esc(h.print_url)}" target="_blank">🖨 Bag sheets (${h.bags})</a>` : '')
+    + '<span class="muted" id="hMsg"></span></div>';
+  b.innerHTML = x;
+}
+async function saveHunt(){
+  const v = id => ($('#' + id) || {}).value;
+  const body = {doing: HUNT.doing || 'unsure', kind: v('hKind') || HUNT.kind, mode: v('hMode') || HUNT.mode || null,
+    doc_id: v('hDoc') ? +v('hDoc') : null, text: v('hText') != null ? v('hText') : HUNT.text, notes: v('hNotes') != null ? v('hNotes') : HUNT.notes};
+  try { HUNT = await api('/api/admin/spy-clues/jobs/' + cur.id + '/hunt', {method:'POST', body: JSON.stringify(body)}); drawHunt(); $('#hMsg').textContent = '✓ Saved'; }
+  catch(e){ if (e.message !== 'auth') alert(e.message); }
+}
 async function newFromBooking(leadId){
   const p = blankParty();
   try {
@@ -594,7 +639,7 @@ async function save(){
     absorb(v); $('#saveAs').value = '';
     $('#msg').innerHTML = '<div class="okm">✓ Saved.</div>'; setTimeout(() => { if ($('#msg').textContent === '✓ Saved.') $('#msg').innerHTML = ''; }, 2500);
     history.replaceState(null, '', '?job=' + cur.id);
-    await refreshList(); renderAll(); fillForm();
+    await refreshList(); renderAll(); fillForm(); if (!HUNT) loadHunt();
     return true;
   } catch(e){ if (e.message !== 'auth'){ $('#msg').innerHTML = '<div class="err">' + esc(e.message) + '</div>'; window.scrollTo({top: 0, behavior: 'smooth'}); } return false; }
 }

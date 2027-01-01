@@ -618,3 +618,102 @@ async def public_tick(token: str, body: TickIn):
         await database.execute("UPDATE spy_clue_jobs SET progress = progress - CAST(:k AS TEXT) WHERE id = :id",
                                values={"k": body.key, "id": job["id"]})
     return view_of(await _job(job["id"]), False)
+
+
+
+# ─── scavenger / Horcrux hunt (2027-01-01, per Shruti) ────────────────────
+# "a section for scavenger hunt, an additional game post all stations: are we
+# doing it — yes/no/unsure. If yes/unsure, we pack paper bags (one per team)
+# with printouts of the list they need to find — the list depends on venue,
+# age, venue type, theme… saved centrally and linked to the party. For Harry
+# Potter, the Horcrux hunt: every team finds all 7, or 7 of one Horcrux, or
+# riddles first then go to the answer's place. The bags need the clues too."
+HUNT_KINDS = {"scavenger": "Scavenger hunt", "horcrux": "Horcrux hunt"}
+HUNT_MODES = {"all7": "Each team finds all 7 Horcruxes", "7of1": "Each team finds 7 of one Horcrux",
+              "riddles": "Riddles first — solve, go to the answer's place, get the Horcrux"}
+
+
+class HuntIn(BaseModel):
+    doing: str = "unsure"          # yes | no | unsure
+    kind: str = "scavenger"        # scavenger | horcrux
+    mode: Optional[str] = None     # horcrux: all7 | 7of1 | riddles
+    doc_id: Optional[int] = None   # list / clues from the library
+    text: str = ""                 # this party's copy (edited)
+    notes: str = ""
+
+
+def _hunt_out(job: dict, token: Optional[str] = None) -> dict:
+    h = _j(job.get("hunt"), {}) or {}
+    out = {"doing": h.get("doing") or "", "kind": h.get("kind") or "scavenger", "mode": h.get("mode") or "",
+           "doc_id": h.get("doc_id"), "doc_title": h.get("doc_title") or "", "text": h.get("text") or "",
+           "notes": h.get("notes") or "", "bags": job.get("teams") or 0,
+           "kind_label": HUNT_KINDS.get(h.get("kind") or "scavenger"), "mode_label": HUNT_MODES.get(h.get("mode") or "", ""),
+           "kinds": HUNT_KINDS, "modes": HUNT_MODES}
+    if token:
+        out["print_url"] = f"https://wondershop-website-production.up.railway.app/api/spy-clue-job/{token}/hunt-print"
+    return out
+
+
+@router.get("/admin/spy-clues/jobs/{job_id}/hunt")
+async def get_hunt(job_id: int, x_admin_password: Optional[str] = Header(None)):
+    _admin_only(x_admin_password)
+    job = await database.fetch_one("SELECT id, teams, hunt, token FROM spy_clue_jobs WHERE id = :id", values={"id": job_id})
+    if not job:
+        raise HTTPException(404, "Party not found.")
+    return _hunt_out(dict(job), job["token"])
+
+
+@router.post("/admin/spy-clues/jobs/{job_id}/hunt")
+async def save_hunt(job_id: int, body: HuntIn, x_admin_password: Optional[str] = Header(None)):
+    _admin_only(x_admin_password)
+    job = await database.fetch_one("SELECT id, hunt FROM spy_clue_jobs WHERE id = :id", values={"id": job_id})
+    if not job:
+        raise HTTPException(404, "Party not found — save the party first.")
+    prev = _j(job["hunt"], {}) or {}
+    title = prev.get("doc_title") or ""
+    text = _s(body.text, 50000)
+    if body.doc_id and body.doc_id != prev.get("doc_id"):
+        d = await database.fetch_one("SELECT title, body FROM kit_docs WHERE id = :id", values={"id": body.doc_id})
+        if d:
+            title = d["title"]
+            if not text.strip() or text == (prev.get("text") or ""):
+                text = d["body"] or ""   # a newly linked list fills the party's copy
+    h = {"doing": body.doing if body.doing in ("yes", "no", "unsure") else "unsure",
+         "kind": body.kind if body.kind in HUNT_KINDS else "scavenger",
+         "mode": body.mode if body.mode in HUNT_MODES else None, "doc_id": body.doc_id, "doc_title": title,
+         "text": text, "notes": _s(body.notes, 2000)}
+    await database.execute("UPDATE spy_clue_jobs SET hunt = CAST(:h AS JSONB) WHERE id = :id", values={"h": json.dumps(h), "id": job_id})
+    return await get_hunt(job_id, x_admin_password)
+
+
+@router.get("/spy-clue-job/{token}/hunt")
+async def public_hunt(token: str):
+    job = await _live_job(token)
+    return _hunt_out(job, token)
+
+
+@router.get("/spy-clue-job/{token}/hunt-print")
+async def hunt_print(token: str):
+    """One page per team bag, with the team's name on top."""
+    from fastapi.responses import HTMLResponse
+    import html as _h
+    job = await _live_job(token)
+    h = _hunt_out(job, token)
+    if h["doing"] == "no" or not h["text"].strip():
+        raise HTTPException(404, "No hunt list for this party yet.")
+    names = _team_names(job)
+    lines = [l.strip() for l in h["text"].splitlines() if l.strip()]
+    items = "".join(f"<li>{_h.escape(l)}</li>" for l in lines)
+    title = h["kind_label"] + (f" — {h['mode_label']}" if h["kind"] == "horcrux" and h["mode_label"] else "")
+    pages = "".join(f"""<section class="pg"><div class="br">WONDERSHOP EXPERIENCES</div>
+<h1>{_h.escape(title)}</h1><div class="tm" style="background:{colour_of(n)[0]};color:{colour_of(n)[1]}">TEAM {_h.escape(n.upper())}</div>
+<ol>{items}</ol></section>""" for n in names)
+    return HTMLResponse(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{_h.escape(title)} — {_h.escape(job.get('title') or '')}</title><style>
+body{{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;margin:0;padding:16px;color:#1B1B1F}}
+.pb{{position:sticky;top:0;background:#fff;padding:8px 0}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
+.pg{{border:1px dashed #ccc;border-radius:12px;padding:18px;margin:12px 0}} .br{{color:#D6609A;font-weight:700;letter-spacing:.08em;font-size:12px}}
+h1{{font-size:22px;margin:4px 0 10px}} .tm{{display:inline-block;border-radius:8px;padding:6px 12px;font-weight:800;letter-spacing:.06em}}
+ol li{{font-size:18px;padding:9px 0;border-bottom:1px solid #eee}}
+@media print{{.pb{{display:none}} body{{padding:0}} .pg{{border:0;page-break-after:always;margin:0}} @page{{margin:14mm}}}}
+</style></head><body><div class="pb"><button onclick="window.print()">🖨 Print {len(names)} bag sheets</button></div>{pages}</body></html>""")

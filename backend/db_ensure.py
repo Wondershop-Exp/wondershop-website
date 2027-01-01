@@ -82,6 +82,7 @@ SAFE_MIGRATIONS = [
     "104_packing_icards.sql",   # 2027-01-01 icards on spy packing lists
     "105_theme_content.sql",   # 2027-01-01 host app content per theme + per party
     "106_kit_docs.sql",   # 2027-01-01 host folder docs (library + per packing list)
+    "107_spy_hunt.sql",   # 2027-01-01 scavenger / Horcrux hunt on spy clue jobs
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 

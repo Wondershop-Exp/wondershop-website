@@ -44,7 +44,7 @@ from routers.admin import _require_admin, _to_ist_str
 router = APIRouter()
 API_BASE = "https://wondershop-website-production.up.railway.app"
 KINDS = {"script": "Script", "quiz": "Quiz", "guess": "Guess in 10", "score": "Team score sheet",
-         "poster": "Welcome poster", "other": "Other"}
+         "hunt": "Scavenger / Horcrux hunt", "poster": "Welcome poster", "other": "Other"}
 
 
 def _admin(pw):

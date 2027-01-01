@@ -130,8 +130,23 @@ function load(first){
   }).catch(function(){ if (first) fail('No internet. Please check and open the link again.', '📶'); });
 }
 
+// Hunt bags (2027-01-01, per Shruti): one paper bag per team with the printed list
+var HUNT_SHOWN = false;
+function showHunt(){
+  if (HUNT_SHOWN) return; HUNT_SHOWN = true;
+  fetch(API + '/api/spy-clue-job/' + encodeURIComponent(token) + '/hunt').then(function(r){ return r.ok ? r.json() : null; }).then(function(h){
+    if (!h || !(h.doing === 'yes' || h.doing === 'unsure') || !h.text) return;
+    var d = document.createElement('div');
+    d.style.cssText = 'margin:14px 0;background:#FFF7E6;border:2px solid #F6C667;border-radius:14px;padding:12px 14px;font-size:16px';
+    d.innerHTML = '<b>🛍️ ' + esc(h.kind_label) + ' bags' + (h.doing === 'unsure' ? ' (maybe — pack them anyway)' : '') + '</b><br>'
+      + 'Pack <b>' + h.bags + ' paper bags</b> — one for each team. In each bag put the printed sheet with the team\'s name.'
+      + (h.mode_label ? '<br><span style="font-size:14px">' + esc(h.mode_label) + '</span>' : '')
+      + '<br><a href="' + esc(h.print_url) + '" target="_blank" rel="noopener" style="display:inline-block;margin-top:8px;background:#6C4AB6;color:#fff;border-radius:10px;padding:9px 14px;font-weight:700;text-decoration:none">🖨 Print the bag sheets</a>';
+    var app = $('#app'); app.insertBefore(d, app.firstChild.nextSibling);
+  }).catch(function(){});
+}
 function render(){
-  $('#msg').style.display = 'none'; $('#app').style.display = 'block';
+  $('#msg').style.display = 'none'; $('#app').style.display = 'block'; showHunt();
   $('#title').textContent = V.title;
   document.querySelector('.top .brand').textContent = 'Wondershop ' + (V.theme === 'Spy' || !V.theme ? 'spy' : V.theme) + ' clues';
   $('#date').textContent = V.date_label + (V.kids ? ', ' + V.kids + ' kids' : '');
