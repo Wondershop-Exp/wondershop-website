@@ -123,7 +123,7 @@ function view(k){
   const txt = t => '<div class="cd" style="white-space:pre-wrap;line-height:1.55">'+esc(t)+'</div>';
   let h = '';
   if(k==='storyline') h = '<h1>📖 Storyline</h1>'+txt(C.storyline);
-  else if(k==='script') h = '<h1>🎤 Script</h1>'+txt(C.script);
+  else if(k==='script') h = '<h1>🎤 Script</h1>'+scriptHtml(C.script);
   else if(k==='quiz') h = '<h1>❓ Theme quiz</h1><div class="sub">Tap a question to see the answer.</div>'
     + C.quiz.map((q,i)=>'<div class="cd" onclick="this.querySelector(\'.ans\').style.display=\'block\'"><b>'+(i+1)+'. '+esc(q.q)+'</b>'
       + (q.a?'<div class="ans" style="display:none;margin-top:6px;color:var(--gr);font-weight:700">'+esc(q.a)+'</div>':'')+'</div>').join('');
@@ -140,6 +140,26 @@ function view(k){
       return x; }).join('');
   app.innerHTML = back + h;
   window.scrollTo(0,0);
+}
+// Script, easy to read (2027-01-01, per Shruti): title block, section
+// headings, host notes, "read aloud" cards, cues, bold labels.
+function scriptHtml(t){
+  const L = String(t||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  let h = '', top = true, title = [];
+  const bold = x => esc(x).replace(/^([^:]{2,40}:)/, '<b>$1</b>');
+  L.forEach(l=>{
+    const sec = /^(\d+)\.\s+([A-Z0-9 ’'&:–\-,!?]+)$/.exec(l);
+    if(top && !sec && !/^HOST/i.test(l) && title.length < 4){ title.push(l); return; }
+    if(top){ top = false; if(title.length) h += '<div style="text-align:center;margin:4px 0 14px"><div style="font-size:12px;letter-spacing:.1em;color:#D6609A;font-weight:800">'+esc(title[title.length-1]||'')+'</div>'+title.slice(0,-1).map((x,i)=>'<div style="font-weight:800;font-size:'+(i?17:20)+'px;margin-top:4px">'+esc(x)+'</div>').join('')+'</div>'; }
+    let m;
+    if(sec){ h += '<div style="margin:22px 0 8px;font-weight:800;font-size:17px;color:#6C4AB6;border-bottom:2px solid #EEE8FA;padding-bottom:4px">'+sec[1]+'. '+esc(sec[2])+'</div>'; return; }
+    if((m = /^HOST NOTE:\s*(.*)$/i.exec(l))){ h += '<div style="background:#FFF7E6;border:1px solid #F6C667;border-radius:12px;padding:10px 12px;margin:8px 0;font-size:14px"><b>📝 Host note</b><br>'+esc(m[1])+'</div>'; return; }
+    if((m = /^HOST READS:\s*(.*)$/i.exec(l))){ h += '<div style="border-left:4px solid #6C4AB6;background:#F7F3FF;border-radius:0 12px 12px 0;padding:10px 12px;margin:8px 0"><div style="font-size:11px;font-weight:800;letter-spacing:.08em;color:#6C4AB6">🎤 READ ALOUD</div><div style="font-size:17px;line-height:1.55;margin-top:2px">'+esc(m[1])+'</div></div>'; return; }
+    if((m = /^HOST(?: CUE)?:\s*(.*)$/i.exec(l))){ h += '<div style="margin:8px 0;padding:8px 12px;background:#E3F6EF;border-radius:10px;font-weight:700;color:#0F6E56">👉 '+esc(m[1])+'</div>'; return; }
+    if((m = /^(\d+)\.\s+(.*)$/.exec(l))){ h += '<div style="display:flex;gap:10px;margin:6px 0;font-size:15px;line-height:1.45"><span style="flex:0 0 22px;height:22px;border-radius:50%;background:#EEE8FA;color:#6C4AB6;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center">'+m[1]+'</span><span>'+bold(m[2])+'</span></div>'; return; }
+    h += '<div style="margin:8px 0;font-size:15px;line-height:1.55">'+bold(l)+'</div>';
+  });
+  return '<div class="cd">'+h+'</div>';
 }
 function brief(){
   const b = P.brief;

@@ -341,6 +341,38 @@ async def delete_host_doc(hid: int, x_admin_password: Optional[str] = Header(Non
 
 # ─── print page for the packing team ──────────────────────────────────────
 
+def script_html(text: str) -> str:
+    """Host script for print: title block, section headings, notes, read-aloud
+    blocks, cues, numbered rules (2027-01-01, per Shruti)."""
+    e = html.escape
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    out, title, top = [], [], True
+    bold = lambda x: re.sub(r"^([^:]{2,40}:)", r"<b>\1</b>", e(x))
+    for l in lines:
+        sec = re.match(r"^(\d+)\.\s+([A-Z0-9 ’'&:–\-,!?]+)$", l)
+        if top and not sec and not re.match(r"^HOST", l, re.I) and len(title) < 4:
+            title.append(l); continue
+        if top:
+            top = False
+            if title:
+                out.append("<div style='text-align:center;margin-bottom:12px'>" + "".join(
+                    f"<div style='font-weight:800;font-size:{20 if i == 0 else 16}px'>{e(x)}</div>" for i, x in enumerate(title)) + "</div>")
+        m = None
+        if sec:
+            out.append(f"<h2 style='font-size:16px;color:#6C4AB6;border-bottom:2px solid #EEE8FA;margin:16px 0 6px;padding-bottom:3px'>{sec.group(1)}. {e(sec.group(2))}</h2>")
+        elif (m := re.match(r"^HOST NOTE:\s*(.*)$", l, re.I)):
+            out.append(f"<div style='border:1px solid #F6C667;background:#FFF7E6;border-radius:8px;padding:7px 10px;margin:6px 0'><b>Host note:</b> {e(m.group(1))}</div>")
+        elif (m := re.match(r"^HOST READS:\s*(.*)$", l, re.I)):
+            out.append(f"<div style='border-left:4px solid #6C4AB6;padding:4px 10px;margin:6px 0;font-size:15px'><span style='font-size:10px;font-weight:800;color:#6C4AB6;letter-spacing:.08em'>READ ALOUD</span><br>{e(m.group(1))}</div>")
+        elif (m := re.match(r"^HOST(?: CUE)?:\s*(.*)$", l, re.I)):
+            out.append(f"<div style='margin:6px 0;font-weight:700;color:#0F6E56'>👉 {e(m.group(1))}</div>")
+        elif (m := re.match(r"^(\d+)\.\s+(.*)$", l)):
+            out.append(f"<div style='margin:4px 0 4px 8px'><b>{m.group(1)}.</b> {bold(m.group(2))}</div>")
+        else:
+            out.append(f"<div style='margin:6px 0'>{bold(l)}</div>")
+    return "".join(out)
+
+
 def guess_html(items: list) -> str:
     """Guess in 10 cards: 'ANSWER | clue 1 || clue 2 …' → a card per answer
     with its 10 clues (points 10 → 1); plain lines stay a numbered list."""
@@ -391,6 +423,8 @@ def _render(kind: str, body: str, facts: dict) -> str:
         return "".join(out)
     if kind == "guess":
         return guess_html([l.strip() for l in body.splitlines() if l.strip()])
+    if kind == "script":
+        return script_html(body)
     return f"<div class='tx'>{e(body)}</div>"
 
 
@@ -553,7 +587,7 @@ async def print_what(token: str, what: str):
     bits = await _party_bits(lst["lead_id"]) if lst["lead_id"] else {"script": "", "quiz": [], "games": []}
     e = html.escape
     if what == "script" and bits["script"]:
-        return _a4("Host script", facts, f"<div class='tx'>{e(bits['script'])}</div>")
+        return _a4("Host script", facts, script_html(bits["script"]))
     if what == "quiz" and bits["quiz"]:
         qs = "".join(f"<div class='q'><b>{i}.</b> {e(q['q'])}" + (f"<div class='a'>Answer: {e(q['a'])}</div>" if q.get("a") else "") + "</div>"
                      for i, q in enumerate(bits["quiz"], 1))
