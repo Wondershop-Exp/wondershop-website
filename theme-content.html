@@ -107,14 +107,14 @@ function docEdit(i){
     + '<label>Type</label><select id="d_kind" onchange="document.getElementById(\'d_hint\').textContent=({quiz:\''+hint.quiz+'\',guess:\''+hint.guess+'\',score:\''+hint.score+'\'})[this.value]||\'\'">'
     + Object.entries(DOCS.kinds).filter(([k])=>k!=='poster').map(([k,v])=>'<option value="'+k+'"'+(d.kind===k?' selected':'')+'>'+v+'</option>').join('')+'</select>'
     + '<label>Theme (optional, e.g. harry-potter)</label><input type="text" id="d_theme" value="'+esc(d.theme_key||'')+'">'
-    + '<label>Upload a .docx / .pdf to fill the text below (you can then edit it)</label><input type="file" accept=".docx,.pdf,.txt" onchange="docExtract(this)">'
+    + '<label>Upload a .docx / .pdf / photo — it's read and put in our format below (you can then edit it)</label><input type="file" accept=".docx,.pdf,.txt,image/*" onchange="docExtract(this)">'
     + '<label>Text <span id="d_hint">'+esc(hint[d.kind]||'')+'</span></label><textarea id="d_body" style="min-height:320px">'+esc(d.body)+'</textarea></div>'
     + '<div class="bar"><button class="btn" onclick="docSave('+(d.id||'null')+')">Save</button>'+(d.id?'<button class="btn g" onclick="docDel('+d.id+')">Delete</button>':'')+'<span class="sub" id="msg"></span></div>';
   window.scrollTo(0,0);
 }
 async function docExtract(inp){
   const f = inp.files && inp.files[0]; if(!f) return;
-  const fd = new FormData(); fd.append('file', f);
+  const fd = new FormData(); fd.append('file', f); fd.append('kind', document.getElementById('d_kind').value);
   document.getElementById('msg').textContent = 'Reading the file…';
   try{
     const r = await fetch(API+'/api/admin/kit-docs/extract', {method:'POST', headers:{'X-Admin-Password':pw()}, body:fd});

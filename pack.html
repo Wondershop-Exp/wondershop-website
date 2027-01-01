@@ -243,15 +243,8 @@ function render(){
       document.getElementById('listMeta').after(ic); }
     ic.href = DATA.icards.url; ic.textContent = '🪪 View icards';
   }else if(ic){ ic.remove(); }
-  // Host folder (2027-01-01): print these and give them to the host
-  let hf = document.getElementById('hfBox');
-  const HD = DATA.host_docs || [];
-  if(HD.length){
-    if(!hf){ hf = document.createElement('div'); hf.id='hfBox'; hf.style.cssText='margin-top:10px;background:#F7F3FF;border-radius:12px;padding:10px 12px;font-size:14px';
-      document.getElementById('listMeta').parentNode.appendChild(hf); }
-    hf.innerHTML = '<b>🎤 Host folder — print and give to the host</b>' + HD.map(d=>'<div style="display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-top:1px solid #E6DEF6;margin-top:6px">'
-      + '<span>'+escH(d.title)+'</span><a href="'+escH(d.url)+'" target="_blank" rel="noopener" style="color:#6C4AB6;font-weight:700;text-decoration:none;white-space:nowrap">View / print</a></div>').join('');
-  }else if(hf){ hf.remove(); }
+  // Host folder: print links sit on the Host folder items (2027-01-01)
+  var hfOld = document.getElementById('hfBox'); if(hfOld) hfOld.remove();
   document.getElementById('whoBadge').textContent = 'Packing as ' + getStaffName();
   const p = DATA.progress || {checked:0,total:0};
   const pct = p.total ? Math.round(100*p.checked/p.total) : 0;
@@ -280,6 +273,7 @@ function render(){
           +'<div class="box">'+CHECK_SVG+'</div>'
           +'<div class="txtwrap"><span class="txt">'+esc(it.text)+'</span>'
             +(hasQty?'<span class="qty">×'+esc(it.qty)+'</span>':'')
+            +((DATA.item_links||{})[it.id] ? '<a href="'+esc(DATA.item_links[it.id])+'" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="display:inline-block;margin-left:8px;background:#6C4AB6;color:#fff;border-radius:8px;padding:3px 9px;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap">🖨 Print</a>' : '')
           +'</div>'
           +'<button type="button" class="'+noteCls+'" onclick="event.stopPropagation();toggleNote('+it.id+')">'+NOTE_SVG+'</button>'
           +(byLabel?'<div class="by">'+byLabel+'</div>':'')

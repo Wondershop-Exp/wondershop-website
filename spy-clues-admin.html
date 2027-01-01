@@ -371,25 +371,38 @@ async function loadHunt(){
 function drawHunt(){
   const h = HUNT, b = $('#huntBody');
   const lists = (HUNT_LISTS.docs || []).filter(d => d.kind === 'hunt');
-  const opt = (v, l, cv) => `<label style="margin-right:14px;white-space:nowrap"><input type="radio" name="hDo" value="${v}" ${cv === v ? 'checked' : ''} onchange="HUNT.doing=this.value;drawHunt()"> ${l}</label>`;
-  let x = '<div class="muted">An extra game after all the stations. If yes or unsure, pack one paper bag per team (' + h.bags + ' bags) with the list / clues printed.</div>'
-    + '<div style="margin:10px 0"><b>Are we doing it?</b><br>' + opt('yes', 'Yes', h.doing) + opt('no', 'No', h.doing) + opt('unsure', 'Unsure', h.doing) + '</div>';
+  const seg = (name, val, opts, on) => '<div style="display:inline-flex;border:1px solid #D9D2E6;border-radius:10px;overflow:hidden">' + opts.map(([v, l]) =>
+    `<button type="button" onclick="${on}('${v}')" style="border:0;padding:7px 14px;font-weight:700;font-size:14px;cursor:pointer;${val === v ? 'background:#6C4AB6;color:#fff' : 'background:#fff;color:#4B4060'}">${l}</button>`).join('') + '</div>';
+  let x = '<div class="row" style="gap:10px;align-items:center;flex-wrap:wrap"><b>Doing it?</b>' + seg('do', h.doing, [['yes', 'Yes'], ['no', 'No'], ['unsure', 'Unsure']], 'huntDo')
+    + (h.doing === 'yes' || h.doing === 'unsure' ? seg('kind', h.kind, Object.entries(h.kinds), 'huntKind') : '') + '</div>';
   if (h.doing === 'yes' || h.doing === 'unsure'){
-    x += '<div style="margin:8px 0"><b>Which hunt?</b><br><select id="hKind" onchange="HUNT.kind=this.value;drawHunt()">'
-      + Object.entries(h.kinds).map(([k, v]) => `<option value="${k}" ${h.kind === k ? 'selected' : ''}>${v}</option>`).join('') + '</select></div>';
-    if (h.kind === 'horcrux') x += '<div style="margin:8px 0"><b>How?</b><br><select id="hMode" onchange="HUNT.mode=this.value">'
-      + '<option value="">— pick —</option>' + Object.entries(h.modes).map(([k, v]) => `<option value="${k}" ${h.mode === k ? 'selected' : ''}>${v}</option>`).join('') + '</select></div>';
-    x += '<div style="margin:8px 0"><b>List / clues from the library</b> <a href="theme-content.html#docs" target="_blank" class="muted">manage lists</a><br><select id="hDoc">'
-      + '<option value="">— pick a saved list —</option>' + lists.map(d => `<option value="${d.id}" ${h.doc_id === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>'
-      + (lists.length ? '' : '<div class="muted">No hunt lists saved yet — add them in the Party kit → Documents (type "Scavenger / Horcrux hunt"), or type the list below.</div>') + '</div>'
-      + '<div style="margin:8px 0"><b>This party\'s list</b> <span class="muted">one item / clue / riddle per line — edit for the venue, age, theme</span><br>'
-      + '<textarea id="hText" rows="9" style="width:100%">' + esc(h.text) + '</textarea></div>'
-      + '<div style="margin:8px 0"><b>Notes</b> <span class="muted">e.g. where the Horcruxes are hidden, what the venue allows</span><br><textarea id="hNotes" rows="3" style="width:100%">' + esc(h.notes) + '</textarea></div>';
+    if (h.kind === 'horcrux') x += '<div style="margin-top:8px"><select id="hMode" onchange="HUNT.mode=this.value" style="max-width:100%"><option value="">How? — pick</option>'
+      + Object.entries(h.modes).map(([k, v]) => `<option value="${k}" ${h.mode === k ? 'selected' : ''}>${v}</option>`).join('') + '</select></div>';
+    x += '<div class="row" style="gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">'
+      + '<label class="btn sm line" style="cursor:pointer">📤 Upload doc / PDF / photo<input type="file" accept=".docx,.pdf,.txt,image/*" style="display:none" onchange="huntUpload(this)"></label>'
+      + (lists.length ? '<select id="hDoc" style="max-width:260px"><option value="">or pick a saved list</option>' + lists.map(d => `<option value="${d.id}" ${h.doc_id === d.id ? 'selected' : ''}>${esc(d.title)}</option>`).join('') + '</select>' : '')
+      + '<span class="muted" id="hUp"></span></div>'
+      + '<textarea id="hText" rows="6" style="width:100%;margin-top:8px" placeholder="One item / clue / riddle per line (answer or hiding place after |)">' + esc(h.text) + '</textarea>'
+      + '<details style="margin-top:6px"' + (h.notes ? ' open' : '') + '><summary class="muted" style="cursor:pointer">Notes (where things are hidden, venue rules)</summary><textarea id="hNotes" rows="2" style="width:100%;margin-top:6px">' + esc(h.notes) + '</textarea></details>';
   }
-  x += '<div class="row" style="gap:8px;margin-top:8px"><button class="btn sm" onclick="saveHunt()">Save hunt</button>'
+  x += '<div class="row" style="gap:8px;margin-top:10px"><button class="btn sm" onclick="saveHunt()">Save</button>'
     + (h.print_url && h.text && h.doing !== 'no' ? `<a class="btn sm line" href="${esc(h.print_url)}" target="_blank">🖨 Bag sheets (${h.bags})</a>` : '')
     + '<span class="muted" id="hMsg"></span></div>';
   b.innerHTML = x;
+}
+function huntKeep(){ const t = $('#hText'), n = $('#hNotes'); if (t) HUNT.text = t.value; if (n) HUNT.notes = n.value; }
+function huntDo(v){ huntKeep(); HUNT.doing = v; drawHunt(); }
+function huntKind(v){ huntKeep(); HUNT.kind = v; drawHunt(); }
+async function huntUpload(inp){
+  const f = inp.files && inp.files[0]; if (!f) return;
+  const fd = new FormData(); fd.append('file', f); fd.append('kind', 'hunt');
+  $('#hUp').textContent = 'Reading the file…';
+  try {
+    const r = await fetch(API + '/api/admin/kit-docs/extract', {method:'POST', headers:{'X-Admin-Password': pw()}, body: fd});
+    const b = await r.json().catch(() => ({})); if (!r.ok) throw new Error(b.detail || 'Could not read the file');
+    const t = $('#hText'); if (t.value.trim() && !confirm('Replace the list with what is in the file?')) { $('#hUp').textContent = ''; return; }
+    t.value = b.text; $('#hUp').textContent = '✓ Read — check it, then Save';
+  } catch(e){ $('#hUp').textContent = ''; alert(e.message); }
 }
 async function saveHunt(){
   const v = id => ($('#' + id) || {}).value;

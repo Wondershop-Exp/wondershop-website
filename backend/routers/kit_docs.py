@@ -102,13 +102,50 @@ async def add_doc(body: DocIn, x_admin_password: Optional[str] = Header(None)):
     return _doc(await database.fetch_one("SELECT * FROM kit_docs WHERE id = :id", values={"id": i}))
 
 
+FORMATS = {
+    "quiz": "a quiz: one question per line, then ' | ' and the answer, e.g. \"What is Harry's owl called? | Hedwig\". No numbering.",
+    "guess": "a Guess in 10 game: one word / answer per line (put its clues after ' | ' if the document has clues). No numbering.",
+    "hunt": "a scavenger / Horcrux hunt: one item, clue or riddle per line (a riddle's answer / hiding place after ' | '). No numbering.",
+    "script": "a host script: short lines, one cue per line, keep section headings on their own line.",
+    "score": "a team score sheet: 'Teams:' then one team per line as 'TEAM NAME | house | members', a blank line, 'Categories:' then one scoring category per line.",
+}
+
+
+async def _ai_format(text: str, kind: str, images=None) -> Optional[str]:
+    """Claude reads the upload (text, or a photo / scan) and rewrites it in our
+    one-per-line format (2027-01-01, per Shruti — "read it and make it into
+    your own format; sometimes it can be an image")."""
+    from config import settings
+    if not settings.ANTHROPIC_API_KEY:
+        return None
+    from routers.decor_checks import _claude
+    want = FORMATS.get(kind, "plain text, one point per line.")
+    prompt = ("You are digitizing a Wondershop kids' party document. " + ("Read the attached image(s). " if images else "")
+              + f"Rewrite its content as {want} Keep every item; fix obvious typos; drop page numbers, headers and footers. "
+              + 'Reply with JSON only: {"text": "..."}' + ("" if images else "\n\nDOCUMENT:\n" + text[:60000]))
+    try:
+        out = await _claude(images or [], prompt, max_tokens=8000)
+        return str(out.get("text") or "").strip() or None
+    except Exception:
+        return None
+
+
 @router.post("/admin/kit-docs/extract")
-async def extract(file: UploadFile = File(...), x_admin_password: Optional[str] = Header(None)):
-    """Digitize an uploaded doc: its text, to check and edit before saving."""
+async def extract(file: UploadFile = File(...), kind: str = Form("other"), x_admin_password: Optional[str] = Header(None)):
+    """Digitize an uploaded doc (.docx / .pdf / .txt / a photo): its text in our
+    format, to check and edit before saving."""
     _admin(x_admin_password)
     data = await file.read()
     name = (file.filename or "").lower()
+    mime = (file.content_type or "").lower()
     text = ""
+    if mime.startswith("image/") or name.endswith((".jpg", ".jpeg", ".png", ".webp", ".heic")):
+        if mime not in ("image/jpeg", "image/png", "image/webp"):
+            raise HTTPException(400, "Send the photo as JPG or PNG.")
+        t = await _ai_format("", kind, images=[(data, mime)])
+        if not t:
+            raise HTTPException(400, "Couldn't read that picture (the AI reader needs the Anthropic key on Railway) — please type or paste the text.")
+        return {"text": t[:100000], "title": re.sub(r"\.[a-z]+$", "", file.filename or "")[:120], "ai": True}
     try:
         if name.endswith(".docx"):
             x = zipfile.ZipFile(io.BytesIO(data)).read("word/document.xml").decode("utf-8", "ignore")
@@ -132,9 +169,20 @@ async def extract(file: UploadFile = File(...), x_admin_password: Optional[str] 
     except Exception:
         raise HTTPException(400, "Couldn't read that file — please paste the text instead.")
     text = re.sub(r"\n{3,}", "\n\n", text.replace("\r", "")).strip()
+    if not text and name.endswith(".pdf"):   # a scanned PDF: read its pages as pictures
+        try:
+            import pypdfium2 as pdfium
+            pdf = pdfium.PdfDocument(data)
+            imgs = []
+            for i in range(min(len(pdf), 6)):
+                b = io.BytesIO(); pdf[i].render(scale=1.6).to_pil().convert("RGB").save(b, "JPEG", quality=80); imgs.append((b.getvalue(), "image/jpeg"))
+            text = await _ai_format("", kind, images=imgs) or ""
+        except Exception:
+            text = ""
     if not text:
-        raise HTTPException(400, "No text found in that file (a scanned PDF?) — please paste the text instead.")
-    return {"text": text[:100000], "title": re.sub(r"\.[a-z]+$", "", file.filename or "")[:120]}
+        raise HTTPException(400, "No text found in that file — please paste the text instead.")
+    ai = await _ai_format(text, kind) if kind in FORMATS else None
+    return {"text": (ai or text)[:100000], "title": re.sub(r"\.[a-z]+$", "", file.filename or "")[:120], "ai": bool(ai)}
 
 
 @router.post("/admin/kit-docs/{doc_id}")
@@ -338,3 +386,130 @@ table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid 
 {_render(r['kind'], r['body'] or '', facts)}
 </body></html>"""
     return HTMLResponse(page)
+
+
+# ─── links on the packing list's "Host folder" items (2027-01-01, per Shruti)
+# "add links here — guess in 10, quiz, scoring sheet, script … an A4 printer-
+# friendly page they click and print from phone / laptop. Same for horcrux
+# hunt / scavenger hunt / I spy." Content comes from the party's Party kit
+# (theme + this party), the spy clues hunt, or a Host folder doc.
+FOLDER_MATCH = [("guess", r"guess"), ("quiz", r"quiz"), ("score", r"scor"), ("script", r"script"),
+                ("hunt", r"horcrux|scavenger|i ?spy|hunt")]
+
+
+async def _party_bits(lead_id: int) -> dict:
+    from routers.theme_content import match_theme, party_content
+    th = await match_theme(lead_id)
+    pc = (await party_content(lead_id))["content"]
+    tc = (th or {}).get("content") or {}
+    return {"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
+            "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),
+            "games": (tc.get("games") or []) + (pc.get("games") or [])}
+
+
+async def _hunt_for(lead_id: int) -> Optional[dict]:
+    try:
+        ld = await database.fetch_one("SELECT event_date, child_names FROM leads WHERE lead_id = :id", values={"id": lead_id})
+        job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE lead_id = :id ORDER BY id DESC LIMIT 1", values={"id": lead_id})
+        if not job and ld and ld["event_date"]:
+            child = str(ld["child_names"] or "").split(",")[0].strip().split(" ")[0]
+            job = await database.fetch_one("SELECT * FROM spy_clue_jobs WHERE event_date = :d AND title ILIKE :c ORDER BY id DESC LIMIT 1",
+                                           values={"d": ld["event_date"], "c": f"%{child}%"}) if child else None
+        if not job:
+            return None
+        h = json.loads(job["hunt"]) if isinstance(job["hunt"], str) else (job["hunt"] or {})
+        if h.get("doing") in ("yes", "unsure") and (h.get("text") or "").strip():
+            return {"text": h["text"], "notes": h.get("notes") or "", "kind": h.get("kind") or "scavenger", "teams": job["teams"]}
+    except Exception:
+        pass
+    return None
+
+
+async def folder_links(lead_id: Optional[int], list_id: int, token: str, items: list) -> dict:
+    """{item_id: url} for Host folder items we have a printable page for."""
+    if not items:
+        return {}
+    docs = await database.fetch_all("SELECT id, title, kind FROM packaging_host_docs WHERE list_id = :l", values={"l": list_id})
+    bits = await _party_bits(lead_id) if lead_id else {"script": "", "quiz": [], "games": []}
+    hunt = await _hunt_for(lead_id) if lead_id else None
+    have = {"script": bool(bits["script"]), "quiz": bool(bits["quiz"]),
+            "guess": any(re.search(r"guess", g.get("name") or "", re.I) for g in bits["games"]),
+            "score": True, "hunt": bool(hunt)}
+    out = {}
+    for iid, text in items:
+        t = (text or "").lower()
+        doc = next((d for d in docs if d["title"].lower() in t or t in d["title"].lower()), None)
+        if doc:
+            out[iid] = f"{API_BASE}/api/pack/{token}/host-docs/{doc['id']}"; continue
+        for what, rx in FOLDER_MATCH:
+            if re.search(rx, t):
+                if have.get(what) or next((d for d in docs if d["kind"] == what), None):
+                    out[iid] = f"{API_BASE}/api/pack/{token}/print/{what}"
+                break
+    return out
+
+
+def _a4(title: str, facts: dict, body_html: str) -> HTMLResponse:
+    e = html.escape
+    fx = "".join(f"<span><b>{e(k)}:</b> {e(v) or '____________'}</span>" for k, v in facts.items())
+    return HTMLResponse(f"""<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{e(title)}</title><style>
+@page{{size:A4;margin:14mm}}
+body{{font-family:-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#1B1B1F;margin:0 auto;padding:18px;font-size:14px;max-width:210mm}}
+h1{{font-size:22px;margin:0 0 4px}} .br{{color:#D6609A;font-weight:700;letter-spacing:.08em;font-size:12px}}
+.fx{{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;margin:8px 0 14px;padding:8px 0;border-top:2px solid #1B1B1F;border-bottom:1px solid #ccc}}
+.tx{{white-space:pre-wrap;line-height:1.6}} .q{{padding:6px 0;border-bottom:1px solid #eee;break-inside:avoid}} .a{{color:#1F7A5C;margin-top:2px}}
+.g li{{padding:6px 0;font-size:16px;border-bottom:1px solid #eee;break-inside:avoid}}
+.cols{{column-count:2;column-gap:10mm}}
+table.sc{{width:100%;border-collapse:collapse}} .sc th,.sc td{{border:1px solid #333;padding:10px 6px;text-align:center}}
+.sc td.c,.sc th.c{{text-align:left;width:26%}} .sc tr td{{height:36px}}
+.pb{{position:sticky;top:0;background:#fff;padding:8px 0;margin-bottom:6px}} .pb button{{background:#D6609A;color:#fff;border:0;border-radius:10px;padding:10px 16px;font-weight:700;font-size:15px}}
+.page{{page-break-after:always}}
+@media print{{.pb{{display:none}} body{{padding:0}}}}
+</style></head><body><div class="pb"><button onclick="window.print()">🖨 Print (A4)</button></div>
+<div class="br">WONDERSHOP EXPERIENCES</div><h1>{e(title)}</h1><div class="fx">{fx}</div>{body_html}</body></html>""")
+
+
+@router.get("/pack/{token}/print/{what}")
+async def print_what(token: str, what: str):
+    lst = await database.fetch_one("SELECT id, lead_id FROM packaging_lists WHERE share_token = :t", values={"t": token})
+    if not lst:
+        raise HTTPException(404, "This packing list link isn't valid.")
+    facts = {}
+    if lst["lead_id"]:
+        l = await database.fetch_one("SELECT child_names, child_ages, kids_count, event_date FROM leads WHERE lead_id = :id", values={"id": lst["lead_id"]})
+        if l:
+            facts = {"Date": l["event_date"].strftime("%d %b %Y") if l["event_date"] else "",
+                     "Birthday child": str(l["child_names"] or "").split(",")[0].strip(), "Age": str(l["child_ages"] or ""),
+                     "Kids": str(l["kids_count"] or ""), "Host": ""}
+    doc = await database.fetch_one("SELECT * FROM packaging_host_docs WHERE list_id = :l AND kind = :k AND file_data IS NULL ORDER BY id LIMIT 1",
+                                   values={"l": lst["id"], "k": what})
+    if doc:   # an edited copy in this list's Host folder wins
+        return _a4(doc["title"], facts, _render(what, doc["body"] or "", facts))
+    bits = await _party_bits(lst["lead_id"]) if lst["lead_id"] else {"script": "", "quiz": [], "games": []}
+    e = html.escape
+    if what == "script" and bits["script"]:
+        return _a4("Host script", facts, f"<div class='tx'>{e(bits['script'])}</div>")
+    if what == "quiz" and bits["quiz"]:
+        qs = "".join(f"<div class='q'><b>{i}.</b> {e(q['q'])}" + (f"<div class='a'>Answer: {e(q['a'])}</div>" if q.get("a") else "") + "</div>"
+                     for i, q in enumerate(bits["quiz"], 1))
+        return _a4("Quiz", facts, f"<div class='cols'>{qs}</div>")
+    if what == "guess":
+        gs = [g for g in bits["games"] if re.search(r"guess", g.get("name") or "", re.I)]
+        if gs:
+            body = "".join(f"<h2 style='font-size:17px;margin:14px 0 4px'>{e(g['name'])}</h2>"
+                           + (f"<div class='tx' style='color:#555'>{e(g.get('how') or '')}</div>" if g.get("how") else "")
+                           + "<ol class='g'>" + "".join(f"<li>{e(x)}</li>" for x in g.get("items") or []) + "</ol>" for g in gs)
+            return _a4("Guess in 10", facts, body)
+    if what == "score":
+        lib = await database.fetch_one("SELECT body FROM kit_docs WHERE kind = 'score' ORDER BY id LIMIT 1", values={})
+        body = await _score_default(lst["id"], (lib["body"] if lib else "Teams:\nTEAM RED | \nTEAM YELLOW | \nTEAM BLUE | \nTEAM GREEN | \n\nCategories:\nGuess in 10"))
+        return _a4("Team score sheet", facts, _render("score", body, facts))
+    if what == "hunt":
+        h = await _hunt_for(lst["lead_id"]) if lst["lead_id"] else None
+        if h:
+            title = "Horcrux hunt" if h["kind"] == "horcrux" else "Scavenger hunt"
+            items = "".join(f"<li>{e(x.strip())}</li>" for x in h["text"].splitlines() if x.strip())
+            return _a4(title + " — reference sheet", facts, f"<ol class='g'>{items}</ol>"
+                       + (f"<h2 style='font-size:16px'>Notes</h2><div class='tx'>{e(h['notes'])}</div>" if h["notes"] else ""))
+    raise HTTPException(404, "Nothing to print for this yet — add it in the Party kit / Spy clues first.")

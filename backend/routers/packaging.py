@@ -218,8 +218,14 @@ async def _hydrate(lst) -> dict:
     try:
         from routers.kit_docs import host_docs_for
         d["host_docs"] = await host_docs_for(d["id"], d["share_token"])
+        from routers.kit_docs import folder_links
+        _hf = [(it["id"], it["text"]) for sec in sec_out if "host" in (sec["header"] or "").lower() and "folder" in (sec["header"] or "").lower()
+               for it in sec["items"]]
+        d["item_links"] = {str(k): v for k, v in (await folder_links(d.get("lead_id"), d["id"], d["share_token"], _hf)).items()}
     except Exception:
-        d["host_docs"] = []
+        logger.exception("host folder links failed")
+        d["host_docs"] = d.get("host_docs") or []
+        d["item_links"] = {}
     # The booking's kids' ages / genders and kids count, read live from the
     # booking (2026-10-06, per Shruti — "age, gender and no. of kids to be
     # mentioned"); nothing extra stored on the list.
