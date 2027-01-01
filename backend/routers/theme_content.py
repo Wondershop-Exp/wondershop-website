@@ -91,7 +91,7 @@ async def themes(x_admin_password: Optional[str] = Header(None)):
     rows = await database.fetch_all("SELECT * FROM theme_content ORDER BY title")
     out = []
     for r in rows:
-        c = clean(_j(r["content"], {}))
+        c = await theme_full({"key": r["key"], "title": r["title"], "content": clean(_j(r["content"], {}))})
         out.append({"key": r["key"], "title": r["title"], "match_words": r["match_words"] or "",
                     "counts": {"storyline": bool(c["storyline"]), "script": bool(c["script"]),
                                "quiz": len(c["quiz"]), "games": len(c["games"])},
@@ -105,7 +105,12 @@ async def theme(key: str, x_admin_password: Optional[str] = Header(None)):
     r = await database.fetch_one("SELECT * FROM theme_content WHERE key = :k", values={"k": key})
     if not r:
         raise HTTPException(status_code=404, detail="Theme not found.")
-    return _row(r)
+    out = _row(r)
+    keys = {_norm_t(out["key"]), _norm_t(out["title"])}
+    docs = await database.fetch_all("SELECT id, title, kind, theme_key FROM kit_docs ORDER BY id")
+    out["docs"] = [{"id": d["id"], "title": d["title"], "kind": d["kind"]} for d in docs
+                   if _norm_t(d["theme_key"]) and any(k and (k in _norm_t(d["theme_key"]) or _norm_t(d["theme_key"]) in k) for k in keys)]
+    return out
 
 
 @router.post("/admin/theme-content/{key}")
@@ -207,3 +212,47 @@ async def fill_names(lead_id: Optional[int]):
             return {k: fill(x) for k, x in v.items()}
         return v
     return fill
+
+
+
+# ─── library documents belong to their theme (2027-01-01, per Shruti —
+# "why the docs are not showing up in harry potter?") ─────────────────────
+def _norm_t(v: str) -> str:
+    return re.sub(r"[^a-z]", "", (v or "").lower())
+
+
+async def theme_docs(th: Optional[dict]) -> dict:
+    """Party kit documents tagged with this theme (by key or name, e.g.
+    'harry-potter', 'Harry Potter', 'Indian Defence' → defence) as content."""
+    out = {"script": "", "quiz": [], "games": []}
+    if not th:
+        return out
+    keys = {_norm_t(th.get("key")), _norm_t(th.get("title"))}
+    try:
+        rows = await database.fetch_all("SELECT title, kind, theme_key, body FROM kit_docs WHERE file_mime IS NULL ORDER BY id")
+    except Exception:
+        rows = await database.fetch_all("SELECT title, kind, theme_key, body FROM kit_docs ORDER BY id")
+    for r in rows:
+        tk = _norm_t(r["theme_key"])
+        if not tk or not any(k and (k in tk or tk in k) for k in keys):
+            continue
+        lines = [l.strip() for l in (r["body"] or "").splitlines() if l.strip()]
+        if r["kind"] == "script":
+            out["script"] += ("\n\n" if out["script"] else "") + (r["body"] or "")
+        elif r["kind"] == "quiz":
+            for l in lines:
+                q, _, a = l.partition("|")
+                out["quiz"].append({"q": q.strip(), "a": a.strip()})
+        elif r["kind"] == "guess":
+            out["games"].append({"name": r["title"], "how": "", "items": lines})
+    return out
+
+
+async def theme_full(th: Optional[dict]) -> dict:
+    """The theme's own content + its library documents."""
+    tc = dict((th or {}).get("content") or {})
+    d = await theme_docs(th)
+    return {"storyline": tc.get("storyline", ""),
+            "script": "\n\n".join(x for x in [tc.get("script", ""), d["script"]] if x),
+            "quiz": (tc.get("quiz") or []) + d["quiz"],
+            "games": (tc.get("games") or []) + d["games"]}

@@ -445,10 +445,10 @@ FOLDER_MATCH = [("guess", r"guess"), ("quiz", r"quiz"), ("score", r"scor"), ("sc
 
 
 async def _party_bits(lead_id: int) -> dict:
-    from routers.theme_content import match_theme, party_content, fill_names
+    from routers.theme_content import match_theme, party_content, fill_names, theme_full
     th = await match_theme(lead_id)
     pc = (await party_content(lead_id))["content"]
-    tc = (th or {}).get("content") or {}
+    tc = await theme_full(th)
     fill = await fill_names(lead_id)
     return fill({"script": "\n\n".join(x for x in [tc.get("script", ""), pc.get("script", "")] if x),
             "quiz": (tc.get("quiz") or []) + (pc.get("quiz") or []),

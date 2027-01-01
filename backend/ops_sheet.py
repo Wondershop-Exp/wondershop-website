@@ -444,7 +444,11 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
             _pc = (await party_content(lead_id))["content"]
         except Exception:
             _th, _pc = None, {}
-        _tc = (_th or {}).get("content") or {}
+        try:
+            from routers.theme_content import theme_full as _tfull
+            _tc = await _tfull(_th)
+        except Exception:
+            _tc = (_th or {}).get("content") or {}
         _bits = [f"{len(_tc.get('quiz') or []) + len(_pc.get('quiz') or [])} quiz questions",
                  f"{len(_tc.get('games') or []) + len(_pc.get('games') or [])} games",
                  "storyline" if (_tc.get("storyline") or _pc.get("storyline")) else "no storyline",

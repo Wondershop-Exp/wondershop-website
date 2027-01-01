@@ -188,7 +188,8 @@ async def party(lead_id: int, body: CodeIn, request: Request):
     from routers.theme_content import match_theme, party_content
     th = await match_theme(lead_id)
     pc = (await party_content(lead_id))["content"]
-    tc = (th or {}).get("content") or {}
+    from routers.theme_content import theme_full
+    tc = await theme_full(th)
     from routers.theme_content import fill_names
     _fill = await fill_names(lead_id)
     content = {

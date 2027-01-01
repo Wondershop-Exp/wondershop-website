@@ -155,6 +155,7 @@ async function openTheme(key, newTitle){
     + (TH.updated_at?'<div class="sub">Last saved '+esc(TH.updated_at)+(TH.updated_by?' by '+esc(TH.updated_by):'')+'</div>':'')
     + '<div class="cd"><label style="margin-top:0">Theme name</label><input type="text" id="t_title" value="'+esc(TH.title)+'">'
     + '<label>Used for bookings whose theme or activities mention (comma separated)</label><input type="text" id="t_words" value="'+esc(TH.match_words)+'"></div>'
+    + ((TH.docs||[]).length ? '<div class="cd"><h2>📄 Documents used for this theme</h2><div class="sub">Shown to the team with everything below.</div>'+TH.docs.map(d=>'<div style="margin-top:6px">• '+esc(d.title)+' <span class="pill">'+esc(d.kind)+'</span></div>').join('')+'</div>' : '')
     + editorHtml(TH.content)
     + '<div class="bar"><button class="btn" onclick="saveTheme()">Save</button><span class="sub" id="msg"></span></div>';
 }
