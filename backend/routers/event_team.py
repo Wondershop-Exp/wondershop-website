@@ -332,19 +332,15 @@ async def _team_people(lead_id: int) -> list:
 
 
 def minutes_before(role: str, details: str = "", is_spy: bool = False) -> int:
-    """How long before the party each person must be ready (2026-12-22, per
-    Shruti): decor 60 · DJ 30 · host 60 · spy volunteers 90 · tattoo / face
-    painting / art station / hair 30 · anyone else 30."""
+    """When each person must REACH, before the party (2027-01-01, per Shruti —
+    one time only): host 60 · volunteers 90 · decorator 180 (the venue
+    handover caps it) · DJ / artists (tattoo, face painting, hair) 30."""
     r, d = (role or "").lower(), (details or "").lower()
     if r.startswith("decor"):
-        return 60
-    if re.search(r"\bdj\b|music|sound", r):
-        return 30
+        return 180
     if r == "host" or r.startswith("host"):
         return 60
-    if re.search(r"tattoo|face|\bart\b|hair|braid|nail", f"{r} {d}"):
-        return 30
-    if info_spy_volunteer(r, is_spy):
+    if "volunteer" in r:
         return 90
     return 30
 
@@ -398,7 +394,10 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         from datetime import timedelta as _td
         ev, ho = info.get("ev_dt"), info.get("ho_dt")
         if (role or "").lower().startswith("decor"):
-            return ho or (ev - _td(hours=2) if ev else st)   # decorator arrives at venue handover
+            if ev:   # 3 hours before, not before the venue handover (2027-01-01)
+                t3 = ev - _td(hours=3)
+                return max(t3, ho) if ho else t3
+            return ho or st
         if not ev:
             return info.get("rep_dt") or st
         return ev - _td(minutes=minutes_before(role, details, bool(info.get("is_spy"))))   # 2026-12-22 timings
@@ -436,7 +435,7 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
         text = (f"{hi}\n\n" + ("This party has been cancelled — the calendar event is removed.\n" if method == "CANCEL" else
                 ("The details have changed — your calendar is updated.\n\n" if update else "") + role
                 + f"Please reach by: {my_start.strftime('%I:%M %p').lstrip('0')}\n"
-                + f"When: {when}\n" + (f"Where: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
+                + (f"Where: {venue}\n" if venue else "") + (f"Map: {maps}\n" if maps else "")
                 + (f"Event Coordinator: {coord}\n" if coord else "")
                 + (f"\nTeam:\n{roster}\n" if (roster and not me) else "") + "\nPlease tap Yes on the invite to confirm.")
                 + "\n\nTeam Wondershop Experiences\n+91 90044 35362")
