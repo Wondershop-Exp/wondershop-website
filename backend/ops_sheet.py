@@ -519,6 +519,11 @@ async def ops_sheet(lead_id: int, x_admin_password: Optional[str] = Header(None)
             if not _ev:
                 return ""
             _m = _ev[0] * 60 + _ev[1] - _mb(r.get("category") or "", r.get("details") or "", _spy)
+            if re.search(r"bubble", f"{r.get('category') or ''} {r.get('details') or ''}", re.I):   # 30 min before the show
+                from routers.event_team import show_time_from_schedule as _sts
+                _sh = _sts(val("event_schedule_text"))
+                if _sh:
+                    _m = _sh[0] * 60 + _sh[1] - 30
             if (r.get("category") or "").lower().startswith("decor"):   # not before the venue lets us in
                 _ho = _hm(val("venue_handover_time"))
                 if _ho:

@@ -334,7 +334,8 @@ async def _team_people(lead_id: int) -> list:
 def minutes_before(role: str, details: str = "", is_spy: bool = False) -> int:
     """When each person must REACH, before the party (2027-01-01, per Shruti —
     one time only): host 60 · volunteers 90 · decorator 180 (the venue
-    handover caps it) · DJ / artists (tattoo, face painting, hair) 30."""
+    handover caps it) · DJ / artists (tattoo, face painting, glitter, hair) 30 ·
+    bubble artist 30 before the bubble show on the schedule (ops sheet)."""
     r, d = (role or "").lower(), (details or "").lower()
     if r.startswith("decor"):
         return 180
@@ -343,6 +344,16 @@ def minutes_before(role: str, details: str = "", is_spy: bool = False) -> int:
     if "volunteer" in r:
         return 90
     return 30
+
+
+def show_time_from_schedule(schedule: str, words=("bubble",)):
+    """The time on the event schedule line naming the show (e.g. "17:00\tBubble show"), as (h, m)."""
+    for line in (schedule or "").splitlines():
+        if any(w in line.lower() for w in words):
+            t = _hm(line)
+            if t:
+                return t
+    return None
 
 
 def info_spy_volunteer(r: str, is_spy: bool) -> bool:
