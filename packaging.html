@@ -433,12 +433,7 @@ function renderShareBox(){
   wrap.innerHTML = '<div class="share-box"><code>'+esc(full)+'</code>'
     +'<button class="btn sm gh" onclick="navigator.clipboard.writeText(\''+esc(full)+'\').then(()=>showToast(\'Copied.\'))">Copy link</button>'
     +'<a class="btn sm bk" href="'+esc(full)+'" target="_blank" style="text-decoration:none;display:inline-block">Open staff view</a></div>'
-    // Spy icards for the packing team to check (2027-01-01, per Shruti)
-    +'<div class="share-box" style="margin-top:8px;flex-wrap:wrap"><b style="font-size:13px">🪪 Icards</b> '
-    + (CURRENT_ICARDS ? '<a href="'+esc(CURRENT_ICARDS.url)+'" target="_blank" style="font-size:13px">'+esc(CURRENT_ICARDS.name)+'</a> <span style="font-size:12px;color:var(--gy)">'+esc(CURRENT_ICARDS.at||'')+'</span>'
-                      +' <button class="btn sm gh" onclick="removeIcards()">Remove</button>'
-                      : '<span style="font-size:12px;color:var(--gy)">For spy parties — upload the icards preview picture (or the PDF); the packing team sees a "View icards" button.</span>')
-    +' <label class="btn sm pk" style="cursor:pointer">'+(CURRENT_ICARDS?'Replace':'Upload')+'<input type="file" accept="image/*,application/pdf" style="display:none" onchange="uploadIcards(this)"></label></div>';
+    ;
 }
 // Host folder (2027-01-01, per Shruti)
 let HF = null, KIT = null;
@@ -452,7 +447,7 @@ async function loadHostFolder(){
 function drawHostFolder(){
   const el = document.getElementById('hfBody');
   const have = new Set(HF.docs.map(d=>d.title));
-  el.innerHTML = (HF.docs.length ? HF.docs.map((d,i)=>'<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
+  el.innerHTML = icardsRow() + (HF.docs.length ? HF.docs.map((d,i)=>'<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="flex:1">'+esc(d.title)+'</b><span style="font-size:12px;color:var(--gy)">'+esc(d.kind_label)+'</span>'
       + '<a class="btn sm bk" href="'+esc(d.url)+'" target="_blank" style="text-decoration:none">View / print</a>'
       + (d.is_file ? '' : '<button class="btn sm gh" onclick="hfEdit('+i+')">Edit</button>')
@@ -498,6 +493,13 @@ async function hfFile(inp){
     HF = d; drawHostFolder(); showToast('✓ Uploaded');
   }catch(e){ showToast(e.message); }
 }
+function icardsRow(){   // 🪪 icards, with the other Host folder links (2027-01-02)
+  return ''    +'<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">🪪 Icards</b> '
+    + (CURRENT_ICARDS ? '<a href="'+esc(CURRENT_ICARDS.url)+'" target="_blank" style="font-size:13px">'+esc(CURRENT_ICARDS.name)+'</a> <span style="font-size:12px;color:var(--gy)">'+esc(CURRENT_ICARDS.at||'')+'</span>'
+                      +' <button class="btn sm gh" onclick="removeIcards()">Remove</button>'
+                      : '<span style="font-size:12px;color:var(--gy)">For spy parties — upload the icards preview picture (or the PDF); the packing team sees a "View icards" button.</span>')
+    +' <label class="btn sm pk" style="cursor:pointer">'+(CURRENT_ICARDS?'Replace':'Upload')+'<input type="file" accept="image/*,application/pdf" style="display:none" onchange="uploadIcards(this)"></label></div>';
+}
 async function uploadIcards(inp){
   const f = inp.files && inp.files[0]; if(!f || !CURRENT_LIST_ID) return;
   if(f.size > 30*1024*1024){ showToast('That file is over 30 MB — upload the icards preview picture instead.'); return; }
@@ -507,12 +509,12 @@ async function uploadIcards(inp){
     const r = await fetch(API+'/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards', {method:'POST', headers:{'X-Admin-Password':getPw()}, body:fd});
     const d = await r.json().catch(()=>({}));
     if(!r.ok) throw new Error(d.detail || 'Upload failed');
-    CURRENT_ICARDS = d.icards || null; renderShareBox(); showToast('✓ Icards uploaded.');
+    CURRENT_ICARDS = d.icards || null; renderShareBox(); if(HF) drawHostFolder(); showToast('✓ Icards uploaded.');
   }catch(e){ showToast(e.message); }
 }
 async function removeIcards(){
   if(!confirm('Remove the icards from this list?')) return;
-  try{ const d = await apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards', {method:'DELETE'}); CURRENT_ICARDS = d.icards || null; renderShareBox(); }
+  try{ const d = await apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards', {method:'DELETE'}); CURRENT_ICARDS = d.icards || null; renderShareBox(); if(HF) drawHostFolder(); }
   catch(e){ showToast(e.message); }
 }
 

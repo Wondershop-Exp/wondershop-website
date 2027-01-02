@@ -29,6 +29,7 @@ and they survive re-saves of the list content the same way checked state
 does (matched by section header + item text in _write_sections).
 """
 import json
+import re
 import logging
 import secrets
 from datetime import datetime, timedelta
@@ -222,6 +223,12 @@ async def _hydrate(lst) -> dict:
         _hf = [(it["id"], it["text"]) for sec in sec_out if "host" in (sec["header"] or "").lower() and "folder" in (sec["header"] or "").lower()
                for it in sec["items"]]
         d["item_links"] = {str(k): v for k, v in (await folder_links(d.get("lead_id"), d["id"], d["share_token"], _hf)).items()}
+        if d.get("icards"):   # icards sit with the other Host folder links (2027-01-02)
+            for _sec in sec_out:
+                for _it in _sec["items"]:
+                    if re.search(r"i\s*-?\s*cards?|id\s*cards?", _it["text"] or "", re.I):
+                        d["item_links"][str(_it["id"])] = d["icards"]["url"]
+                        d["icards_on_item"] = True
     except Exception:
         logger.exception("host folder links failed")
         d["host_docs"] = d.get("host_docs") or []
