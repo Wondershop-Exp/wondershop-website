@@ -6778,9 +6778,14 @@ function caSync(rid){
   const tr = document.getElementById(rid); if(tr) tr.classList.add('dirty');
   if(typeof updateDirtyCount==='function') updateDirtyCount();
 }
+function packTotal(){
+  const q=Number((document.getElementById('fld_pack_qty_inline')||{}).value||0), u=Number((document.getElementById('fld_pack_price_inline')||{}).value||0);
+  const o=document.getElementById('packTotalOut'); if(o) o.textContent=_inr(q*u);
+  const el=document.getElementById('fld_pack_qty_inline'), row=el&&el.closest('tr'); if(row){ row.classList.add('dirty'); if(typeof updateDirtyCount==='function') updateDirtyCount(); }
+}
 function quoteStripHtml(f, locked){
   if(!CURRENT_DETAIL || !CURRENT_DETAIL.is_booking) return '';
-  if(f.field_key==='svc_activities') return '';
+  if(f.field_key==='svc_activities' || f.field_key==='addon_gift_packaging') return '';   // packaging: gifts × price on the row
   if(f.field_key==='svc_gifts' && CURRENT_DETAIL.pricing && CURRENT_DETAIL.pricing.gifts_separate) return giftQuoteStripHtml(locked);
   const items = _lqItems(f.field_key);
   if(!items.length) return '';
@@ -7130,12 +7135,17 @@ function fieldRowHtml(f, isCustEvent, locked){
           + '<div style="font-size:11.5px;color:var(--gy);margin:4px 0 8px">No. of bags'+(pbq.customer_choice?'':' (blank = no. of kids)')+' × ₹15 — set a different price in the Sales quote box.</div>';
       }
       const pp = _decorAddonField('addon_gift_pack_price');
-      if(f.field_key==='addon_gift_packaging' && (pq || pp)){   // no. of gifts + price per pack (2027-01-02)
-        const own = _P.gift_qty===0 && pq;
-        ccCell = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:160px">'+ccCell+'</div>'
-          + (own ? '<input type="number" id="fld_pack_qty_inline" min="0" step="1" style="width:110px" title="No. of gifts to pack" placeholder="'+(_P.gift_pack_qty||'Gifts')+' gifts" value="'+esc(pq.customer_choice||'')+'" data-old="'+esc(pq.customer_choice||'')+'">' : '')
-          + (pp ? '<input type="number" id="fld_pack_price_inline" min="0" step="1" style="width:120px" title="Price per pack (₹)" placeholder="₹ per pack" value="'+esc(pp.customer_choice||'')+'" data-old="'+esc(pp.customer_choice||'')+'">' : '')
-          + '</div><div style="font-size:11.5px;color:var(--gy);margin:4px 0 8px">'+(own ? 'No. of gifts to pack'+(pq.customer_choice?'':' (blank = no. of kids)')+' · ' : '')+'Price per pack'+(pp&&pp.customer_choice?'':' (blank = list price)')+'. Billed in Grand Total.</div>';
+      if(f.field_key==='addon_gift_packaging' && pq && pp){   // simple: no. of gifts × price per gift = total (2027-01-02)
+        const P = (CURRENT_DETAIL && CURRENT_DETAIL.pricing) || {};
+        const defQ = Number(P.gift_pack_qty || P.gift_qty || (CURRENT_DETAIL && CURRENT_DETAIL.kids_count) || 0);
+        const v = String(f.customer_choice||f.original_value||''), listU = /both|\+/i.test(v) ? 60 : (/bag/i.test(v) ? 35 : (/wrap/i.test(v) ? 30 : 0));
+        const q0 = pq.customer_choice || defQ || '', u0 = pp.customer_choice || listU || '';
+        const inp = 'padding:8px;border:1px solid var(--li2);border-radius:8px;font-size:14px';
+        ccCell = ccCell + '<div style="display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;margin:8px 0">'
+          + '<label style="font-size:11.5px;color:var(--gy)">No. of gifts<br><input type="number" id="fld_pack_qty_inline" min="0" step="1" style="width:90px;'+inp+'" value="'+esc(q0)+'" data-old="'+esc(pq.customer_choice||'')+'" oninput="packTotal()"></label>'
+          + '<span style="padding-bottom:10px">×</span>'
+          + '<label style="font-size:11.5px;color:var(--gy)">₹ per gift<br><input type="number" id="fld_pack_price_inline" min="0" step="1" style="width:90px;'+inp+'" value="'+esc(u0)+'" data-old="'+esc(pp.customer_choice||'')+'" oninput="packTotal()"></label>'
+          + '<span style="padding-bottom:10px">=</span><b id="packTotalOut" style="padding-bottom:9px;font-size:15px">'+_inr((Number(q0)||0)*(Number(u0)||0))+'</b></div>';
       }
     }
   }else if(f.field_key==='bill_discount_pct'){

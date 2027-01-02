@@ -419,6 +419,8 @@ def line_quotes(cur: dict, removed: set) -> dict:
         return {}
     out = {}
     for k, v in (d.items() if isinstance(d, dict) else []):
+        if str(k) == "packaging":   # packaging = no. of gifts × price per gift, no separate quote (2027-01-02)
+            continue
         try:
             out[str(k)] = round(float(v), 2)
         except (TypeError, ValueError):
@@ -824,11 +826,12 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
     # (addon_gift_pack_qty, else # kids) and billed in Grand Total.
     own_gifts = gift_qty == 0
     try:
-        pack_qty = int(float(_resolved(cur, "addon_gift_pack_qty", removed) or 0)) if own_gifts else gift_qty
+        _pq = int(float(_resolved(cur, "addon_gift_pack_qty", removed) or 0))
     except ValueError:
-        pack_qty = 0
-    if own_gifts and not pack_qty:
-        pack_qty = kids
+        _pq = 0
+    # No. of gifts typed on the booking always wins (2027-01-02, per Shruti —
+    # "26 kids, 27 gifts: show them we have charged for 27").
+    pack_qty = _pq or (gift_qty if not own_gifts else kids)
     own_note = f", {pack_qty} own gifts" if own_gifts else ""
     gift_fee_rows = []
     try:   # price per pack typed on the booking (2027-01-02), else the list price
@@ -837,8 +840,7 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         _pp = 0.0
     unit = _pp if _pp > 0 else PACKAGING_UNIT_PRICE.get(pack_key, 0)
     if pack_key and pack_qty:
-        gift_fee_rows.append((f"Packaging ({PACKAGING_KEY_TO_LABEL.get(pack_key, pack_key)}{own_note}"
-                              + (f" × ₹{unit:g}" if _pp > 0 else "") + ")", unit * pack_qty))
+        gift_fee_rows.append((f"Packaging ({PACKAGING_KEY_TO_LABEL.get(pack_key, pack_key)}: {pack_qty} gifts × ₹{unit:g})", unit * pack_qty))
     if _resolved(cur, "addon_gift_note", removed) == "Yes" and pack_qty > 0:
         gift_fee_rows.append((f"Thank-you note ({max(TAG_NOTE_MIN_QTY, pack_qty)} notes{own_note})" if own_gifts else "Thank-you note",
                               max(TAG_NOTE_MIN_QTY, pack_qty) * TAG_NOTE_UNIT_PRICE))
