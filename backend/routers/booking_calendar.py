@@ -31,6 +31,7 @@ from database import database
 logger = logging.getLogger(__name__)
 IST = timezone(timedelta(hours=5, minutes=30))
 CAL = "https://www.googleapis.com/calendar/v3/calendars/primary/events"
+CAL_GUESTS = ["sharma.sidhant10@gmail.com", "garg.shruti177@gmail.com"]
 SITE = "https://www.wondershopexperiences.com"
 DEFAULT_HOURS = 3
 
@@ -113,6 +114,9 @@ async def _event_for(lead_id: int) -> Optional[dict]:
     return {"summary": title, "location": venue + (f" — {maps}" if maps and venue else maps), "description": desc,
             "status": "confirmed", "transparency": "opaque",
             "reminders": {"useDefault": False, "overrides": [{"method": "popup", "minutes": 24 * 60}]},
+            # 2027-01-02, per Shruti: every confirmed party on Sid's and Shruti's
+            # calendars — as guests, with no invite emails (sendUpdates=none)
+            "attendees": [{"email": e} for e in CAL_GUESTS], "guestsCanModify": False,
             **when}
 
 
@@ -121,7 +125,7 @@ async def sync_one(lead_id: int) -> str:
     row = await database.fetch_one("SELECT sig FROM booking_calendar WHERE lead_id = :id", values={"id": lead_id})
     if ev is None or ev.get("cancel"):
         if row and row["sig"] != "cancelled":
-            code, _ = await _cal("DELETE", f"{CAL}/{_eid(lead_id)}")
+            code, _ = await _cal("DELETE", f"{CAL}/{_eid(lead_id)}?sendUpdates=none")
             if code not in (200, 204, 404, 410):
                 raise RuntimeError(f"Calendar delete failed ({code})")
             await database.execute("UPDATE booking_calendar SET sig = 'cancelled', synced_at = NOW() WHERE lead_id = :id",
@@ -131,9 +135,9 @@ async def sync_one(lead_id: int) -> str:
     sig = hashlib.sha1(json.dumps(ev, sort_keys=True).encode()).hexdigest()[:20]
     if row and row["sig"] == sig:
         return "same"
-    code, body = await _cal("PUT", f"{CAL}/{_eid(lead_id)}", ev)
+    code, body = await _cal("PUT", f"{CAL}/{_eid(lead_id)}?sendUpdates=none", ev)
     if code == 404:
-        code, body = await _cal("POST", CAL, dict(ev, id=_eid(lead_id)))
+        code, body = await _cal("POST", f"{CAL}?sendUpdates=none", dict(ev, id=_eid(lead_id)))
     if code in (401, 403):
         raise PermissionError("The Google login on Railway needs Calendar access (run get_gmail_token.py again).")
     if code >= 300:

@@ -476,6 +476,13 @@ async def _send_party_invite(lead_id: int, info: dict, team: list, to: list, upd
 
 
 async def send_invites(lead_id: int, people: list, update: bool = False) -> dict:
+    """2027-01-02, per Shruti — "too many emails no one reads": no invite
+    emails any more. Parties reach Sid's and Shruti's calendars through
+    routers/booking_calendar.py (as guests, without emails)."""
+    return {"sent": [], "no_email": [], "failed": [], "off": True}
+
+
+async def _send_invites_old(lead_id: int, people: list, update: bool = False) -> dict:
     """people = the newly added (name, role, details). One shared event: the
     new people and the team inbox get it (with the full team as attendees);
     on update=True everyone on it gets the updated event."""

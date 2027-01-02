@@ -34,7 +34,8 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 IST = timezone(timedelta(hours=5, minutes=30))
 
-DEFAULT_TO = "sharma.sidhant10@gmail.com, garg.shruti177@gmail.com, contact@wondershopexperiences.com"
+DEFAULT_TO = "sharma.sidhant10@gmail.com, garg.shruti177@gmail.com"   # 2027-01-02, per Shruti: only Sid & Shruti
+MITIKA = "mitikasangoi@gmail.com"
 # Booked service → the Partners & expenses role(s) that cover it.
 SERVICE_ROLES = [
     ("svc_host", "Host", {"host"}),
@@ -49,7 +50,7 @@ NONE_VALUES = {"", "no selection", "none", "no"}
 
 
 def _recipients() -> list:
-    raw = getattr(settings, "PARTY_REMINDER_EMAILS", "") or DEFAULT_TO
+    raw = DEFAULT_TO   # fixed list (2027-01-02) — the old PARTY_REMINDER_EMAILS setting had contact@ too
     return [x.strip() for x in raw.split(",") if x.strip()]
 
 
@@ -156,7 +157,12 @@ async def build_and_send(lead_id: int) -> dict:
     att = [(f"Ops sheet #{lead_id}.pdf", pdf, "application", "pdf")] if pdf else \
           [(f"Ops sheet #{lead_id}.html", sheet.body, "text", "html")]
     sent = []
-    for to in _recipients():
+    to_list = _recipients()
+    # Mitika only for parties she's on: sales lead, or on Partners & expenses (2027-01-02)
+    if "mitika" in f"{lead.get('event_sales_lead') or ''}".lower() or any(
+            "mitika" in (r.get("partner") or "").lower() for r in team):
+        to_list.append(MITIKA)
+    for to in to_list:
         await _gmail_send(to, f"✅ Confirm the team — {title}", text, body_html, att)
         sent.append(to)
     logger.info(f"Lead #{lead_id}: day-before team email sent to {sent} ({len(rows)} people, {len(gaps)} gaps)")
