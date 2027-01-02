@@ -212,9 +212,13 @@ async def _hydrate(lst) -> dict:
         f = await database.fetch_one("SELECT filename, created_at FROM packaging_files WHERE list_id = :id AND kind = 'icards'", values={"id": d["id"]})
     except Exception:
         f = None
-    d["icards"] = ({"name": f["filename"], "at": _to_ist_str(f["created_at"]),
-                    "url": f"{_API_BASE}/api/pack/{d['share_token']}/icards"}
-                   if f else None)
+    if (d.get("icards_url") or "").strip():   # Google Drive link wins (2027-01-02)
+        f = None
+        d["icards"] = {"name": "Icards (Google Drive)", "at": "", "url": d["icards_url"].strip(), "drive": True}
+    else:
+      d["icards"] = ({"name": f["filename"], "at": _to_ist_str(f["created_at"]),
+                      "url": f"{_API_BASE}/api/pack/{d['share_token']}/icards"}
+                     if f else None)
     # Host folder (2027-01-01): docs to print for the host, welcome poster
     try:
         from routers.kit_docs import host_docs_for
@@ -627,6 +631,22 @@ async def delete_list(list_id: int, x_admin_password: Optional[str] = Header(Non
 
 _API_BASE = "https://wondershop-website-production.up.railway.app"
 _ICARD_TYPES = {"application/pdf", "image/jpeg", "image/png", "image/webp"}
+
+
+class IcardsLinkIn(BaseModel):
+    url: str = ""
+
+
+@router.post("/admin/packaging/lists/{list_id}/icards-link")
+async def icards_link(list_id: int, body: IcardsLinkIn, x_admin_password: Optional[str] = Header(None)):
+    """Icards as a Google Drive link (2027-01-02, per Shruti) — set by the
+    spy-party-icards agent (through the browser) or by hand. Blank clears it."""
+    _require_admin(x_admin_password)
+    u = (body.url or "").strip()
+    if u and not re.match(r"^https://(drive|docs)\.google\.com/", u):
+        raise HTTPException(status_code=400, detail="Paste the Google Drive link of the icards (drive.google.com/…).")
+    await database.execute("UPDATE packaging_lists SET icards_url = :u WHERE id = :id", values={"u": u or None, "id": list_id})
+    return await _full_list(list_id)
 
 
 @router.post("/admin/packaging/lists/{list_id}/icards")

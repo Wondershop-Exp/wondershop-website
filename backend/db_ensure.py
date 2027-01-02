@@ -88,6 +88,7 @@ SAFE_MIGRATIONS = [
     "110_kit_doc_files.sql",   # 2027-01-01 library docs as files (Horcrux picture sheet)
     "111_script_placeholders.sql",   # 2027-01-01 <birthday child> / <client name> in default scripts
     "112_hp_quiz.sql",   # 2027-01-01 Harry Potter quiz (50 questions)
+    "113_icards_link.sql",   # 2027-01-02 icards = a Google Drive link on the packing list
     "098_decor_rating.sql",   # 2026-12-06 decor rating + comments (decor approvals)
 ]
 

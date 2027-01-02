@@ -493,12 +493,19 @@ async function hfFile(inp){
     HF = d; drawHostFolder(); showToast('✓ Uploaded');
   }catch(e){ showToast(e.message); }
 }
-function icardsRow(){   // 🪪 icards, with the other Host folder links (2027-01-02)
-  return ''    +'<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">🪪 Icards</b> '
-    + (CURRENT_ICARDS ? '<a href="'+esc(CURRENT_ICARDS.url)+'" target="_blank" style="font-size:13px">'+esc(CURRENT_ICARDS.name)+'</a> <span style="font-size:12px;color:var(--gy)">'+esc(CURRENT_ICARDS.at||'')+'</span>'
-                      +' <button class="btn sm gh" onclick="removeIcards()">Remove</button>'
-                      : '<span style="font-size:12px;color:var(--gy)">For spy parties — upload the icards preview picture (or the PDF); the packing team sees a "View icards" button.</span>')
-    +' <label class="btn sm pk" style="cursor:pointer">'+(CURRENT_ICARDS?'Replace':'Upload')+'<input type="file" accept="image/*,application/pdf" style="display:none" onchange="uploadIcards(this)"></label></div>';
+function icardsRow(){   // 🪪 icards = a Google Drive link (2027-01-02, per Shruti), with the other Host folder links
+  const ic = CURRENT_ICARDS, drive = ic && ic.drive;
+  return '<div style="border:1px solid var(--li2);border-radius:10px;padding:10px 12px;margin-bottom:8px">'
+    + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><b style="font-size:13px">🪪 Icards</b>'
+    + (ic ? '<a class="btn sm bk" href="'+esc(ic.url)+'" target="_blank" style="text-decoration:none">View / print</a>' : '<span style="font-size:12px;color:var(--gy)">The icards agent adds the Google Drive link here when it makes the cards.</span>')
+    + '</div><div style="display:flex;gap:6px;margin-top:8px"><input type="url" id="icLink" placeholder="Google Drive link of the icards" value="'+esc(drive?ic.url:'')+'" style="flex:1;padding:8px;border:1px solid var(--li2);border-radius:8px;font-size:13px">'
+    + '<button class="btn sm pk" onclick="saveIcardsLink()">Save link</button></div></div>';
+}
+async function saveIcardsLink(){
+  const u = (document.getElementById('icLink')||{}).value || '';
+  try{ const d = await apiCall('/api/admin/packaging/lists/'+CURRENT_LIST_ID+'/icards-link', {method:'POST', body: JSON.stringify({url:u.trim()})});
+       CURRENT_ICARDS = d.icards || null; if(HF) drawHostFolder(); showToast(u.trim()?'✓ Icards link saved':'Icards link removed'); }
+  catch(e){ showToast(e.message); }
 }
 async function uploadIcards(inp){
   const f = inp.files && inp.files[0]; if(!f || !CURRENT_LIST_ID) return;
