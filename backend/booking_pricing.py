@@ -831,9 +831,14 @@ def compute_billing(lead: dict, snap: dict, cur: dict, removed: set,
         pack_qty = kids
     own_note = f", {pack_qty} own gifts" if own_gifts else ""
     gift_fee_rows = []
+    try:   # price per pack typed on the booking (2027-01-02), else the list price
+        _pp = float(str(_resolved(cur, "addon_gift_pack_price", removed) or "").replace(",", "") or 0)
+    except ValueError:
+        _pp = 0.0
+    unit = _pp if _pp > 0 else PACKAGING_UNIT_PRICE.get(pack_key, 0)
     if pack_key and pack_qty:
-        gift_fee_rows.append((f"Packaging ({PACKAGING_KEY_TO_LABEL.get(pack_key, pack_key)}{own_note})",
-                              PACKAGING_UNIT_PRICE.get(pack_key, 0) * pack_qty))
+        gift_fee_rows.append((f"Packaging ({PACKAGING_KEY_TO_LABEL.get(pack_key, pack_key)}{own_note}"
+                              + (f" × ₹{unit:g}" if _pp > 0 else "") + ")", unit * pack_qty))
     if _resolved(cur, "addon_gift_note", removed) == "Yes" and pack_qty > 0:
         gift_fee_rows.append((f"Thank-you note ({max(TAG_NOTE_MIN_QTY, pack_qty)} notes{own_note})" if own_gifts else "Thank-you note",
                               max(TAG_NOTE_MIN_QTY, pack_qty) * TAG_NOTE_UNIT_PRICE))

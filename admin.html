@@ -6995,7 +6995,7 @@ function fieldRowHtml(f, isCustEvent, locked){
   if(f.field_key==='bill_discount_pct' || f.field_key==='bill_discount_value') return '';
   if(f.field_key==='bill_line_quotes') return '';
   if(f.field_key==='svc_cake_price') return '';   // shown on the Cake row (2026-10-25)
-  if(f.field_key==='addon_gift_pack_qty') return '';   // shown on the Gift Packaging row (2026-10-25)
+  if(f.field_key==='addon_gift_pack_qty' || f.field_key==='addon_gift_pack_price') return '';   // shown on the Gift Packaging row
   if(f.field_key==='addon_pinata_bags_qty') return '';   // shown on the Piñata Bags row (2026-12-03)
   if(f.field_key==='ops_tshirt_checklist' || f.field_key==='addon_tshirt_setup' || f.field_key==='host_profiles') return '';
   if(f.field_key==='svc_dj' && !f._withMi){   // music inclusions (2026-11-30)
@@ -7129,10 +7129,13 @@ function fieldRowHtml(f, isCustEvent, locked){
           + '<input type="number" id="fld_pbags_qty_inline" min="0" step="1" style="width:110px" title="No. of piñata bags" placeholder="'+(kidsN?kidsN+' bags':'Bags')+'" value="'+esc(pbq.customer_choice||'')+'" data-old="'+esc(pbq.customer_choice||'')+'"></div>'
           + '<div style="font-size:11.5px;color:var(--gy);margin:4px 0 8px">No. of bags'+(pbq.customer_choice?'':' (blank = no. of kids)')+' × ₹15 — set a different price in the Sales quote box.</div>';
       }
-      if(f.field_key==='addon_gift_packaging' && pq && _P.gift_qty===0){
-        ccCell = '<div style="display:flex;gap:6px;align-items:center"><div style="flex:1">'+ccCell+'</div>'
-          + '<input type="number" id="fld_pack_qty_inline" min="0" step="1" style="width:120px" title="No. of gifts to pack (customer\'s own gifts)" placeholder="'+(_P.gift_pack_qty||'Gifts')+' gifts" value="'+esc(pq.customer_choice||'')+'" data-old="'+esc(pq.customer_choice||'')+'"></div>'
-          + '<div style="font-size:11.5px;color:var(--gy);margin:4px 0 8px">Customer\'s own gifts — no. of gifts to pack'+(pq.customer_choice?'':' (blank = no. of kids)')+'. Billed in Grand Total.</div>';
+      const pp = _decorAddonField('addon_gift_pack_price');
+      if(f.field_key==='addon_gift_packaging' && (pq || pp)){   // no. of gifts + price per pack (2027-01-02)
+        const own = _P.gift_qty===0 && pq;
+        ccCell = '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><div style="flex:1;min-width:160px">'+ccCell+'</div>'
+          + (own ? '<input type="number" id="fld_pack_qty_inline" min="0" step="1" style="width:110px" title="No. of gifts to pack" placeholder="'+(_P.gift_pack_qty||'Gifts')+' gifts" value="'+esc(pq.customer_choice||'')+'" data-old="'+esc(pq.customer_choice||'')+'">' : '')
+          + (pp ? '<input type="number" id="fld_pack_price_inline" min="0" step="1" style="width:120px" title="Price per pack (₹)" placeholder="₹ per pack" value="'+esc(pp.customer_choice||'')+'" data-old="'+esc(pp.customer_choice||'')+'">' : '')
+          + '</div><div style="font-size:11.5px;color:var(--gy);margin:4px 0 8px">'+(own ? 'No. of gifts to pack'+(pq.customer_choice?'':' (blank = no. of kids)')+' · ' : '')+'Price per pack'+(pp&&pp.customer_choice?'':' (blank = list price)')+'. Billed in Grand Total.</div>';
       }
     }
   }else if(f.field_key==='bill_discount_pct'){
@@ -7320,6 +7323,11 @@ async function saveField(key, removedOverride){
     if(pbEl && pbEl.value !== pbEl.dataset.old){
       await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/field', {method:'POST', body: JSON.stringify({
         field_key:'addon_pinata_bags_qty', customer_choice_override: pbEl.value, assigned_value:'', remarks:'', removed:false, changed_by: who})});
+    }
+    const ppEl = key==='addon_gift_packaging' ? document.getElementById('fld_pack_price_inline') : null;
+    if(ppEl && ppEl.value !== ppEl.dataset.old){
+      await apiCall('/api/admin/bookings/'+CURRENT_LEAD_ID+'/field', {method:'POST', body: JSON.stringify({
+        field_key:'addon_gift_pack_price', customer_choice_override: ppEl.value, assigned_value:'', remarks:'', removed:false, changed_by: who})});
     }
     const pqEl = key==='addon_gift_packaging' ? document.getElementById('fld_pack_qty_inline') : null;
     if(pqEl && pqEl.value !== pqEl.dataset.old){
