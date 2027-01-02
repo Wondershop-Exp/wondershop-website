@@ -79,6 +79,12 @@ class Settings(BaseSettings):
     # Daily business update (routers/daily_report.py, 2026-10-20): channel ID to post
     # to (name or ID), and the IST time (HH:MM) to post at. Blank channel = off.
     SLACK_REPORT_CHANNEL: str = "#business-performance"
+    # Pending lead follow-ups (2027-01-02, routers/followups.py): posted daily at
+    # FOLLOWUP_REPORT_TIME (IST) to this channel (#leads), each sales lead
+    # @-mentioned. Blank channel = off.
+    SLACK_FOLLOWUP_CHANNEL: str = "C0CADAM9BL5"
+    FOLLOWUP_REPORT_TIME: str = "10:00"
+    SALES_SLACK_IDS: str = "Shruti=U0CAGK7LUCW, Sidhant=U0CAJCM0482, Mitika=U0CBPNFELEL"
     DAILY_REPORT_TIME: str = "21:00"
     # Claude API key (console.anthropic.com) — only for reading screenshots
     # posted to the Slack lead bot; text lists work without it.

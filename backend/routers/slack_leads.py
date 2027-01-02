@@ -1389,6 +1389,12 @@ async def slack_events(request: Request):
     if tday is not None:
         asyncio.get_running_loop().create_task(_safe(daily_report.reply_team_in_thread(ev.get("channel"), ev.get("ts"), tday)))
         return {"ok": True}
+    # "follow ups" / "follow ups mitika" (2027-01-02): pending lead follow-ups, in the thread.
+    from routers import followups
+    fwho = followups.parse_request(ev.get("text") or "")
+    if fwho is not None and not (ev.get("thread_ts") and ev.get("thread_ts") != ev.get("ts")):
+        asyncio.get_running_loop().create_task(_safe(followups.post_report(ev.get("channel"), ev.get("ts"), fwho or None)))
+        return {"ok": True}
     sday = daily_report.parse_summary_request(ev.get("text") or "")
     if sday is not None:
         asyncio.get_running_loop().create_task(_safe(daily_report.reply_in_thread(ev.get("channel"), ev.get("ts"), sday)))
